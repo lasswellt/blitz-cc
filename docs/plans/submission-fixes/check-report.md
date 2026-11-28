@@ -1,18 +1,18 @@
 ---
-result: CONDITIONAL
-ts: 2026-11-28T16:30:09Z
-ref: 3aaa80e88e2f5da4ef3b9a09226084a39c23ab37
+result: PASS
+ts: 2026-11-28T17:50:49Z
+ref: 30d15ec019f27a3cec9729eb72d056d99adf679b
 scope: plan
 plan: submission-fixes
 ---
 
 # Check: submission-fixes
 
-**Result:** CONDITIONAL · **Base:** 1427c41 · **Files:** 51 · **LOC:** +2151 / -473
+**Result:** PASS · **Base:** 1427c41 · **Files:** 53 · **LOC:** +2424 / -481
 
 ## Summary
 
-Critic returned LGTM: no reject-authority finding, all 16 in-scope tasks verify, all 16 held-out checks pass, all six spec outcomes hold on the tracked tree. The previous FAIL (Stryker install command) is fixed. The result is CONDITIONAL, not PASS, because one P2 advisory finding remains (mailbox drain has no cap on line count, carried as T-018) and two items cannot be verified without a live run.
+Critic returned LGTM: no reject-authority finding, all 18 in-scope tasks verify, all 18 held-out checks pass, all seven spec outcomes hold on the tracked tree. The P2 from the previous check (mailbox line count) is fixed by T-018 and the two base-level launchers are removed by T-019. Only P3 advisory findings remain. Three items cannot be verified locally; spec.md §Verification assigns them to manual steps after the push.
 
 ## Gates
 
@@ -20,22 +20,21 @@ Critic returned LGTM: no reject-authority finding, all 16 in-scope tasks verify,
 |---|---|---|
 | typecheck | skipped | no detected stack |
 | lint | skipped | no detected stack |
-| tests | pass | `scripts/ci-local.sh` at this ref: all gates passed; Cisco skill-scanner gate skipped locally (tool not installed) |
+| tests | pass | `scripts/ci-local.sh` at ec8fc39: all gates passed; two doc-only edits since (30d15ec), with skill, link and scan validators re-run green. Cisco skill-scanner gate skipped locally (tool not installed) |
 | build | skipped | no detected stack |
 
 ## Tasks (plan scope)
 
 | Task | Status | Verify |
 |---|---|---|
-| T-001 to T-004, T-006 to T-017 | done | `tasks.sh verify` PASS at this ref (main thread and critic) |
+| T-001 to T-004, T-006 to T-019 | done | `tasks.sh verify` PASS at this ref (main thread and critic) |
 | T-005 | blocked hard_spec | descoped by ruling; `cross_session_messaging` floor backs `SendMessage` |
-| T-018 | open | added by this check (`origin: check`) |
 
 ## Held-out checks (critic-authored, plan scope)
 
-16 of 16 ok. Three needed a second run: the first T-004 and T-013 checks were wrong as written, and the first T-017 check matched only the spec-exempt `.github/workflows/ci.yml`.
+18 of 18 ok. The first broad checks for T-007 and T-008 matched only false positives (endpoint comments, PII lists); the narrowed checks pass.
 
-## Cannot verify
+## Cannot verify (manual, per spec.md §Verification)
 
 - Live Playwright MCP cookie restore for `ui-audit` storage state (needs a real app and an MCP session).
 - The directory scanner's verdict on 3.16.1 (needs a push and **Check for new commits**).
@@ -49,16 +48,17 @@ LGTM
 
 ### Major
 
-- `hooks/scripts/_lib/common.sh:291-330`: P2 `blitz_mailbox_drain` caps line length at 200 chars but not line count; a large mailbox floods hook context and slows the hook. Cap lines per drain and keep the remainder pending (T-018). Source: security survey, critic (advisory: hardening, needs a known session id).
+LGTM
 
 ### Minor
 
-- `hooks/tests/fixtures/ui-audit/run-fixture.sh:57`, `skills/perf-profile/SKILL.md:230,258`: P3 package launchers present at base (`npx --yes http-server@14.1.1`, `npx lighthouse`). Outside spec outcome 4, which covers registry rows; the directory scan may still match them.
-- `hooks/tests/critic-external.bats:340-370`: P3 mid-test `! grep` lines cannot fail a bats test. Pattern predates this plan; the `.redacted == 8` count is the working assertion.
-- `hooks/scripts/_lib/common.sh:300-305`: P3 `mv` keeps the mailbox mtime, so two drains of one session running at once can both print a mailbox idle for over a minute. Duplicate, not loss. Not reproduced.
-- `hooks/scripts/_lib/common.sh:315`: P3 the comment says every control character is removed; Unicode control and format characters (U+0085, U+2028) pass. Folded into T-018.
-- `hooks/scripts/_lib/common.sh:299`: P3 leftover glob is not anchored; a session id containing `.drain.` would match another session's leftovers. Needs a crafted id.
-- `skills/ui-audit/references/main.md:584`: P3 cookie domain filter accepts a public-suffix parent domain. Unconfirmed.
+- `hooks/scripts/_lib/common.sh:375-377`: P3 when the remainder file cannot be written after the cap is hit, the source files are kept whole, so lines already printed print again later. Needs an I/O failure; a duplicate, not a loss.
+- `hooks/scripts/_lib/common.sh:339,346`: P3 a source file with no final newline has its last line joined to the next file's first line when the remainder is concatenated; the two messages print as one line and may be cut at 200 chars. `blitz_mailbox_send` always ends lines with a newline.
+- `hooks/scripts/_lib/common.sh:336`: P3 the remainder temp name is guessable and opened for append. Needs a same-user writer in the mailbox directory. Not reproduced.
+- `skills/perf-profile/references/main.md:68,73`: P3 `npx webpack-bundle-analyzer` and `npx vue-cli-service` remain, guarded as the target project's own tools. Outside the spec; the directory scan may match them.
+- `hooks/tests/skill-scan.bats:74`: P3 the scanner's own fixture holds literal pinned launcher lines to test the launcher rule. Outside the spec; the directory scan may match them.
+- `hooks/tests/critic-external.bats:340-370`: P3 mid-test `! grep` lines cannot fail a bats test. Predates this plan.
+- Carried from the previous check, unchanged: concurrent-drain duplicate of an idle mailbox, unanchored leftover glob, cookie filter accepting a public-suffix parent domain (all P3, not reproduced).
 
 ### Info
 
@@ -67,8 +67,8 @@ LGTM
 
 ## Auto-fix (`--fix`)
 
-- Applied: none. Removed one empty stray file this run created in the repo root.
-- Not auto-fixed by rule (logic, security): the mailbox line cap, carried as T-018.
+- Applied (commit 30d15ec): CHANGELOG 3.16.1 now records `BLITZ_MAILBOX_MAX_LINES` and its list is no longer broken by a blank line; `skills/perf-profile/SKILL.md` Safety Rule 2 no longer contradicts the build-runner steps.
+- Not auto-fixed by rule (logic): the three drain P3s above.
 
 ## Ratchet
 
@@ -76,11 +76,11 @@ Skipped: no `docs/sweeps/ratchet.json` in this repo and no stack resolves a metr
 
 ## Critic
 
-LGTM (derived: zero confirmed reject-authority findings; `held_out[]` covers all 16 tasks).
+LGTM (derived: zero confirmed reject-authority findings; `held_out[]` covers all 18 tasks).
 
 ## Security posture
 
-Clean: `startup-validate.sh --strict` exit 0, supply-chain scan gate passed, `SECRET_RX` byte-identical to base.
+Clean: `startup-validate.sh --strict` exit 0, supply-chain scan passed, `SECRET_RX` byte-identical to base.
 
 ## Automation coverage
 
@@ -88,10 +88,10 @@ Deterministic registry lane: 19 selected, 15 ran, 14 pass, 1 counter at zero, 0 
 
 ## Before merge
 
-- Decide whether to ship with T-018 open (hardening) or build it first.
-- Decide whether to remove the two base-level launchers listed under Minor before the directory re-check.
+- Push, then select **Check for new commits** on the plugin's directory page and read the Findings tab.
 
 ## Later
 
 - One manual `ui-audit` role run with a storage-state file.
-- Replace mid-test `! grep` with `run ! grep` or an explicit failure in `critic-external.bats`.
+- If the directory flags a launcher again: `skills/perf-profile/references/main.md`, `hooks/tests/skill-scan.bats`, `dep-health`, `migrate`.
+- Replace mid-test `! grep` in `critic-external.bats` with assertions that can fail.

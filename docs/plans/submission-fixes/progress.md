@@ -46,3 +46,5 @@ Ruling: defer; mailbox line-count cap is hardening outside the six outcomes, car
 ## 2026-11-28T17:11:19Z build T-019 start (attempt 1)
 ## 2026-11-28T17:12:00Z verify T-019 ok=true
 Ruling: scope; maintainer instructed removal of the two base-level launchers, spec outcome added (T-019)
+## 2026-11-28T17:50:49Z check PASS check-report.md
+Ruling: cannot-verify; ui-audit live cookie restore, directory scanner verdict and BSD portability are manual steps under spec.md Verification, not blockers

@@ -1,29 +1,29 @@
 {
   "$schema": "blitz-check-report/1.0",
-  "result": "CONDITIONAL",
-  "ts": "2026-11-28T16:30:09Z",
-  "ref": "3aaa80e88e2f5da4ef3b9a09226084a39c23ab37",
+  "result": "PASS",
+  "ts": "2026-11-28T17:50:49Z",
+  "ref": "30d15ec019f27a3cec9729eb72d056d99adf679b",
   "scope": "plan",
   "plan": "submission-fixes",
   "stacks": [],
   "lanes": {
     "deterministic": {"selected": 19, "ran": 15, "pass": 15, "finding": 0, "error": 0},
-    "semantic": {"selected": 3, "ran": 3, "pass": 0, "finding": 3, "error": 0}
+    "semantic": {"selected": 2, "ran": 2, "pass": 0, "finding": 2, "error": 0}
   },
   "findings": [
-    {"id": "mailbox-line-count", "severity": "P2", "where": "hooks/scripts/_lib/common.sh:291", "what": "mailbox drain caps line length but not line count (T-018)"},
-    {"id": "base-launchers", "severity": "P3", "where": "hooks/tests/fixtures/ui-audit/run-fixture.sh:57", "what": "package launchers present at base, outside spec outcome 4; also skills/perf-profile/SKILL.md:258"},
-    {"id": "vacuous-negation", "severity": "P3", "where": "hooks/tests/critic-external.bats:340", "what": "mid-test negated grep cannot fail a bats test"},
-    {"id": "mailbox-concurrent-dup", "severity": "P3", "where": "hooks/scripts/_lib/common.sh:300", "what": "two drains at once can both print an idle mailbox; not reproduced"},
-    {"id": "mailbox-unicode-control", "severity": "P3", "where": "hooks/scripts/_lib/common.sh:315", "what": "comment overstates control-character stripping"},
-    {"id": "mailbox-glob-anchor", "severity": "P3", "where": "hooks/scripts/_lib/common.sh:299", "what": "leftover glob not anchored to the session id"},
-    {"id": "cookie-domain-filter", "severity": "P3", "where": "skills/ui-audit/references/main.md:584", "what": "cookie filter accepts public-suffix parent domain; unconfirmed"}
+    {"id": "mailbox-rest-write-fail-dup", "severity": "P3", "where": "hooks/scripts/_lib/common.sh:375", "what": "remainder write failure re-prints already delivered lines later"},
+    {"id": "mailbox-no-final-newline", "severity": "P3", "where": "hooks/scripts/_lib/common.sh:339", "what": "file without final newline joins two messages when the remainder is concatenated"},
+    {"id": "mailbox-resttmp-name", "severity": "P3", "where": "hooks/scripts/_lib/common.sh:336", "what": "guessable remainder temp name opened for append; not reproduced"},
+    {"id": "perf-profile-launchers", "severity": "P3", "where": "skills/perf-profile/references/main.md:68", "what": "target-project launchers remain, outside the spec"},
+    {"id": "skill-scan-fixture-launchers", "severity": "P3", "where": "hooks/tests/skill-scan.bats:74", "what": "scanner test fixture holds literal launcher lines"},
+    {"id": "vacuous-negation", "severity": "P3", "where": "hooks/tests/critic-external.bats:340", "what": "mid-test negated grep cannot fail a bats test"}
   ],
-  "cannot_verify": [
+  "cannot_verify": [],
+  "manual": [
     "Playwright MCP cookie restore against a real app",
     "directory scanner verdict on 3.16.1",
     "find -mmin and realpath -e on BSD/macOS"
   ],
   "critic": {"mode": "reject", "verdict": "LGTM"},
-  "tasks": {"verified": 16, "failed": 0}
+  "tasks": {"verified": 18, "failed": 0}
 }
