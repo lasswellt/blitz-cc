@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "submission-fixes",
-  "updated": "2026-11-28T16:30:09Z",
+  "updated": "2026-11-28T17:12:00Z",
   "tasks": [
     {
       "id": "T-001",
@@ -1145,13 +1145,125 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T17:11:19Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "bats hooks/tests/blitz-prompt-expansion.bats",
+            "exit": 0,
+            "duration_ms": 2314,
+            "tail": "g to add: exit 0 and no output\nok 2 malformed or empty stdin with nothing to add: still exit 0 and silent\nok 3 the feed tail becomes additionalContext under hookEventName UserPromptExpansion\nok 4 session_start lines are filtered out of the feed tail\nok 5 the feed tail is capped at the last five substantive events\nok 6 peer sessions: one line per other active record; own and inactive records excluded\nok 7 peer session ids are truncated to eight characters\nok 8 CLAUDE_SESSION_ID names the own session when stdin carries no session_id\nok 9 an injection-shaped peer field is replaced by the quarantine marker\nok 10 peer lines stop at five even when more sessions are active\nok 11 pending inbox items are counted; settled items are not\nok 12 an inbox with no pending items adds nothing\nok 13 all three sources are joined in order: feed, peers, inbox\nok 14 quotes and backslashes in a feed message survive JSON encoding\nok 15 mailbox: a line for the own session is delivered and the mailbox is consumed\nok 16 mailbox: a second run does not repeat a delivered line\nok 17 mailbox: a line for another session is neither printed nor consumed\nok 18 mailbox: an injection-shaped text prints the quarantine marker\nok 19 mailbox: a non-JSON line is consumed and quarantined\nok 20 mailbox: delivery logs a mailbox feed event with the count\nok 21 mailbox: BLITZ_MAILBOX_MAX_LINES caps a drain and reports the rest as pending\nok 22 mailbox: capped remainder is delivered once each, in order, by later drains\nok 23 mailbox: default cap is 20 lines per drain\nok 24 mailbox leftover: an old move-aside file is delivered and removed with no live mailbox\nok 25 mailbox leftover: leftover lines print before live lines and both files are gone\nok 26 mailbox leftover: a fresh leftover is neither printed nor removed\nok 27 mailbox leftover: a leftover for another session id is untouched\nok 28 mailbox: control characters are stripped from the printed line\nok 29 mailbox: a symlinked mailbox is not read and not removed",
+            "recorded_at": "2026-11-28T17:11:19Z"
+          },
+          {
+            "cmd": "grep -q 'BLITZ_MAILBOX_MAX_LINES' hooks/scripts/_lib/common.sh",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:11:19Z"
+          },
+          {
+            "cmd": "grep -q 'BLITZ_MAILBOX_MAX_LINES' hooks/tests/blitz-prompt-expansion.bats",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:11:19Z"
+          }
+        ]
+      },
       "origin": "check",
       "notes": "check 3aaa80e P2 (survey, critic-confirmed advisory): blitz_mailbox_drain caps line length but not line count. Add BLITZ_MAILBOX_MAX_LINES (default 20): print at most that many lines per drain, keep the remainder pending for the next drain (do not drop them), print one '[blitz] mailbox: N more pending' line. Add a bats case. Also correct the function comment: tr -d [:cntrl:] strips ASCII control bytes only."
+    },
+    {
+      "id": "T-019",
+      "title": "Remove the two remaining package launchers (ui-audit fixture, perf-profile Lighthouse)",
+      "role": "infra",
+      "files": [
+        "hooks/tests/fixtures/ui-audit/run-fixture.sh",
+        "skills/perf-profile/SKILL.md",
+        "CHANGELOG.md"
+      ],
+      "depends_on": [
+        "T-017"
+      ],
+      "verify": [
+        {
+          "cmd": "! grep -n 'npx' hooks/tests/fixtures/ui-audit/run-fixture.sh",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -n 'npx lighthouse' skills/perf-profile/SKILL.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'node_modules/.bin/lighthouse' skills/perf-profile/SKILL.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "bash -n hooks/tests/fixtures/ui-audit/run-fixture.sh",
+          "timeout": 10
+        },
+        {
+          "cmd": "bash hooks/scripts/skill-frontmatter-validate.sh --all </dev/null",
+          "timeout": 120
+        }
+      ],
+      "passes": true,
+      "status": "done",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": {
+        "ts": "2026-11-28T17:12:00Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "! grep -n 'npx' hooks/tests/fixtures/ui-audit/run-fixture.sh",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:11:59Z"
+          },
+          {
+            "cmd": "! grep -n 'npx lighthouse' skills/perf-profile/SKILL.md",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:11:59Z"
+          },
+          {
+            "cmd": "grep -q 'node_modules/.bin/lighthouse' skills/perf-profile/SKILL.md",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:11:59Z"
+          },
+          {
+            "cmd": "bash -n hooks/tests/fixtures/ui-audit/run-fixture.sh",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:11:59Z"
+          },
+          {
+            "cmd": "bash hooks/scripts/skill-frontmatter-validate.sh --all </dev/null",
+            "exit": 0,
+            "duration_ms": 791,
+            "tail": "[skill-frontmatter-validate.sh] cumulative skill descriptions = 6152 chars (<= 8000 budget guard)\n[skill-frontmatter-validate.sh] OK: 21 SKILL.md files conform",
+            "recorded_at": "2026-11-28T17:12:00Z"
+          }
+        ]
+      },
+      "origin": "check",
+      "notes": "User instruction 2026-11-28 after check 3aaa80e P3 base-launchers. run-fixture.sh: delete the npx http-server branch (python3/python only). perf-profile: Lighthouse CLI fallback runs only a project-local node_modules/.bin/lighthouse, else skip and note it; reword Safety Rule 2 and the error-recovery line. Add one line to CHANGELOG 3.16.1."
     }
   ]
 }
