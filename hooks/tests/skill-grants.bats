@@ -37,6 +37,15 @@ grants() {
   done
 }
 
+@test "a plugin script run directly is refused" {
+  for r in 'Bash(${CLAUDE_PLUGIN_ROOT}/scripts/x.sh *)' 'Bash("${CLAUDE_PLUGIN_ROOT}/scripts/x.sh" *)'; do
+    grants "Read, $r"
+    BLITZ_ROOT="$FIX" run bash "$VALIDATE" --all </dev/null
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"runs a plugin script directly"* ]]
+  done
+}
+
 @test "wildcards after a shell, interpreter, runner or network tool are refused" {
   for r in 'Bash(*)' 'Bash(bash *)' 'Bash(python3:*)' 'Bash(npx *)' 'Bash(curl *)' 'Bash(node *)'; do
     grants "Read, $r"

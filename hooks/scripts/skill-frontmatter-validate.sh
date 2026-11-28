@@ -23,8 +23,10 @@
 #  11. a pinned model: discloses its cache cost in the body
 #  12. allowed-tools pre-approves no unscoped Bash, Write, Edit, Monitor,
 #      WebSearch or WebFetch, and no Bash rule that wildcards a shell,
-#      interpreter, package runner or network tool (plugin directory holds
-#      ALLOWED_TOOLS_BROAD, _UNSCOPED_WRITE, _UNSCOPED_FETCH)
+#      interpreter, package runner or network tool, and no Bash rule that runs
+#      a plugin script directly (Bash(${CLAUDE_PLUGIN_ROOT}/...); use the
+#      bash form) (plugin directory holds ALLOWED_TOOLS_BROAD,
+#      _UNSCOPED_WRITE, _UNSCOPED_FETCH)
 #  13. no "$" followed by a digit in the body (the frontmatter is exempt;
 #      $ARGUMENTS is allowed: skills use its substitution deliberately in prose)
 
@@ -207,6 +209,9 @@ validate_one() {
   runners=$(printf '%s' 'sh bash zsh dash python3? node perl ruby npx bunx uvx npm pnpm yarn pip3? pipx curl wget env sudo eval xargs' | tr ' ' '|')  # skill-scan: allow word list for the rule, not a call
   if printf '%s\n' "$allowed" | grep -qE "Bash\\((\\*|(${runners})( \\*|:\\*|\\*))\\)"; then
     fail "$rel" "allowed-tools has a Bash rule that wildcards a shell, interpreter, package runner or network tool; name the exact script or command"
+  fi
+  if printf '%s\n' "$allowed" | grep -qE 'Bash\("?\$\{CLAUDE_PLUGIN_ROOT\}/'; then
+    fail "$rel" "allowed-tools has a Bash rule that runs a plugin script directly; run it through bash: Bash(bash \${CLAUDE_PLUGIN_ROOT}/scripts/x.sh *)"
   fi
 
   # 13. Claude Code substitutes the invocation arguments for $1..$9, $0 and
