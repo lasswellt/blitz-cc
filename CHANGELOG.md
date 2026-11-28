@@ -10,6 +10,22 @@ Bump `.claude-plugin/plugin.json` (`version`, `description`) and `.claude-plugin
 
 _Nothing yet._
 
+## [3.16.2] · 2026-11-28 · stack detection runs through bash in grants and injections
+
+The plugin directory's policy check reported "Pre-approves broad shell access in allowed-tools" for v3.16.1, and its guidance says a script run directly can count as broad. The accepted form runs a plugin script through `bash`, so the stack-detecting skills now do. Research: [docs/research/2026-11-28_directory-policy-refusal.md](docs/research/2026-11-28_directory-policy-refusal.md); plan: `docs/plans/directory-residual-fixes/`.
+
+### Changed
+- **The stack-detecting skills (audit, build, check, doc-gen, doctor, onboard, perf-profile, plan, research, ship, ui-build) pre-approve `Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh *)` and inject `!`bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh``**, where they previously ran the script directly.
+- **Rule 12 of `hooks/scripts/skill-frontmatter-validate.sh` refuses a `Bash(${CLAUDE_PLUGIN_ROOT}/...)` grant**, so a direct plugin-script grant cannot return.
+- **`scripts/skill-scan.sh` accepts an inline line only when it runs a plugin script through `bash`**; the direct form is flagged.
+- **`.claude/rules/skills.md`, the header of `scripts/detect-stack.sh` and `skills/doctor/references/main.md` show the bash form.**
+
+### Not changed
+- **The directory refusal itself is a tier decision for organizations that are not Verified**, and this release does not clear it. Hooks, language servers and inline shell are unchanged.
+
+### Migration
+- **If you copied the old `Bash(${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh)` grant into your own settings, change it to `Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh *)`.**
+
 ## [3.16.1] · 2026-11-27 · directory policy fixes: no machine credentials, no launchers, no install commands
 
 The plugin directory's automatic policy check refused v3.16.0 with "Uses a credential from the user's machine", and raised findings about package launchers and install commands shown in text. This release removes each cause. Research: [docs/research/2026-11-28_submission-fixes.md](docs/research/2026-11-28_submission-fixes.md); plan: `docs/plans/submission-fixes/`.
