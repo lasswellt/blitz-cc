@@ -41,6 +41,7 @@ def add(p, n, rule, text):
 BANG = re.compile(r'!`([^`]+)`')
 ALLOW_FIRST = re.compile(r'''^\s*(
     "?\$\{CLAUDE_PLUGIN_ROOT\}/scripts/[A-Za-z0-9_.-]+"? |
+    bash\s+"?\$\{CLAUDE_PLUGIN_ROOT\}/scripts/[A-Za-z0-9_.-]+"? |
     git\s+(log|diff|status|show|rev-parse|branch|ls-files)\b |
     (cat|grep|head|tail|echo|jq|ls|wc)\b |
     python3\s+-c\b

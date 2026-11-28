@@ -78,3 +78,14 @@ skill() { printf -- '---\nname: demo\n---\n%s\n' "$1" > "$FIX/skills/demo/SKILL.
   [[ "$output" == *"t.sh:5: launcher"* ]]
   [ "$(printf '%s\n' "$output" | grep -c ': launcher')" -eq 2 ]
 }
+
+@test "an inline line that runs a plugin script through bash passes; bash on any other path is flagged" {
+  skill '!`bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh`
+!`bash "${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh"`'
+  run bash "$SCAN" --root "$FIX"
+  [ "$status" -eq 0 ]
+  skill '!`bash ./other/run.sh`'
+  run bash "$SCAN" --root "$FIX"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"bang-cmd"* ]]
+}
