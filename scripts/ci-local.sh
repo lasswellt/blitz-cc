@@ -58,7 +58,7 @@ fi
 if [ "$FAST" -eq 0 ]; then
   BATS="$(command -v bats || true)"
   if [ -z "$BATS" ]; then
-    echo "FAIL  bats not installed (CI installs it; locally: apt-get install bats or npm i -g bats)"; FAILED+=("bats missing")
+    echo "FAIL  bats not installed (CI installs it; locally, see the bats-core install instructions)"; FAILED+=("bats missing")
   else
     step "Hook tests (bats, CI=true)"    env CI=true "$BATS" hooks/tests/   # GitHub Actions sets CI=true
     step "Link resolver tests"           bash hooks/scripts/tests/test-link-resolver.sh

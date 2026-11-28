@@ -165,7 +165,7 @@ Verdict thresholds (the critic's reading of its own scores):
 
 ## 5. Provider-gated tells (gemini CLI, not impeccable's provider)
 
-The four impeccable provider-gated tells (`gpt-thin-border-wide-shadow`, `repeating-stripes-gradient`, `theater-slop-phrase`, `image-hover-transform`) are **not** requested from impeccable's `--gpt`/`--gemini` providers (which would need separate OpenAI/Gemini API keys). The deterministic `npx impeccable detect --json` run is key-free; these LLM-judgment tells belong to this semantic lane.
+The four impeccable provider-gated tells (`gpt-thin-border-wide-shadow`, `repeating-stripes-gradient`, `theater-slop-phrase`, `image-hover-transform`) are **not** requested from impeccable's `--gpt`/`--gemini` providers (which would need separate OpenAI/Gemini API keys). The deterministic `impeccable detect --json` run is key-free; these LLM-judgment tells belong to this semantic lane.
 
 When a cross-model second opinion on these tells is wanted, reuse the **critic's** gemini path, the same `@google/gemini-cli` binary and env the adversarial critic uses, not a new Gemini dependency:
 

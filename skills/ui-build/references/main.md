@@ -275,7 +275,7 @@ Navigate to new page/component. Screenshot at 375 / 768 / 1440 widths. Verify: n
 
 - `skip` (internal admin pages): never evaluate.
 - `high` (marketing, landing, customer-facing): **always** evaluate. Run the bounded refine-vs-pivot loop below.
-- `standard` (most user-facing UI): evaluate **only if** an edge-of-solo-capability signal fires: (a) **novel aesthetic** (committed tone absent from DESIGN.md/run history); (b) **interaction complexity** (forms, multi-step flows, stateful widgets); (c) **low generator self-confidence** (generator self-reports uncertainty after Phase 4); (d) **deterministic-lane hits** (`npx impeccable detect` returned findings). If none fire, ship solo.
+- `standard` (most user-facing UI): evaluate **only if** an edge-of-solo-capability signal fires: (a) **novel aesthetic** (committed tone absent from DESIGN.md/run history); (b) **interaction complexity** (forms, multi-step flows, stateful widgets); (c) **low generator self-confidence** (generator self-reports uncertainty after Phase 4); (d) **deterministic-lane hits** (`impeccable detect` returned findings). If none fire, ship solo.
 
 When triggered, spawn `agents/design-critic.md`:
 

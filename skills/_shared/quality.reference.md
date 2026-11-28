@@ -34,7 +34,7 @@ A deterministic row's verdict comes from its `detection.exit`, never from "non-z
 |---|---|---|
 | Command (`git diff`, `cargo check`, a script) | `{"pass":[0],"finding":[1],"error":[2]}` | Exit 0 passes; 1 is a finding; anything else is a broken detector, reported as `error`, never as a pass |
 | Grep-family tail (`grep`, `git grep`, `rg`) | `{"pass":[1],"finding":[0],"error":[2]}` | Exit 1 (no match) passes; exit 0 (matched) is the finding |
-| impeccable (`npx impeccable detect --json`) | `{"pass":[0],"finding":[2],"error":[1]}` | Exit 0 prints `[]`; exit 2 prints the findings JSON, a result rather than a failure. It inverts the Command shape, which is why these rows carry their own contract and `check-registry-validate.sh` rejects one that does not |
+| impeccable (`impeccable detect --json`) | `{"pass":[0],"finding":[2],"error":[1]}` | Exit 0 prints `[]`; exit 2 prints the findings JSON, a result rather than a failure. It inverts the Command shape, which is why these rows carry their own contract and `check-registry-validate.sh` rejects one that does not |
 | Counter (`… \| wc -l`, `jq` of a metric) | `{"verdict":"stdout", "note":"…"}` | Ignore the exit code entirely; the number on stdout is the verdict, compared against the ratchet |
 
 A row with no `exit` key is not evaluated by running it: `det-17` and `det-18` describe operational signals a hook raises, not commands to execute.
@@ -76,7 +76,7 @@ reject_only    = checks.filter(c => c.verdict_authority == 'reject')   # may fli
 stack_scoped   = checks.filter(c => c.stacks includes '*' or the project's stack)
 ```
 
-Every row carries `stacks[]`: `["*"]` for a row that applies anywhere, or a list of stack ids (`node`, `python`, `rust`, …) matching `scripts/toolchain.sh stacks`. A row scoped to a stack the project does not have is skipped, not failed: running the Vue/Firestore packs or `npx impeccable` in a Go repository produces noise, not findings.
+Every row carries `stacks[]`: `["*"]` for a row that applies anywhere, or a list of stack ids (`node`, `python`, `rust`, …) matching `scripts/toolchain.sh stacks`. A row scoped to a stack the project does not have is skipped, not failed: running the Vue/Firestore packs or `impeccable` in a Go repository produces noise, not findings.
 
 The canonical selector, one row per line, ids and commands only:
 
