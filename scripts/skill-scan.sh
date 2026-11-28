@@ -7,7 +7,7 @@
 #
 #   bang-cmd     every `!`cmd`` line in SKILL.md / agents / output styles starts with
 #                an allow-listed local, read-only command
-#                (${CLAUDE_PLUGIN_ROOT}/scripts/*, git log|diff|status|show|rev-parse|
+#                (bash ${CLAUDE_PLUGIN_ROOT}/scripts/*, git log|diff|status|show|rev-parse|
 #                branch|ls-files, cat, grep, head, tail, echo, jq, ls, wc, python3 -c)
 #   bang-danger  no network tool, pipe-to-shell, base64 decode, eval, sudo, URL, rm,
 #                file write, or python import of os/subprocess/socket/urllib/requests
@@ -40,7 +40,6 @@ def add(p, n, rule, text):
 
 BANG = re.compile(r'!`([^`]+)`')
 ALLOW_FIRST = re.compile(r'''^\s*(
-    "?\$\{CLAUDE_PLUGIN_ROOT\}/scripts/[A-Za-z0-9_.-]+"? |
     bash\s+"?\$\{CLAUDE_PLUGIN_ROOT\}/scripts/[A-Za-z0-9_.-]+"? |
     git\s+(log|diff|status|show|rev-parse|branch|ls-files)\b |
     (cat|grep|head|tail|echo|jq|ls|wc)\b |

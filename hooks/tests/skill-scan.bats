@@ -20,11 +20,18 @@ skill() { printf -- '---\nname: demo\n---\n%s\n' "$1" > "$FIX/skills/demo/SKILL.
 }
 
 @test "allow-listed read-only bang lines pass" {
-  skill '!`${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh`
+  skill '!`bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh`
 !`git log --oneline -15 2>/dev/null`
 !`cat docs/sweeps/ratchet.json 2>/dev/null | jq .metrics`'
   run bash "$SCAN" --root "$FIX"
   [ "$status" -eq 0 ]
+}
+
+@test "an inline line that runs a plugin script directly is flagged" {
+  skill '!`${CLAUDE_PLUGIN_ROOT}/scripts/some-script.sh`'
+  run bash "$SCAN" --root "$FIX"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"bang-cmd"* ]]
 }
 
 @test "remote fetch piped to a shell is flagged" {
