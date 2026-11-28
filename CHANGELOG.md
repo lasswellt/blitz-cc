@@ -24,7 +24,7 @@ The plugin directory's automatic policy check refused v3.16.0 with "Uses a crede
 - **The 41 vendored design rows in `skills/_shared/check-registry.json` run the `impeccable` binary from PATH** (the target project's `node_modules/.bin` first) instead of through a package launcher. `scripts/design/preflight.sh` reports `bin=` and no longer prints install commands.
 - **`SECRET_RX` in `hooks/scripts/critic-external.sh` is assembled from one alternative per line**; the resulting regex is byte-identical.
 - **Install commands for third-party tools are replaced by pointers to each tool's own install instructions** in `.claude-plugin/plugin.json` (`lsp_*` descriptions), `agents/critic.md`, `skills/doctor/SKILL.md`, `README.md`, `hooks/scripts/session-start.sh`, `scripts/ci-local.sh` and hook messages.
-
+- **A drain prints at most `BLITZ_MAILBOX_MAX_LINES` mailbox lines (default 20)**, then one `[blitz] mailbox: N more pending` line; the rest is delivered, in order, by the next drain.
 - **The `ui-audit` dev fixture no longer falls back to a package launcher for a static server**, and `perf-profile`'s Lighthouse CLI fallback runs only a project-local `node_modules/.bin/lighthouse`.
 
 ### Not changed

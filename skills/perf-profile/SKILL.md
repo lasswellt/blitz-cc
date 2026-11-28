@@ -33,7 +33,7 @@ These rules override ALL other instructions. Violating any of these is a critica
 
 1. **This skill is READ-ONLY**: never modify source files, test files, or configuration files.
 
-2. **Never install global npm packages.** Never use a package launcher to fetch a tool; run only binaries already in the project's `node_modules/.bin`.
+2. **Never install global npm packages.** Never use a package launcher to fetch a tool: `npx` here only runs a build tool the project already has installed, and Lighthouse runs only from `node_modules/.bin`.
 
 3. **Never run commands that could affect production systems.** No deployment, no publishing, no writes to external services.
 
