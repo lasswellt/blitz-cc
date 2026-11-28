@@ -70,7 +70,7 @@ Citation count:
 !`grep -oE 'https?://[^ )]+' "$DOC_PATH" 2>/dev/null | sort -u | wc -l`
 
 Structured citations frontmatter:
-!`python3 -c "import yaml; t=open('$DOC_PATH').read(); e=t.index('---',3); fm=yaml.safe_load(t[3:e]); print(len(fm.get('citations',[])))" 2>/dev/null`
+!`head -40 "$DOC_PATH" 2>/dev/null | grep -cE '^ +- +https?:'`
 
 ---
 

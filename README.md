@@ -156,7 +156,7 @@ The index grouped by event is [`hooks/scripts/README.md`](hooks/scripts/README.m
 
 `critic --mode reject` is the gate: opus, fresh context, `omitClaudeMd`, no Write or Edit (Bash held to a read subset by its prompt, and by `blitz-guard` when installed), reading the final diff for one reason to reject. `critic --mode survey` is the lens `check` fans out first: spec compliance before code quality. `research-critic` verifies citations; `design-critic` judges UI through Playwright.
 
-A critic from a different model family catches blindspots the home model has on its own work, so the gate can be routed outside Claude entirely. `hooks/scripts/critic-external.sh` lifts the critic agent's body verbatim and hands it to a non-Claude CLI (`gemini` for Gemini CLI, `agy` for Antigravity, `copilot` for GitHub Copilot CLI, or `codex` for OpenAI Codex CLI), holding it to the same JSON reply contract and the same exit codes.
+A critic from a different model family catches blindspots the home model has on its own work, so the gate can be routed outside Claude entirely. `hooks/scripts/critic-external.sh` lifts the critic agent's body verbatim and hands it to a non-Claude CLI (`gemini` for Gemini CLI, `agy` for Antigravity, `copilot` for GitHub Copilot CLI, or `codex` for OpenAI Codex CLI), holding it to the same JSON reply contract and the same exit codes. This is off by default. When you turn it on, blitz sends the diff under review and the critic prompt to the CLI you chose, and that CLI sends them to its vendor's service under your own login for it; blitz itself makes no network call and reads no credential.
 
 | Setting | Effect |
 |---|---|
