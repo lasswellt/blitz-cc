@@ -6,8 +6,7 @@
 # hooks/tests/ci-local.bats fails when ci.yml's validate job names a script this
 # file does not run, so the two cannot drift apart silently.
 #
-# Skipped here, with a note: the token-count step (needs ANTHROPIC_API_KEY; it is
-# advisory in CI too), the Cisco scanner when `skill-scanner` is not installed,
+# Skipped here, with a note: the Cisco scanner when `skill-scanner` is not installed,
 # and the mod step when the `claude` CLI is absent.
 #
 # Usage: scripts/ci-local.sh [--fast]   (--fast skips the bats suites)
@@ -56,7 +55,6 @@ if command -v claude >/dev/null 2>&1; then
 else
   echo "skip  blitz-guard mod (no claude CLI)"
 fi
-echo "skip  skill body token counts (needs ANTHROPIC_API_KEY; advisory in CI)"
 if [ "$FAST" -eq 0 ]; then
   BATS="$(command -v bats || true)"
   if [ -z "$BATS" ]; then

@@ -10,7 +10,7 @@ validate_job() { awk '/^  validate:/{f=1; next} /^  [a-z-]+:$/{f=0} f' "$ROOT/.g
   local missing=0
   while IFS= read -r path; do
     grep -qF "$path" "$ROOT/scripts/ci-local.sh" || { echo "ci-local.sh does not run: $path"; missing=1; }
-  done < <(validate_job | grep -oE '(hooks/scripts|scripts)/[A-Za-z0-9_./-]+\.sh' | grep -v 'count-tokens.sh' | sort -u)
+  done < <(validate_job | grep -oE '(hooks/scripts|scripts)/[A-Za-z0-9_./-]+\.sh' | sort -u)
   [ "$missing" -eq 0 ]
 }
 
