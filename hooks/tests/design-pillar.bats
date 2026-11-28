@@ -16,7 +16,7 @@ setup() {
   REPO_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   REGISTRY="$REPO_ROOT/skills/_shared/check-registry.json"
   TMPDIR="$(mktemp -d)"; cd "$TMPDIR"
-  # Hermetic: a machine-wide `npm i -g impeccable` must not satisfy the cases
+  # Hermetic: a machine-wide global impeccable install must not satisfy the cases
   # that model a target project. The global cases point this at a fixture.
   export BLITZ_IMPECCABLE_GLOBAL_ROOT="$TMPDIR/no-global"
 }
@@ -172,7 +172,7 @@ scoped_hex() {  # $1 = root dir
   echo "$output" | grep -q 'DESIGN_LANE_STATUS deterministic=OK'
   echo "$output" | grep -q 'semantic=ABSENT'
   echo "$output" | grep -q 'DESIGN_LANE_UNAVAILABLE'   # loud failure, stderr merged by `run`
-  echo "$output" | grep -q 'npm i -D impeccable'       # actionable install hint
+  echo "$output" | grep -q 'install it per its own install instructions'   # actionable, launcher-free hint
 }
 
 @test "preflight reports semantic=OK when target has pinned impeccable" {
@@ -184,6 +184,23 @@ scoped_hex() {  # $1 = root dir
   [ "$status" -eq 0 ]
   echo "$output" | grep -q 'semantic=OK source=project'
   ! echo "$output" | grep -q 'DESIGN_LANE_UNAVAILABLE'
+}
+
+@test "preflight reports bin= for the project-local impeccable binary" {
+  PF="$REPO_ROOT/scripts/design/preflight.sh"
+  [ -f "$PF" ] || skip "preflight.sh missing (expected at scripts/design/preflight.sh)"
+  mkdir -p node_modules/impeccable node_modules/.bin
+  printf '{"name":"impeccable","version":"2.3.2"}' > node_modules/impeccable/package.json
+  printf '#!/bin/sh\n' > node_modules/.bin/impeccable
+  chmod +x node_modules/.bin/impeccable
+  run bash "$PF" "$PWD"
+  [ "$status" -eq 0 ]
+  echo "$output" | grep -qE 'source=project bin=[^ ]*node_modules/\.bin/impeccable( |$)'
+}
+
+@test "no registry row runs a package launcher" {
+  run bash -c "jq -r '.checks[].detection.command // empty' \"$REGISTRY\" | grep -cE '(^| )(npx|bunx|uvx|pnpm dlx|yarn dlx|pipx run|uv run) '"
+  [ "$output" -eq 0 ]
 }
 
 @test "preflight accepts a global install at the pin when the target has none" {
@@ -205,12 +222,12 @@ scoped_hex() {  # $1 = root dir
   BLITZ_IMPECCABLE_GLOBAL_ROOT="$PWD/global" run bash "$PF" "$PWD"
   [ "$status" -eq 0 ]
   echo "$output" | grep -q 'semantic=VERSION_MISMATCH source=global'
-  echo "$output" | grep -q 'npm i -g impeccable@2.3.2'
+  echo "$output" | grep -q 'expected 2.3.2; install impeccable 2.3.2 globally'
   echo "$output" | grep -q 'DESIGN_LANE_UNAVAILABLE'
 }
 
 @test "preflight prefers the target project's copy over a global one" {
-  # npx runs a local bin first, so the project's version is the one that executes.
+  # the project bin leads PATH, so the project's version is the one that executes.
   PF="$REPO_ROOT/scripts/design/preflight.sh"
   [ -f "$PF" ] || skip "preflight.sh missing (expected at scripts/design/preflight.sh)"
   mkdir -p node_modules/impeccable global/impeccable

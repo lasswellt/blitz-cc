@@ -1058,7 +1058,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "side-tab",
         "exit": {
           "pass": [
@@ -1098,7 +1098,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "border-accent-on-rounded",
         "exit": {
           "pass": [
@@ -1138,7 +1138,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "overused-font",
         "exit": {
           "pass": [
@@ -1178,7 +1178,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "single-font",
         "exit": {
           "pass": [
@@ -1218,7 +1218,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "flat-type-hierarchy",
         "exit": {
           "pass": [
@@ -1258,7 +1258,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "gradient-text",
         "exit": {
           "pass": [
@@ -1298,7 +1298,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "ai-color-palette",
         "exit": {
           "pass": [
@@ -1338,7 +1338,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "cream-palette",
         "exit": {
           "pass": [
@@ -1378,7 +1378,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "nested-cards",
         "exit": {
           "pass": [
@@ -1418,7 +1418,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "monotonous-spacing",
         "exit": {
           "pass": [
@@ -1458,7 +1458,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "bounce-easing",
         "exit": {
           "pass": [
@@ -1504,7 +1504,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "dark-glow",
         "exit": {
           "pass": [
@@ -1544,7 +1544,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "icon-tile-stack",
         "exit": {
           "pass": [
@@ -1584,7 +1584,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "italic-serif-display",
         "exit": {
           "pass": [
@@ -1624,7 +1624,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "hero-eyebrow-chip",
         "exit": {
           "pass": [
@@ -1664,7 +1664,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "repeated-section-kickers",
         "exit": {
           "pass": [
@@ -1704,7 +1704,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "numbered-section-markers",
         "exit": {
           "pass": [
@@ -1744,7 +1744,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "em-dash-overuse",
         "exit": {
           "pass": [
@@ -1784,7 +1784,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "marketing-buzzword",
         "exit": {
           "pass": [
@@ -1824,7 +1824,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "aphoristic-cadence",
         "exit": {
           "pass": [
@@ -1864,7 +1864,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "oversized-h1",
         "exit": {
           "pass": [
@@ -1904,7 +1904,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "extreme-negative-tracking",
         "exit": {
           "pass": [
@@ -1944,7 +1944,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "broken-image",
         "exit": {
           "pass": [
@@ -1984,7 +1984,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "gray-on-color",
         "exit": {
           "pass": [
@@ -2024,7 +2024,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "low-contrast",
         "exit": {
           "pass": [
@@ -2064,7 +2064,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "layout-transition",
         "exit": {
           "pass": [
@@ -2104,7 +2104,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "line-length",
         "exit": {
           "pass": [
@@ -2144,7 +2144,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "cramped-padding",
         "exit": {
           "pass": [
@@ -2184,7 +2184,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "body-text-viewport-edge",
         "exit": {
           "pass": [
@@ -2224,7 +2224,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "tight-leading",
         "exit": {
           "pass": [
@@ -2264,7 +2264,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "skipped-heading",
         "exit": {
           "pass": [
@@ -2304,7 +2304,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "justified-text",
         "exit": {
           "pass": [
@@ -2344,7 +2344,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "tiny-text",
         "exit": {
           "pass": [
@@ -2384,7 +2384,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "all-caps-body",
         "exit": {
           "pass": [
@@ -2424,7 +2424,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "wide-tracking",
         "exit": {
           "pass": [
@@ -2464,7 +2464,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "text-overflow",
         "exit": {
           "pass": [
@@ -2504,7 +2504,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "clipped-overflow-container",
         "exit": {
           "pass": [
@@ -2544,7 +2544,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "gpt-thin-border-wide-shadow",
         "exit": {
           "pass": [
@@ -2592,7 +2592,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "repeating-stripes-gradient",
         "exit": {
           "pass": [
@@ -2632,7 +2632,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "theater-slop-phrase",
         "exit": {
           "pass": [
@@ -2672,7 +2672,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "semantic",
-        "command": "npx impeccable detect --json ${TARGETS}",
+        "command": "impeccable detect --json ${TARGETS}",
         "filter": "image-hover-transform",
         "exit": {
           "pass": [

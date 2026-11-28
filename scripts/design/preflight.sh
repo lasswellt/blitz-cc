@@ -8,11 +8,11 @@ set -uo pipefail
 # runs; the semantic lane needs impeccable resolved FROM THE TARGET PROJECT
 # (the repo under review), pinned to $PIN.
 #
-# impeccable is never a dependency of the Blitz plugin itself. It resolves from
-# the target project first (npx runs a local bin before anything on PATH), then
-# from a global install (`npm i -g impeccable@$PIN`), which makes the semantic
-# lane available in every project on the machine. npx finds a global bin on
-# PATH, so the registry rows' `npx impeccable detect` run it unchanged. Its
+# impeccable is never a dependency of the Blitz plugin itself. The registry rows
+# run the `impeccable` binary found on PATH, with no package launcher; callers
+# prepend the target project's node_modules/.bin to PATH so a project-local copy
+# wins over a global one. It resolves from the target project first, then from a
+# global install. On OK this script prints the resolved binary as `bin=`. Its
 # optional puppeteer dependency is only for rendered-URL mode; the file-mode
 # `detect` the rows use needs no browser. This script never installs anything.
 #
@@ -38,17 +38,19 @@ if ! command -v grep >/dev/null 2>&1; then
 fi
 
 # Semantic tier: impeccable must resolve to the exact pin, from the target
-# project if it has its own copy (that is the one npx will run), else globally.
+# project if it has its own copy (that is the one the PATH rule runs), else globally.
 source=""
+bin=""
 if ! command -v node >/dev/null 2>&1; then
   status_sem="UNKNOWN"; reason="node not found; cannot resolve impeccable"
 elif resolved=$(node -e "try{process.stdout.write(require(require.resolve('impeccable/package.json',{paths:[process.argv[1]]})).version)}catch(e){process.exit(1)}" "$TARGET" 2>/dev/null); then
   source="project"
+  [ -f "$TARGET/node_modules/.bin/impeccable" ] && bin="$TARGET/node_modules/.bin/impeccable"
   if [ "$resolved" = "$PIN" ]; then
     status_sem="OK"
   else
     status_sem="VERSION_MISMATCH"
-    reason="impeccable resolved ${resolved} in target project, expected ${PIN}; run: npm i -D impeccable@${PIN}"
+    reason="impeccable resolved ${resolved} in target project, expected ${PIN}; install impeccable ${PIN} in the target project per its own install instructions"
   fi
 else
   groot="${BLITZ_IMPECCABLE_GLOBAL_ROOT-$(npm root -g 2>/dev/null)}"
@@ -58,19 +60,20 @@ else
   fi
   if [ -n "$gver" ]; then
     source="global"
+    bin=$(command -v impeccable 2>/dev/null || true)
     if [ "$gver" = "$PIN" ]; then
       status_sem="OK"
     else
       status_sem="VERSION_MISMATCH"
-      reason="impeccable resolved ${gver} globally, expected ${PIN}; run: npm i -g impeccable@${PIN}"
+      reason="impeccable resolved ${gver} globally, expected ${PIN}; install impeccable ${PIN} globally per its own install instructions"
     fi
   else
     status_sem="ABSENT"
-    reason="impeccable not in target project or installed globally; install: npm i -D impeccable@${PIN} (this project) or npm i -g impeccable@${PIN} (every project)"
+    reason="impeccable ${PIN} not found in the target project or globally; install it per its own install instructions (project-local or global)"
   fi
 fi
 
-echo "DESIGN_LANE_STATUS deterministic=${status_det} semantic=${status_sem}${source:+ source=${source}}${reason:+ reason=\"$reason\"}"
+echo "DESIGN_LANE_STATUS deterministic=${status_det} semantic=${status_sem}${source:+ source=${source}}${bin:+ bin=${bin}}${reason:+ reason=\"$reason\"}"
 if [ "$status_sem" != "OK" ]; then
   echo "DESIGN_LANE_UNAVAILABLE: semantic (vendored impeccable) lane skipped: ${reason}. Deterministic regex rows still ran." >&2
 fi
