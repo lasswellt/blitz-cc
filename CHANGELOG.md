@@ -10,6 +10,28 @@ Bump `.claude-plugin/plugin.json` (`version`, `description`) and `.claude-plugin
 
 _Nothing yet._
 
+## [3.16.1] · 2026-11-27 · directory policy fixes: no machine credentials, no launchers, no install commands
+
+The plugin directory's automatic policy check refused v3.16.0 with "Uses a credential from the user's machine", and raised findings about package launchers and install commands shown in text. This release removes each cause. Research: [docs/research/2026-11-28_submission-fixes.md](docs/research/2026-11-28_submission-fixes.md); plan: `docs/plans/submission-fixes/`.
+
+### Removed
+- **The Stop hook no longer reads the Claude Code messaging token or writes to the messaging socket.** `blitz_inbox_post` is deleted from `hooks/scripts/_lib/common.sh`; `hooks/scripts/stop-turn.sh` only patches `state: idle`.
+- **`scripts/count-tokens.sh` and its advisory CI step.** The byte cap in `hooks/scripts/skill-frontmatter-validate.sh` remains the enforced skill-size limit.
+
+### Changed
+- **Mailbox lines are delivered by the new `blitz_mailbox_drain`**, called from `hooks/scripts/blitz-prompt-expansion.sh` (the target's next `/blitz:*` command) and `hooks/scripts/session-start.sh` (next session start or resume). Printed lines are capped at 200 chars and injection-scanned; the file is moved aside before reading so nothing is lost or duplicated. `skills/_shared/sessions.md`, `skills/_shared/sessions.reference.md` and `skills/_shared/security.reference.md` describe the new protocol. `SendMessage` is unchanged.
+- **`ui-audit` role mode restores a per-role browser storage-state file** (`roles.<name>.storage_state` plus `expect_identity` in `.ui-audit.json`) instead of reading role credentials from environment variables and typing them into the login form. The `--fast-role-switch` flag is gone because restore is now the default path.
+- **The 41 vendored design rows in `skills/_shared/check-registry.json` run the `impeccable` binary from PATH** (the target project's `node_modules/.bin` first) instead of through a package launcher. `scripts/design/preflight.sh` reports `bin=` and no longer prints install commands.
+- **`SECRET_RX` in `hooks/scripts/critic-external.sh` is assembled from one alternative per line**; the resulting regex is byte-identical.
+- **Install commands for third-party tools are replaced by pointers to each tool's own install instructions** in `.claude-plugin/plugin.json` (`lsp_*` descriptions), `agents/critic.md`, `skills/doctor/SKILL.md`, `README.md`, `hooks/scripts/session-start.sh`, `scripts/ci-local.sh` and hook messages.
+
+### Not changed
+- **`cross_session_messaging` stays in `.claude-plugin/compat.json`** because it is the floor for `SendMessage`.
+
+### Migration
+- **Mailbox:** a session is no longer woken by a mailbox line. It sees pending lines on its next `/blitz:*` command or at session start.
+- **`ui-audit` role runs:** save a storage-state file per role after signing in, point `roles.<name>.storage_state` at it, and keep the file out of version control. The per-role email and password environment variables are ignored.
+
 ## [3.16.0] · 2026-10-12 · clarity review landed, every open item closed, gates resolved through the toolchain table
 
 Full clarity, cleanliness and accuracy review of the plugin ([docs/reviews/2026-10-12_clarity-cleanliness-accuracy](docs/reviews/2026-10-12_clarity-cleanliness-accuracy/README.md)). Every file was read; the defect-class and mechanical findings are fixed here, the judgment calls are listed in the review as open items. This release also closes all 21 open items (the review's table records the original recommendation for each).
