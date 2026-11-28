@@ -273,10 +273,11 @@ blitz_mailbox_send() {
 # Print each pending line of .cc-sessions/mailbox/<sid>.jsonl as one line
 #   [blitz] mailbox <kind> from <from8>: <text>
 # then consume the file. The mailbox is untrusted data (TB-2): each printed
-# line has every control character removed (space is kept, tab is dropped),
-# is capped at 200 chars and scanned with BLITZ_INJECTION_RX; a hit, or a
-# line that is not a JSON object, prints the quarantine marker instead (and is
-# still consumed). A mailbox path that is a symlink is neither read nor moved.
+# line has every ASCII control byte removed (`tr -d '[:cntrl:]'`; space is kept,
+# tab is dropped; Unicode control and format characters are NOT removed), is
+# capped at 200 chars and scanned with BLITZ_INJECTION_RX; a hit, or a line that
+# is not a JSON object, prints the quarantine marker instead (and is still
+# consumed). A mailbox path that is a symlink is neither read nor moved.
 # The live file is moved aside atomically before reading, so a line appended by
 # blitz_mailbox_send mid-drain lands in a fresh file and is delivered next time.
 # Leftover move-aside files (.<sid>.drain.*) from a drain that crashed between
@@ -285,20 +286,46 @@ blitz_mailbox_send() {
 # another hook of the same session is not re-read. Each file is removed after
 # its lines are printed. Delivery is therefore at-least-once across a crash: a
 # line is never lost, but a hook killed after printing and before the rm prints
-# those lines again on a later drain. Logs feed event "mailbox" {count} when
-# count > 0. Returns 0 when at least one line was printed from any source; 1
-# otherwise (unsafe id, no pending lines). Never throws under set -e.
+# those lines again on a later drain.
+# Per-drain cap: at most BLITZ_MAILBOX_MAX_LINES (default 20; a value that is
+# not a positive integer falls back to 20) mailbox lines are printed in total
+# across all files. Lines beyond the cap are not dropped: the unread remainder
+# of the current file plus every untouched later file is concatenated, in order,
+# into one .<sid>.rest.* file (written under a temp name, then renamed, and the
+# source files removed only after that rename), and a final line
+#   [blitz] mailbox: <N> more pending
+# is printed (it does not count against the cap). Unlike .drain.* leftovers,
+# .<sid>.rest.* files are taken by the next drain without the one-minute age
+# wait, so the remainder is delivered promptly and ahead of newer lines; each is
+# claimed by an atomic rename to a fresh .drain.* name before reading, so two
+# concurrent drains do not both read it and a crash after the claim falls back
+# to the age-based recovery. Logs feed event "mailbox" {count} (lines printed,
+# excluding the pending notice) when count > 0. Returns 0 when at least one line
+# was printed from any source; 1 otherwise (unsafe id, no pending lines). Never
+# throws under set -e.
 blitz_mailbox_drain() {
   local sid="${1:-}"
   _blitz_safe_id "$sid" || return 1
-  local dir mb moved raw line f count=0 files=() leftovers
+  local dir mb moved raw line f g count=0 files=() leftovers max capped=0 ok=1 resttmp rest claimed pending rm_after=()
+  max="${BLITZ_MAILBOX_MAX_LINES:-20}"
+  case "$max" in ''|*[!0-9]*) max=20 ;; esac
+  [ "${#max}" -le 9 ] || max=20
+  max=$((10#$max))
+  [ "$max" -gt 0 ] || max=20
   dir="$(_blitz_sessions_dir)/mailbox"
   mb="$dir/$sid.jsonl"
   # Leftovers first. ls -tr orders the batch oldest first; names are built from
   # a validated sid, a pid and $RANDOM, so word splitting is safe.
-  leftovers=$(find "$dir" -maxdepth 1 -type f -name ".$sid.drain.*" -mmin +1 -exec ls -1tr {} + 2>/dev/null || true)
+  leftovers=$(find "$dir" -maxdepth 1 -type f \( -name ".$sid.rest.*" -o \( -name ".$sid.drain.*" -mmin +1 \) \) -exec ls -1tr {} + 2>/dev/null || true)
   while IFS= read -r f; do
-    [ -n "$f" ] && files+=("$f")
+    [ -n "$f" ] || continue
+    case "${f##*/}" in
+      ".$sid.rest."*)
+        claimed="$dir/.$sid.drain.$$.$RANDOM"
+        mv "$f" "$claimed" 2>/dev/null && files+=("$claimed")
+        ;;
+      *) files+=("$f") ;;
+    esac
   done <<< "$leftovers"
   if [ ! -L "$mb" ] && [ -s "$mb" ]; then
     moved="$dir/.$sid.drain.$$.$RANDOM"
@@ -306,9 +333,20 @@ blitz_mailbox_drain() {
       files+=("$moved")
     fi
   fi
+  resttmp="$dir/.$sid.resttmp.$$.$RANDOM"
   for f in ${files[@]+"${files[@]}"}; do
+    if [ "$capped" = 1 ]; then
+      cat "$f" >> "$resttmp" 2>/dev/null || ok=0
+      rm_after+=("$f")
+      continue
+    fi
     while IFS= read -r raw || [ -n "$raw" ]; do
       [ -n "$raw" ] || continue
+      if [ "$count" -ge "$max" ]; then
+        capped=1
+        { printf '%s\n' "$raw"; cat; } >> "$resttmp" 2>/dev/null || ok=0
+        break
+      fi
       line=$(printf '%s' "$raw" | jq -r 'select(type=="object") | "[blitz] mailbox \(.kind // "note" | tostring) from \((.from // "unknown") | tostring | .[0:8]): \(.text // "" | tostring)"' 2>/dev/null \
         | tr -d '\r' | tr '\n' ' ' | tr -d '[:cntrl:]' | cut -c1-200 || true)
       if [ -z "$line" ] || printf '%s' "$line" | grep -qiE "$BLITZ_INJECTION_RX"; then
@@ -317,8 +355,27 @@ blitz_mailbox_drain() {
       printf '%s\n' "$line"
       count=$((count + 1))
     done < "$f" 2>/dev/null || true
-    rm -f "$f" 2>/dev/null || true
+    if [ "$capped" = 1 ]; then
+      rm_after+=("$f")
+    else
+      rm -f "$f" 2>/dev/null || true
+    fi
   done
+  if [ "$capped" = 1 ]; then
+    if [ "$ok" = 1 ] && [ -s "$resttmp" ]; then
+      rest="$dir/.$sid.rest.$$.$RANDOM"
+      if mv "$resttmp" "$rest" 2>/dev/null; then
+        for g in ${rm_after[@]+"${rm_after[@]}"}; do rm -f "$g" 2>/dev/null || true; done
+        pending=$(grep -c . "$rest" 2>/dev/null || true)
+        printf '[blitz] mailbox: %s more pending\n' "${pending:-0}"
+      else
+        rm -f "$resttmp" 2>/dev/null || true
+      fi
+    else
+      # Could not persist the remainder: keep the source files (recovered after a minute).
+      rm -f "$resttmp" 2>/dev/null || true
+    fi
+  fi
   [ "$count" -gt 0 ] || return 1
   blitz_log_event "hook" "mailbox" "Delivered $count mailbox message(s)" "{\"count\":$count}" 2>/dev/null || true
   return 0

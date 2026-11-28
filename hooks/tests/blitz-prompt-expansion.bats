@@ -213,6 +213,62 @@ mailbox_line() {
   [ "$(jq -rs '[.[] | select(.event=="mailbox")] | .[0].detail.count' .cc-sessions/activity-feed.jsonl)" = "2" ]
 }
 
+# mailbox_many <target> <n>: n numbered lines "msg-001" ... in the target mailbox.
+mailbox_many() {
+  local i
+  for i in $(seq 1 "$2"); do mailbox_line "$1" s2 note "$(printf 'msg-%03d' "$i")"; done
+}
+
+@test "mailbox: BLITZ_MAILBOX_MAX_LINES caps a drain and reports the rest as pending" {
+  mailbox_many s1 5
+  export BLITZ_MAILBOX_MAX_LINES=2
+  run_hook "blitz-prompt-expansion.sh" "$PROMPT"
+  [ "$status" -eq 0 ]
+  context > "$FAKE_REPO/ctx.txt"
+  [[ "$(cat "$FAKE_REPO/ctx.txt")" == *"msg-001"* ]]
+  [[ "$(cat "$FAKE_REPO/ctx.txt")" == *"msg-002"* ]]
+  [[ "$(cat "$FAKE_REPO/ctx.txt")" != *"msg-003"* ]]
+  [ "$(grep -c 'mailbox note' "$FAKE_REPO/ctx.txt")" = "2" ]
+  [ "$(grep -c '^\[blitz\] mailbox: 3 more pending$' "$FAKE_REPO/ctx.txt")" = "1" ]
+}
+
+@test "mailbox: capped remainder is delivered once each, in order, by later drains" {
+  mailbox_many s1 5
+  export BLITZ_MAILBOX_MAX_LINES=2
+  run_hook "blitz-prompt-expansion.sh" "$PROMPT"
+  run_hook "blitz-prompt-expansion.sh" "$PROMPT"
+  context > "$FAKE_REPO/ctx2.txt"
+  [ "$(grep -c 'mailbox note' "$FAKE_REPO/ctx2.txt")" = "2" ]
+  [[ "$(cat "$FAKE_REPO/ctx2.txt")" == *"msg-003"* ]]
+  [[ "$(cat "$FAKE_REPO/ctx2.txt")" == *"msg-004"* ]]
+  [[ "$(cat "$FAKE_REPO/ctx2.txt")" != *"msg-005"* ]]
+  [[ "$(cat "$FAKE_REPO/ctx2.txt")" != *"msg-001"* ]]
+  [ "$(grep -c '^\[blitz\] mailbox: 1 more pending$' "$FAKE_REPO/ctx2.txt")" = "1" ]
+  # a newer line appended meanwhile must come after the older pending one
+  mailbox_line s1 s2 note "msg-006"
+  run_hook "blitz-prompt-expansion.sh" "$PROMPT"
+  context > "$FAKE_REPO/ctx3.txt"
+  [ "$(grep -c 'mailbox note' "$FAKE_REPO/ctx3.txt")" = "2" ]
+  [ "$(grep -n 'mailbox note' "$FAKE_REPO/ctx3.txt" | sed -n 1p | grep -c 'msg-005')" = "1" ]
+  [ "$(grep -n 'mailbox note' "$FAKE_REPO/ctx3.txt" | sed -n 2p | grep -c 'msg-006')" = "1" ]
+  [[ "$(cat "$FAKE_REPO/ctx3.txt")" != *"more pending"* ]]
+  # nothing is left
+  run_hook "blitz-prompt-expansion.sh" "$PROMPT"
+  [[ "$output" != *"msg-"* ]]
+  [ ! -s .cc-sessions/mailbox/s1.jsonl ]
+  [ -z "$(find .cc-sessions/mailbox -maxdepth 1 -name '.s1.*' -type f)" ]
+}
+
+@test "mailbox: default cap is 20 lines per drain" {
+  unset BLITZ_MAILBOX_MAX_LINES
+  mailbox_many s1 25
+  run_hook "blitz-prompt-expansion.sh" "$PROMPT"
+  context > "$FAKE_REPO/ctx.txt"
+  [ "$(grep -c 'mailbox note' "$FAKE_REPO/ctx.txt")" = "20" ]
+  [[ "$(cat "$FAKE_REPO/ctx.txt")" != *"msg-021"* ]]
+  [ "$(grep -c '^\[blitz\] mailbox: 5 more pending$' "$FAKE_REPO/ctx.txt")" = "1" ]
+}
+
 # age_leftover <file>: make a move-aside file five minutes old; skips where touch -d is unsupported.
 age_leftover() {
   touch -d '5 minutes ago' "$1" 2>/dev/null || touch -t "$(date -v-5M +%Y%m%d%H%M 2>/dev/null)" "$1" 2>/dev/null || skip "touch cannot backdate"
