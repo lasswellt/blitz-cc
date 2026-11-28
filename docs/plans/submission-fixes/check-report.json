@@ -1,0 +1,27 @@
+{
+  "$schema": "blitz-check-report/1.0",
+  "result": "FAIL",
+  "ts": "2026-11-28T01:29:24Z",
+  "ref": "f9f3df0d26482ed20bad1079d5fde104a6bd95a1",
+  "scope": "plan",
+  "plan": "submission-fixes",
+  "stacks": [],
+  "lanes": {
+    "deterministic": {"selected": 19, "ran": 15, "pass": 14, "finding": 1, "error": 0},
+    "semantic": {"selected": 3, "ran": 3, "pass": 0, "finding": 3, "error": 0}
+  },
+  "findings": [
+    {"id": "spec-outcome-4", "severity": "P1", "where": "skills/check/references/main.md:294", "what": "third-party install command still shown in shipped skill text"},
+    {"id": "mailbox-orphan", "severity": "P2", "where": "hooks/scripts/_lib/common.sh:290", "what": "kill between mv and rm loses mailbox lines"},
+    {"id": "mailbox-control-chars", "severity": "P2", "where": "hooks/scripts/_lib/common.sh:294", "what": "control characters reach hook context"},
+    {"id": "storage-state-path", "severity": "P2", "where": "skills/ui-audit/references/main.md", "what": "storage_state path not confined to the repo"},
+    {"id": "changelog-accuracy", "severity": "P2", "where": "scripts/ci-local.sh:51", "what": "install command remains while CHANGELOG says the file was cleaned"},
+    {"id": "det-07", "severity": "P2", "where": "hooks/tests/critic-external.bats:333", "what": "fake credential-shaped literals in a test fixture"}
+  ],
+  "cannot_verify": [
+    "Playwright MCP context-cookie tool availability",
+    "PATH prepend for a project-local impeccable"
+  ],
+  "critic": {"mode": "reject", "verdict": "REJECT"},
+  "tasks": {"verified": 12, "failed": 0}
+}
