@@ -39,3 +39,5 @@ Ruling: cannot-verify; Playwright MCP context-cookie restore and PATH prepend fo
 ## 2026-11-28T01:47:54Z build T-017 start (attempt 1)
 ## 2026-11-28T01:48:38Z verify T-017 ok=true
 Ruling: defer; push withheld again: the check report at this plan is FAIL and must be re-run on the new HEAD first (T-017, round 1)
+## 2026-11-28T16:30:09Z check CONDITIONAL check-report.md
+Ruling: defer; mailbox line-count cap is hardening outside the six outcomes, carried as T-018 (origin check)
