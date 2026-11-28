@@ -30,3 +30,12 @@ Ruling: split; T-012 scope widened on the main thread instead of split: the same
 Ruling: defer; push withheld at exit: spec.md puts pushing out of scope until /blitz:check has run, and the directory re-checks the tracked branch on every new commit (T-013, round 1)
 Ruling: cannot-verify; Playwright MCP context-cookie restore and PATH prepend for project-local impeccable (needs a live end-to-end run)
 ## 2026-11-28T01:29:24Z check FAIL check-report.md
+## 2026-11-28T01:44:27Z build T-014 start (attempt 1)
+## 2026-11-28T01:45:50Z verify T-014 ok=true
+## 2026-11-28T01:45:50Z build T-015 start (attempt 1)
+## 2026-11-28T01:46:50Z verify T-015 ok=true
+## 2026-11-28T01:46:50Z build T-016 start (attempt 1)
+## 2026-11-28T01:47:54Z verify T-016 ok=true
+## 2026-11-28T01:47:54Z build T-017 start (attempt 1)
+## 2026-11-28T01:48:38Z verify T-017 ok=true
+Ruling: defer; push withheld again: the check report at this plan is FAIL and must be re-run on the new HEAD first (T-017, round 1)

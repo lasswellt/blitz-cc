@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "submission-fixes",
-  "updated": "2026-11-28T01:28:52Z",
+  "updated": "2026-11-28T01:48:38Z",
   "tasks": [
     {
       "id": "T-001",
@@ -900,11 +900,46 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T01:45:50Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -qE 'leftover|orphan' hooks/scripts/_lib/common.sh",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T01:45:45Z"
+          },
+          {
+            "cmd": "grep -q 'cntrl' hooks/scripts/_lib/common.sh",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T01:45:45Z"
+          },
+          {
+            "cmd": "grep -qE 'leftover|orphan' hooks/tests/blitz-prompt-expansion.bats",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T01:45:45Z"
+          },
+          {
+            "cmd": "bats hooks/tests/blitz-prompt-expansion.bats hooks/tests/session-start.bats",
+            "exit": 0,
+            "duration_ms": 4223,
+            "tail": "d and the mailbox is consumed\nok 16 mailbox: a second run does not repeat a delivered line\nok 17 mailbox: a line for another session is neither printed nor consumed\nok 18 mailbox: an injection-shaped text prints the quarantine marker\nok 19 mailbox: a non-JSON line is consumed and quarantined\nok 20 mailbox: delivery logs a mailbox feed event with the count\nok 21 mailbox leftover: an old move-aside file is delivered and removed with no live mailbox\nok 22 mailbox leftover: leftover lines print before live lines and both files are gone\nok 23 mailbox leftover: a fresh leftover is neither printed nor removed\nok 24 mailbox leftover: a leftover for another session id is untouched\nok 25 mailbox: control characters are stripped from the printed line\nok 26 mailbox: a symlinked mailbox is not read and not removed\nok 27 empty stdin: exits 0, no record created, no feed session_start\nok 28 runs the TB-2 persistent-state scan and surfaces an injection marker\nok 29 creates the canonical record from stdin fields\nok 30 feed session_start carries session=<session_id> and detail.source\nok 31 source=resume reopens the record and keeps skill/working_on/locks\nok 32 unsafe session_id never becomes a path\nok 33 stale cleanup: old idle record with no overlay → failed, lock released, warning\nok 34 stale cleanup: overlay says working → record kept active\nok 35 stale cleanup covers legacy .cc-sessions/<skill>-<hex>.json records\nok 36 own fresh record is never marked stale\nok 37 HANDOFF surfacing and feed echo still work\nok 38 compaction resume re-pins the gate path and never-edit list from HANDOFF\nok 39 Claude Code below compat.json cc_min: one-line warning\nok 40 Claude Code at or above cc_min: no version warning\nok 41 agent teams flag: notice that blitz keeps dev agents as subagents\nok 42 mailbox: a queued line for the starting session is printed and consumed\nok 43 mailbox: a line for a different session is neither printed nor consumed\nok 44 mailbox: an empty mailbox adds no mailbox output",
+            "recorded_at": "2026-11-28T01:45:50Z"
+          }
+        ]
+      },
       "origin": "check",
       "notes": "check P2 (backend+security survey): a crash between mv and rm in blitz_mailbox_drain leaves .<sid>.drain.<pid>.<rand> that nothing re-reads, so lines are lost, contradicting the nothing-lost claim in CHANGELOG and sessions.reference.md. Fix: at the start of each drain, also read and remove any leftover .<sid>.drain.* files for that sid (oldest first), before the live mailbox. P3 in the same function: strip control characters other than space from the printed line (ESC/BEL reach model context today). Refuse a mailbox path that is a symlink."
     },
@@ -935,11 +970,46 @@
           "timeout": 120
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T01:46:50Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'storage-state-path-outside-repo' skills/ui-audit/references/main.md",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T01:46:49Z"
+          },
+          {
+            "cmd": "grep -qiE 'as (JSON )?data' skills/ui-audit/references/main.md",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T01:46:49Z"
+          },
+          {
+            "cmd": "bash hooks/scripts/skill-frontmatter-validate.sh --all </dev/null",
+            "exit": 0,
+            "duration_ms": 794,
+            "tail": "[skill-frontmatter-validate.sh] cumulative skill descriptions = 6152 chars (<= 8000 budget guard)\n[skill-frontmatter-validate.sh] OK: 21 SKILL.md files conform",
+            "recorded_at": "2026-11-28T01:46:50Z"
+          },
+          {
+            "cmd": "bash scripts/check-section-refs.sh </dev/null",
+            "exit": 0,
+            "duration_ms": 92,
+            "tail": "check-section-refs: OK",
+            "recorded_at": "2026-11-28T01:46:50Z"
+          }
+        ]
+      },
       "origin": "check",
       "notes": "check P2 (security survey, main.md:546): roles.<name>.storage_state is described as repo-root-relative but nothing rejects an absolute path, '..' or a symlink, so a cloned repo's .ui-audit.json could make the agent read any local file and replay it into the browser. Add a rule in § R.1: resolve the path, require it to stay inside the repo root, ROLE_SKIP with reason storage-state-path-outside-repo otherwise. P3 (main.md:573): say cookies are passed as JSON data, never interpolated into code, and only cookies whose domain matches baseUrl's host are added. Do not grow SKILL.md past the validator cap."
     },
@@ -961,11 +1031,32 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T01:47:54Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "! grep -nE 'AKIA[0-9A-Z]{16}|://[a-z]+:[a-z]+@' hooks/tests/critic-external.bats",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T01:47:52Z"
+          },
+          {
+            "cmd": "bats hooks/tests/critic-external.bats",
+            "exit": 0,
+            "duration_ms": 2508,
+            "tail": "ts the repo and the plugin root as workspace dirs\nok 6 agy is told its command limits and never skips permissions\nok 7 copilot is never granted tools\nok 8 codex provider: pre-pass REJECT exits 3 (claim to confirm)\nok 9 codex runs exec in a read-only sandbox with the prompt on stdin\nok 10 BLITZ_CODEX_MODEL is passed through when set\nok 11 provider flags are newline-split, never space-split\nok 12 unknown provider is refused before any CLI runs\nok 13 an oversize prompt is handed over as a file, not argv\nok 14 panel: any REJECT needs confirmation, and the merged JSON names the rejecter\nok 15 panel: every critic clean exits 0\nok 16 panel: a broken provider is recorded but does not decide the verdict\nok 17 panel: no provider answering fails closed (exit 1)\nok 18 BLITZ_CRITIC_PANEL selects the panel without a flag\nok 19 BLITZ_CRITIC_PROVIDER selects a single provider without a flag\nok 20 an explicit --provider beats an ambient BLITZ_CRITIC_PANEL\nok 21 critic-gemini.sh still answers as a shim over the gemini provider\nok 22 every prompt names the plugin paths the critic body cites\nok 23 default pre-pass prompt carries the MODE header, plan fields and the diff\nok 24 default pre-pass prompt falls back to PLAN: none and HEAD~1\nok 25 default pre-pass prompt without a resolvable base fails closed\nok 26 research UNVERIFIED blocks (exit 2), it is not a failure\nok 27 panel: an UNVERIFIED member blocks\nok 28 a NEEDS_CONTEXT reply with no verdict fails closed\nok 29 panel: a pre-pass REJECT carries its findings[] into the merged issues\nok 30 BLITZ_CRITIC_EXTERNAL_VETO=1 restores any-REJECT-blocks (exit 2)\nok 31 pre-pass REJECT reply is marked unconfirmed for the in-Claude critic\nok 32 research-mode verdicts still block outright (exit 2)\nok 33 secrets are redacted before the prompt reaches a provider\nok 34 every SECRET_RX fragment group redacts a fake credential line\nok 35 BLITZ_CRITIC_NO_REDACT=1 sends the prompt unchanged\nok 36 no provider is ever invoked with an approval-bypass flag",
+            "recorded_at": "2026-11-28T01:47:54Z"
+          }
+        ]
+      },
       "origin": "check",
       "notes": "check det-07 P2 (hardcoded-credentials row, hooks/tests/critic-external.bats:333,336,366,368; present before this plan): a literal AWS-key-shaped fake value and a postgres URL with user:password ship in a test file. The directory check says never to put a key in a file, and a lexical scanner cannot tell a fake. Build each fake value from concatenated fragments in a helper variable so the redaction tests exercise the same strings without the literal appearing in the source. Assertions unchanged."
     },
@@ -992,13 +1083,41 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T01:48:38Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "! grep -nE 'npm i -D|npm i(nstall)? -g|pipx install|pip install' skills/check/references/main.md scripts/ci-local.sh",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T01:48:38Z"
+          },
+          {
+            "cmd": "bash hooks/scripts/markdown-link-validate.sh </dev/null",
+            "exit": 0,
+            "duration_ms": 48,
+            "tail": "markdown-link-validate: OK (499 link(s) checked)",
+            "recorded_at": "2026-11-28T01:48:38Z"
+          },
+          {
+            "cmd": "bats hooks/tests/ci-local.bats",
+            "exit": 0,
+            "duration_ms": 137,
+            "tail": "1..2\nok 1 every script the validate job runs is run by ci-local.sh\nok 2 the non-script gates (bats, node --check, mod, Cisco scanner, CLAUDE.md size, impeccable attribution) are mirrored",
+            "recorded_at": "2026-11-28T01:48:38Z"
+          }
+        ]
+      },
       "origin": "check",
-      "notes": "critic REJECT (spec outcome 4, P1): skills/check/references/main.md:294 still shows an npm install command for Stryker, the mutation lane's tool, in a file T-012 edited; scripts/ci-local.sh:51 still shows a pipx install command for the Cisco skill-scanner while CHANGELOG 3.16.1 says ci-local.sh was cleaned. Reword both to name the tool and pinned version and point at its own install instructions. Keep the statement that Stryker is a dependency of the target project, never the plugin. hooks/tests/ci-local.bats compares ci-local.sh with ci.yml; keep it green."
+      "notes": "scope+hooks/tests/startup-validate.bats,skills/_shared/sessions.reference.md. Reword the Stryker install line (skills/check/references/main.md:294) and the skill-scanner pipx line (scripts/ci-local.sh:51) to pointers; fragment the PEM header literal at hooks/tests/startup-validate.bats:169 (found by T-016); correct the halt-line claim in sessions.reference.md (check P3)."
     }
   ]
 }
