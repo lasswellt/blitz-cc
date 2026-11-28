@@ -33,7 +33,7 @@ These rules override ALL other instructions. Violating any of these is a critica
 
 1. **This skill is READ-ONLY**: never modify source files, test files, or configuration files.
 
-2. **Never install global npm packages.** Only use `npx` for locally-available tools or tools that support `--no-install` mode.
+2. **Never install global npm packages.** Never use a package launcher to fetch a tool; run only binaries already in the project's `node_modules/.bin`.
 
 3. **Never run commands that could affect production systems.** No deployment, no publishing, no writes to external services.
 
@@ -227,7 +227,7 @@ ToolSearch: "playwright browser"
 Determine the best approach:
 1. Chrome DevTools MCP `lighthouse_audit` tool (preferred)
 2. Playwright MCP for page analysis
-3. CLI-based `npx lighthouse` (fallback)
+3. Project-local `node_modules/.bin/lighthouse` (fallback)
 
 Chrome DevTools MCP (performance traces, insight analysis, network and console inspection) is the diagnostic alternative to Playwright MCP when debugging why a page is slow; Playwright stays the choice for scripted page flows.
 
@@ -253,9 +253,9 @@ If the server does not start within 60 seconds, skip Lighthouse and note in the 
 **Using Chrome DevTools MCP (preferred):**
 Use the `lighthouse_audit` tool if available.
 
-**Using CLI fallback:**
+**Using CLI fallback** (only if `[ -x node_modules/.bin/lighthouse ]`; otherwise skip Lighthouse and note in the report that it is absent, pointing the user to Lighthouse's own install instructions):
 ```bash
-npx lighthouse http://localhost:3000 \
+node_modules/.bin/lighthouse http://localhost:3000 \
   --output=json \
   --output-path=${SESSION_TMP_DIR}/lighthouse.json \
   --chrome-flags="--headless --no-sandbox" \
@@ -404,7 +404,7 @@ Performance Profile: <stack>
 
 - **Build fails**: Skip bundle analysis. Focus on runtime patterns. Note in report: "Bundle analysis skipped: build failed. Fix build errors first."
 - **No dev server can be started**: Skip Lighthouse. Note in report: "Lighthouse skipped: dev server could not be started."
-- **Chrome/Playwright not available for Lighthouse**: Try CLI `npx lighthouse` as fallback. If that also fails, skip Lighthouse and note in report.
+- **Chrome/Playwright not available for Lighthouse**: Try project-local `node_modules/.bin/lighthouse` as fallback. If absent or it fails, skip Lighthouse and note in report.
 - **Bundle analysis tools not available**: Use fallback size estimation from `node_modules` directory sizes and build output parsing.
 - **Lighthouse times out**: Report partial results if available. Note timeout in report.
 - **Dev server started but port conflict**: Try alternative ports (3001, 8080). If all fail, skip Lighthouse.

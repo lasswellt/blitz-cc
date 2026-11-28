@@ -25,6 +25,8 @@ The plugin directory's automatic policy check refused v3.16.0 with "Uses a crede
 - **`SECRET_RX` in `hooks/scripts/critic-external.sh` is assembled from one alternative per line**; the resulting regex is byte-identical.
 - **Install commands for third-party tools are replaced by pointers to each tool's own install instructions** in `.claude-plugin/plugin.json` (`lsp_*` descriptions), `agents/critic.md`, `skills/doctor/SKILL.md`, `README.md`, `hooks/scripts/session-start.sh`, `scripts/ci-local.sh` and hook messages.
 
+- **The `ui-audit` dev fixture no longer falls back to a package launcher for a static server**, and `perf-profile`'s Lighthouse CLI fallback runs only a project-local `node_modules/.bin/lighthouse`.
+
 ### Not changed
 - **`cross_session_messaging` stays in `.claude-plugin/compat.json`** because it is the floor for `SendMessage`.
 

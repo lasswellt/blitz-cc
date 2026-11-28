@@ -53,10 +53,8 @@ if command -v python3 >/dev/null; then
   python3 -m http.server "${PORT}" >/dev/null 2>&1 &
 elif command -v python >/dev/null; then
   python -m SimpleHTTPServer "${PORT}" >/dev/null 2>&1 &
-elif command -v npx >/dev/null; then
-  npx --yes http-server@14.1.1 -p "${PORT}" >/dev/null 2>&1 &
 else
-  echo "ERROR: no static server available (python3 / python / npx required)." >&2
+  echo "ERROR: no static server available (python3 or python required)." >&2
   exit 2
 fi
 SERVER_PID=$!
