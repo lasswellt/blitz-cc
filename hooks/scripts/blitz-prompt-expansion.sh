@@ -2,7 +2,8 @@
 # UserPromptExpansion hook: injects activity-feed context into every blitz:* invocation.
 # Fires when a /blitz:<skill> slash command expands. Reads last 5 activity-feed lines
 # and appends them as context so skills have instant awareness of prior session state
-# without requiring Claude to read CLAUDE.md manually.
+# without requiring Claude to read CLAUDE.md manually. Also delivers (and consumes)
+# this session's pending mailbox lines via blitz_mailbox_drain.
 #
 # Hook input (stdin): JSON with command_name, command_args
 # Hook output (stdout): JSON with additionalContext field
@@ -64,7 +65,13 @@ if [ -s "$SESSIONS_ROOT/inbox.jsonl" ]; then
   [ "${PENDING:-0}" -gt 0 ] && INBOX_LINE="[blitz] inbox: ${PENDING} pending"
 fi
 
-if [ -z "$RECENT_ACTIVITY" ] && [ -z "$PEERS" ] && [ -z "$INBOX_LINE" ]; then
+# --- Mailbox (TB-2): drain this session's pending messages; consumed once ---
+MAILBOX_LINES=""
+if [ -n "$THIS_SID" ]; then
+  MAILBOX_LINES=$(blitz_mailbox_drain "$THIS_SID" 2>/dev/null || true)
+fi
+
+if [ -z "$RECENT_ACTIVITY" ] && [ -z "$PEERS" ] && [ -z "$INBOX_LINE" ] && [ -z "$MAILBOX_LINES" ]; then
   # No context available: pass through without modification
   exit 0
 fi
@@ -75,6 +82,7 @@ CONTEXT=""
 [ -n "$RECENT_ACTIVITY" ] && CONTEXT=$(printf 'Recent blitz activity:\n%s' "$RECENT_ACTIVITY")
 [ -n "$PEERS" ] && CONTEXT=$(printf '%s\n%s' "$CONTEXT" "${PEERS%$'\n'}")
 [ -n "$INBOX_LINE" ] && CONTEXT=$(printf '%s\n%s' "$CONTEXT" "$INBOX_LINE")
+[ -n "$MAILBOX_LINES" ] && CONTEXT=$(printf '%s\n%s' "$CONTEXT" "$MAILBOX_LINES")
 CONTEXT="${CONTEXT#$'\n'}"
 
 jq -nc --arg ctx "$CONTEXT" \
