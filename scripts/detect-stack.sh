@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -uo pipefail
 # Detect project tech stack for adaptive skill behavior
-# Output is injected into skill context via !`${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh`
+# Output is injected into skill context via !`bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh`
 # The design-adapter profile is cached for 1 hour in .cc-sessions/stack-profile.cache;
 # language stacks are recomputed on every call (see below).
 

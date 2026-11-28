@@ -160,7 +160,7 @@ The bundled `/verify` (user-only, CC ≥2.1.200) records how to build, run, and 
 
 ```bash
 if [ ! -f .claude/skills/verify/SKILL.md ]; then
-  STACK=$("${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh" 2>/dev/null)
+  STACK=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh" 2>/dev/null)
   PM=$(jq -r '.packageManager // "npm"' package.json 2>/dev/null | cut -d@ -f1)
   TEST_CMD=$(jq -r '.scripts.test // empty' package.json 2>/dev/null)
   BUILD_CMD=$(jq -r '.scripts.build // empty' package.json 2>/dev/null)
