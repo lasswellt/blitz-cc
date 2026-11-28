@@ -243,7 +243,7 @@ Fetch and classify before touching code (salvaged from the retired fix-issue ski
 
 ```bash
 REPO=$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null)
-[ -n "$REPO" ] || echo "ERROR: not a GitHub repo or gh not authenticated (gh auth login)"
+[ -n "$REPO" ] || echo "ERROR: not a GitHub repo, or gh is not signed in"
 gh issue view "$ISSUE_NUMBER" --json title,body,labels,assignees,comments,state,milestone
 ```
 

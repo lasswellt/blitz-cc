@@ -200,7 +200,7 @@ ship: manual
 
 ### 4.1 Optional GitHub issues (`--issues`)
 
-Off by default. When set and `gh auth status` succeeds: one issue per task, title `[<slug>] T-00n <title>`, body = files, verify commands, depends_on; then `tasks.sh set <slug> T-00n notes="issue:#<n>"`. If `gh` is missing, print one line and continue; the plan is valid without issues.
+Off by default. When set and `gh` is available and signed in: one issue per task, title `[<slug>] T-00n <title>`, body = files, verify commands, depends_on; then `tasks.sh set <slug> T-00n notes="issue:#<n>"`. If `gh` is missing, print one line and continue; the plan is valid without issues.
 
 ### 4.2 Print and hand off
 

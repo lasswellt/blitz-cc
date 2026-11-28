@@ -134,7 +134,7 @@ done
 | Id | Check | Severity | Remediation |
 |---|---|---|---|
 | D-316 | Every detected stack resolves a `typecheck` row | **WARN** | A stack with no typecheck row has no diagnostic ratchet: `post-edit-typecheck-block.sh` cannot block a regression it cannot measure. Install the checker (`mypy`, `cargo`, `go`, `tsc`) or add a row to `templates/toolchain.default.json`. A stack with no `format`/`lint` row is `INFO`. |
-| D-317 | Language-server binaries for the detected stacks are on `PATH` | **INFO** | Without one, the `LSP` tool stays inactive for that language and `research`/`onboard` fall back to grep. Install: `npm i -g typescript-language-server typescript`, `pip install pyright`, `rustup component add rust-analyzer`, `go install golang.org/x/tools/gopls@latest`. Two caveats: in **cloud sessions Claude Code does not start plugin language servers**, so LSP is inactive there whatever is installed; and when another enabled plugin declares the same extension, the first server registered wins and the other never starts (clear the matching `lsp_*` option in `/config` to yield). |
+| D-317 | Language-server binaries for the detected stacks are on `PATH` | **INFO** | Without one, the `LSP` tool stays inactive for that language and `research`/`onboard` fall back to grep. Install each server per its own documentation: `typescript-language-server`, `pyright-langserver`, `rust-analyzer`, `gopls`. Two caveats: in **cloud sessions Claude Code does not start plugin language servers**, so LSP is inactive there whatever is installed; and when another enabled plugin declares the same extension, the first server registered wins and the other never starts (clear the matching `lsp_*` option in `/config` to yield). |
 
 ---
 

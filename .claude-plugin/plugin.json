@@ -13,25 +13,25 @@
     "lsp_typescript": {
       "type": "string",
       "title": "TypeScript language server",
-      "description": "Binary for .ts/.tsx/.js code intelligence. Install: npm i -g typescript-language-server typescript. Clear this field to let another plugin's TypeScript server win.",
+      "description": "Binary for .ts/.tsx/.js code intelligence. Install it per the typescript-language-server documentation. Clear this field to let another plugin's TypeScript server win.",
       "default": "typescript-language-server"
     },
     "lsp_python": {
       "type": "string",
       "title": "Python language server",
-      "description": "Binary for .py code intelligence. Install: pip install pyright (provides pyright-langserver). Clear this field to opt out.",
+      "description": "Binary for .py code intelligence. Install it per the pyright documentation (the binary is pyright-langserver). Clear this field to opt out.",
       "default": "pyright-langserver"
     },
     "lsp_rust": {
       "type": "string",
       "title": "Rust language server",
-      "description": "Binary for .rs code intelligence. Install rust-analyzer via rustup component add rust-analyzer. Clear this field to opt out.",
+      "description": "Binary for .rs code intelligence. Install it per the rust-analyzer documentation. Clear this field to opt out.",
       "default": "rust-analyzer"
     },
     "lsp_go": {
       "type": "string",
       "title": "Go language server",
-      "description": "Binary for .go code intelligence. Install: go install golang.org/x/tools/gopls@latest. Clear this field to opt out.",
+      "description": "Binary for .go code intelligence. Install it per the gopls documentation. Clear this field to opt out.",
       "default": "gopls"
     }
   },
