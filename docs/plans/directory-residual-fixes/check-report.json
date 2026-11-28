@@ -1,18 +1,79 @@
-{ "$schema": "blitz-check-report/1.0",
-  "result": "PASS", "ts": "2026-11-28T21:26:43Z", "ref": "64f5f256482ed4d1626c8f2bcab32bdfc69ad755",
-  "scope": "plan", "plan": "directory-residual-fixes",
+{
+  "$schema": "blitz-check-report/1.0",
+  "result": "FAIL",
+  "ts": "2026-11-28T23:25:36Z",
+  "ref": "9e5973b26f64eb16ea55ae10ea74855735d1ca2d",
+  "scope": "plan",
+  "plan": "directory-residual-fixes",
   "stacks": [],
-  "lanes": { "deterministic": {"selected": 21, "ran": 6, "pass": 6, "finding": 0, "error": 0},
-             "semantic": {"selected": 2, "ran": 2, "pass": 0, "finding": 2, "error": 0} },
+  "lanes": {
+    "deterministic": {
+      "selected": 15,
+      "ran": 13,
+      "pass": 13,
+      "finding": 0,
+      "error": 0,
+      "not_evaluated": 2
+    },
+    "semantic": {
+      "selected": 0,
+      "ran": 0,
+      "pass": 0,
+      "finding": 0,
+      "error": 0
+    }
+  },
   "findings": [
-    {"id": "scan-prefix-match", "severity": "P3", "where": "scripts/skill-scan.sh:43", "what": "ALLOW_FIRST checks only the start of an inline line; a chained command passes unless DANGER names it"},
-    {"id": "rule12-spellings", "severity": "P3", "where": "hooks/scripts/skill-frontmatter-validate.sh:213", "what": "only the braced variable spelling of a direct plugin-script grant is refused"},
-    {"id": "runner-flag-wildcard", "severity": "P3", "where": "hooks/scripts/skill-frontmatter-validate.sh:209", "what": "Bash(bash -c *) passes the runner-wildcard check; unchanged by this plan"},
-    {"id": "reference-direct-calls", "severity": "P3", "where": "skills/check/references/main.md:414", "what": "bash blocks run plugin scripts directly and would not match the bash-form grants"},
-    {"id": "registry-direct", "severity": "P3", "where": "skills/_shared/check-registry.json:3112", "what": "detection command runs detect-stack.sh by relative path; predates the plan"},
-    {"id": "evals-prose", "severity": "P3", "where": "evals/README.md:87", "what": "prose names tasks.sh by path without bash"}
+    {
+      "id": "bang-cmd-quote-mask",
+      "severity": "P1",
+      "where": "scripts/skill-scan.sh:52",
+      "what": "quote masking order and ignored escapes hide separators and command substitution from the chained-line check"
+    },
+    {
+      "id": "rule12-quoted-shell",
+      "severity": "P1",
+      "where": "hooks/scripts/skill-frontmatter-validate.sh:221",
+      "what": "quoted or escaped shell word (\"bash\" -c *) passes rule 12"
+    },
+    {
+      "id": "rule12-path-traversal",
+      "severity": "P1",
+      "where": "hooks/scripts/skill-frontmatter-validate.sh:222",
+      "what": "accepted script path allows .. outside the plugin root"
+    },
+    {
+      "id": "bang-cmd-sort-writes",
+      "severity": "P2",
+      "where": "scripts/skill-scan.sh:47",
+      "what": "sort -o and --compress-program pass the read-only allow-list"
+    },
+    {
+      "id": "rule12-wrappers",
+      "severity": "P3",
+      "where": "hooks/scripts/skill-frontmatter-validate.sh:207",
+      "what": "wrapper and other-interpreter grants pass rule 12"
+    },
+    {
+      "id": "rule12-unbalanced-quote",
+      "severity": "P3",
+      "where": "hooks/scripts/skill-frontmatter-validate.sh:222",
+      "what": "unclosed quote before the plugin root accepted"
+    },
+    {
+      "id": "registry-env-root",
+      "severity": "P3",
+      "where": "skills/_shared/check-registry.json:3112",
+      "what": "row passes silently if CLAUDE_PLUGIN_ROOT is unset (unconfirmed)"
+    }
   ],
   "cannot_verify": [],
-  "manual": ["no-prompt test of the new grant in a fresh 3.16.2 session", "directory scanner verdict on 3.16.2"],
-  "critic": {"mode": "reject", "verdict": "LGTM"},
-  "tasks": {"verified": 6, "failed": 0} }
+  "critic": {
+    "mode": "reject",
+    "verdict": "REJECT"
+  },
+  "tasks": {
+    "verified": 6,
+    "failed": 0
+  }
+}
