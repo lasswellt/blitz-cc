@@ -545,6 +545,17 @@ Config in `.ui-audit.json[roles]`, keyed by role name (`anonymous` needs no entr
 
 `storage_state` is a repo-root-relative path to a Playwright storage-state JSON (`cookies` + `origins[].localStorage`) the user saved themselves after signing in as that role (see Playwright's `--save-storage` docs). `expect_identity` is a non-secret string the app shows for that user (email or display name). blitz never creates, writes, copies or prints these files.
 
+**Path containment.** `.ui-audit.json` is eval-adjacent config that may come from a cloned repository, so a `storage_state` path must not be able to make the skill read a file elsewhere on the machine. Before reading the file, run (`STATE` is the configured path); `missing` takes the skip below, `outside` skips with `detail.reason: "storage-state-path-outside-repo"` (`ROLE_SKIP` shape below, `reason` in place of `missing`); read the file only on `ok`:
+
+```bash
+ROOT=$(git rev-parse --show-toplevel) || exit 1
+case "$STATE" in
+  /*|..|../*|*/..|*/../*) echo outside ;;
+  *) REAL=$(realpath -e -- "$ROOT/$STATE" 2>/dev/null) || { echo missing; exit; }
+     case "$REAL" in "$ROOT"/*) echo ok ;; *) echo outside ;; esac ;;
+esac
+```
+
 **Skip-if-absent.** A non-anonymous role is active only when `roles.<name>.storage_state` is set and the file exists. Otherwise emit `ROLE_SKIP` and continue:
 
 ```jsonl
@@ -570,7 +581,7 @@ ETA gate (R10) applies only to `full` (multi-role × all-pages × 2min/tick). Sm
 Transition: clear state (R.6) → restore the role's storage state → navigate → sentinel (R.5). No login form is filled and no credential is typed.
 
 1. The skill reads `roles.<name>.storage_state` from disk (page scripts cannot read files).
-2. Add its `cookies` to the browser context. HttpOnly cookies cannot be set from `document.cookie`, so use a Playwright MCP tool that runs code against the context (`browser_run_code_unsafe` style, `page.context().addCookies(<cookies>)`), or an MCP server started with that storage state.
+2. Add its `cookies` to the browser context. HttpOnly cookies cannot be set from `document.cookie`, so use a Playwright MCP tool that runs code against the context (`browser_run_code_unsafe` style, `page.context().addCookies(<cookies>)`), or an MCP server started with that storage state. Parse the file's `cookies` array as JSON and pass it as data (an argument, never spliced into the code string as source text). Before adding, keep only cookies whose `domain` equals the host of `baseUrl` or is a parent domain of it (leading dot allowed); use `origins[]` entries only when `origin` equals `baseUrl`'s origin. Count dropped entries in the feed line; never print them.
 3. `browser_navigate(url: baseUrl)`, then `browser_evaluate` to replay each `origins[].localStorage` entry for the matching origin via `localStorage.setItem`.
 4. `browser_navigate(url: baseUrl + <landing path>)` and run R.5.
 
@@ -633,7 +644,7 @@ Before next role's login, clear persistent state (R9):
 })()
 ```
 
-Note: clears same-origin non-HttpOnly cookies only. HttpOnly session cookies cleared by target app's logout (if present). Cookies added by R.3 restore are replaced on the next restore.
+Note: clears same-origin non-HttpOnly cookies only. HttpOnly session cookies cleared by target app's logout (if present). Cookies added by R.3 restore are replaced on the next restore. Restore replaces only same-name cookies, so before restoring the next role call `page.context().clearCookies()` through the same code-execution tool when available, so a previous role's HttpOnly session cookie cannot persist; the R.5 sentinel stays mandatory either way.
 
 ### R.7 `role_invariants` evaluator
 
