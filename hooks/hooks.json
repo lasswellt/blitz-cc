@@ -231,7 +231,7 @@
             "args": [],
             "async": false,
             "timeout": 20,
-            "statusMessage": "blitz: turn-end heartbeat + mailbox"
+            "statusMessage": "blitz: turn-end heartbeat"
           },
           {
             "type": "command",
