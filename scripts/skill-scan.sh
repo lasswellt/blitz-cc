@@ -9,8 +9,9 @@
 #                of a pipeline or chain (split on | || && ; &) starts with an allow-listed
 #                local, read-only command
 #                (bash ${CLAUDE_PLUGIN_ROOT}/scripts/*, git log|diff|status|show|rev-parse|
-#                branch|ls-files, cat, grep, head, tail, echo, jq, ls, wc, sort, python3 -c),
-#                and none uses command or process substitution
+#                branch|ls-files, cat, grep, head, tail, echo, jq, ls, wc, python3 -c; sort with
+#                ordering flags only, reading stdin), no quote is left open, and none uses
+#                command or process substitution
 #   bang-danger  no network tool, pipe-to-shell, base64 decode, eval, sudo, URL, rm,
 #                file write, or python import of os/subprocess/socket/urllib/requests
 #                inside one
@@ -44,22 +45,40 @@ BANG = re.compile(r'!`([^`]+)`')
 ALLOW_FIRST = re.compile(r'''^\s*(
     bash\s+"?\$\{CLAUDE_PLUGIN_ROOT\}/scripts/[A-Za-z0-9_.-]+"? |
     git\s+(log|diff|status|show|rev-parse|branch|ls-files)\b |
-    (cat|grep|head|tail|echo|jq|ls|wc|sort)\b |
+    (cat|grep|head|tail|echo|jq|ls|wc)\b |
+    sort(\s+-[bdfghiMnRrVu]+)*\s*(2>/dev/null\s*)?$ |
     python3\s+-c\b
 )''', re.X)
-# Quoted text is masked (same length) before splitting, so a `|` inside a grep pattern is not a
-# separator. Substitution is looked for with only single quotes masked: it still runs in double quotes.
-SQ = re.compile(r"'[^']*'")
-DQ = re.compile(r'"(?:\\.|[^"\\])*"')
 SEP = re.compile(r'\|\||&&|;|\|&?|(?<![>&])&(?![>&])')
-SUBST = re.compile(r'\$\(|[<>]\(')
-def mask(rx, s):
-    return rx.sub(lambda m: 'x' * len(m.group(0)), s)
+def mask_quotes(cmd):
+    """Walk the line as bash reads it. Returns the line with quoted and escaped characters
+    replaced by 'x' (same length), or None when a quote is left open or the line uses command
+    or process substitution, which still runs inside double quotes."""
+    out, state, i, n = [], None, 0, len(cmd)
+    while i < n:
+        c, nxt = cmd[i], cmd[i + 1] if i + 1 < n else ''
+        if state == "'":
+            if c == "'":
+                state = None
+            out.append('x')
+        elif c == '\\' and nxt:
+            out.append('xx'); i += 2; continue
+        elif c == '`' or (c == '$' and nxt == '(') or (state is None and c in '<>' and nxt == '('):
+            return None
+        elif state == '"':
+            if c == '"':
+                state = None
+            out.append('x')
+        elif c in '\'"':
+            state = c; out.append('x')
+        else:
+            out.append(c)
+        i += 1
+    return None if state else ''.join(out)
 def bang_cmd_ok(cmd):
-    single = mask(SQ, cmd)
-    if SUBST.search(single):
+    masked = mask_quotes(cmd)
+    if masked is None:
         return False
-    masked = mask(DQ, single)
     start = 0
     for m in [*SEP.finditer(masked), None]:
         end = m.start() if m else len(cmd)
@@ -79,6 +98,7 @@ DANGER = [
     (re.compile(r'https?://'), 'URL'),
     (re.compile(r'(^|[;&|]\s*)rm\s'), 'rm'),
     (re.compile(r'(?<![0-9&])>>?\s*(?!/dev/null)[^\s&|]'), 'file write'),
+    (re.compile(r'(^|\s)--output\b'), 'file write'),
     (re.compile(r'\b(import\s+(os|subprocess|socket|urllib|requests|http)|__import__|os\.system|subprocess\.)'), 'python side effects'),
 ]
 surfaces = list(root.glob('skills/*/SKILL.md')) + list(root.glob('agents/*.md')) + list(root.glob('output-styles/*.md'))

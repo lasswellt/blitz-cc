@@ -3109,7 +3109,7 @@
       "verdict_authority": "reject",
       "detection": {
         "type": "command",
-        "command": "bash \"${CLAUDE_PLUGIN_ROOT}\"/scripts/detect-stack.sh | grep -q \"incompat=quasar+tailwind\"",
+        "command": "[ -f \"${CLAUDE_PLUGIN_ROOT:-}/scripts/detect-stack.sh\" ] || exit 2; bash \"${CLAUDE_PLUGIN_ROOT}\"/scripts/detect-stack.sh | grep -q \"incompat=quasar+tailwind\"",
         "exit": {
           "pass": [
             1

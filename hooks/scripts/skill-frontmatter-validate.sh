@@ -25,7 +25,8 @@
 #      WebSearch or WebFetch, and no Bash rule that wildcards a shell,
 #      interpreter, package runner or network tool, and no Bash rule that runs
 #      a script in any shape but Bash(bash ${CLAUDE_PLUGIN_ROOT}/<path>.sh *)
-#      (direct, unbraced root, relative or absolute path, bash with a flag) (plugin directory holds ALLOWED_TOOLS_BROAD,
+#      (direct, unbraced root, relative, absolute or ".." path, a shell,
+#      interpreter or wrapper on anything else) (plugin directory holds ALLOWED_TOOLS_BROAD,
 #      _UNSCOPED_WRITE, _UNSCOPED_FETCH)
 #  13. no "$" followed by a digit in the body (the frontmatter is exempt;
 #      $ARGUMENTS is allowed: skills use its substitution deliberately in prose)
@@ -211,20 +212,25 @@ validate_one() {
     fail "$rel" "allowed-tools has a Bash rule that wildcards a shell, interpreter, package runner or network tool; name the exact script or command"
   fi
   # A script is granted in one shape only: bash, the braced plugin root, a path, an optional " *".
-  # Any other spelling (unbraced root, leading space, relative or absolute path, bash with a
-  # flag or a non-plugin path) is refused, so a script never runs directly or from elsewhere.
-  local rule first
+  # Any other spelling (unbraced root, leading space, relative or absolute path, a path with
+  # "..", a shell, interpreter or command wrapper on anything else) is refused, so a script
+  # never runs directly or from elsewhere. The first word is compared with quotes and
+  # backslashes removed and in lower case: "bash", \bash and b""ash are all bash to the shell.
+  local rule first root_rx path_rx
+  root_rx='\$\{CLAUDE_PLUGIN_ROOT\}'; path_rx='[A-Za-z0-9_./-]+\.sh'
   while IFS= read -r rule; do
     [ -n "$rule" ] || continue
     rule="${rule#Bash(}"; rule="${rule%)}"
     rule="${rule#"${rule%%[![:space:]]*}"}"
-    first="${rule%%[[:space:]]*}"; first="${first#\"}"; first="${first#\'}"
-    if printf '%s' "$rule" | grep -qE '^bash "?\$\{CLAUDE_PLUGIN_ROOT\}/[A-Za-z0-9_./-]+\.sh"?( \*)?$'; then
+    first="${rule%%[[:space:]]*}"
+    first=$(printf '%s' "$first" | tr -d "\"'\\\\" | tr '[:upper:]' '[:lower:]')
+    if printf '%s' "$rule" | grep -qE "^bash (\"${root_rx}/${path_rx}\"|${root_rx}/${path_rx})( \\*)?\$" \
+       && ! printf '%s' "$rule" | grep -qF '..'; then
       continue
     fi
     case "$first" in
-      sh|bash|zsh|dash)
-        fail "$rel" "allowed-tools has a Bash rule that runs a shell on something other than one plugin script; use Bash(bash \${CLAUDE_PLUGIN_ROOT}/scripts/x.sh *)" ;;
+      sh|bash|zsh|dash|ksh|fish|csh|tcsh|python|python[23]|node|deno|bun|perl|ruby|php|command|exec|nohup|timeout|nice|time|env|xargs|sudo|eval|builtin)
+        fail "$rel" "allowed-tools has a Bash rule that runs a shell, interpreter or wrapper on anything but one plugin script; use Bash(bash \${CLAUDE_PLUGIN_ROOT}/scripts/x.sh *)" ;;
       */*|*.sh|\$*)
         fail "$rel" "allowed-tools has a Bash rule that runs a plugin script directly; run it through bash: Bash(bash \${CLAUDE_PLUGIN_ROOT}/scripts/x.sh *)" ;;
       *)

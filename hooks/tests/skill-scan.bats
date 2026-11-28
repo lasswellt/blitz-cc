@@ -36,13 +36,34 @@ skill() { printf -- '---\nname: demo\n---\n%s\n' "$1" > "$FIX/skills/demo/SKILL.
 
 @test "every command of a chained inline line must be allow-listed" {
   local l
-  for l in 'git log -1 && touch marker' 'cat a.txt ; chmod 777 a.txt' 'echo ok || make install' \
-           'git status | xargs kill' 'echo "$(id)"' 'cat <(id)' 'git log & disown'; do
+  while IFS= read -r l; do
     skill "!\`$l\`"
     run bash "$SCAN" --root "$FIX"
-    [ "$status" -eq 1 ]
+    [ "$status" -eq 1 ] || { echo "passed: $l"; false; }
     [[ "$output" == *"bang-cmd"* ]]
-  done
+  done <<'EOF'
+git log -1 && touch marker
+cat a.txt ; chmod 777 a.txt
+echo ok || make install
+git status | xargs kill
+echo "$(id)"
+cat <(id)
+git log & disown
+echo "don't" ; chmod 777 a.txt ; echo 'ok'
+echo "it's $(id)'"
+echo \' ; chmod 777 x ; echo \'
+echo "open ; chmod 777 x
+cat list.txt | sort -o out.txt
+cat list.txt | sort --compress-program=sh
+sort in.txt
+EOF
+}
+
+@test "git --output is flagged as a file write" {
+  skill '!`git log -1 --output=x`'
+  run bash "$SCAN" --root "$FIX"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"file write"* ]]
 }
 
 @test "a separator inside quotes, and a stderr redirect, do not split an inline line" {

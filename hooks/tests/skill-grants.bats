@@ -57,14 +57,34 @@ grants() {
   done
 }
 
-@test "a shell is granted only on one plugin script" {
-  for r in 'Bash(bash -c *)' 'Bash(bash scripts/x.sh *)' 'Bash(bash $CLAUDE_PLUGIN_ROOT/scripts/x.sh *)' \
-           'Bash(sh ${CLAUDE_PLUGIN_ROOT}/scripts/x.sh *)' 'Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/x.sh -c *)'; do
+@test "a shell, interpreter or wrapper is granted only on one plugin script" {
+  local r
+  while IFS= read -r r; do
     grants "Read, $r"
     BLITZ_ROOT="$FIX" run bash "$VALIDATE" --all </dev/null
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"runs a shell on something other than one plugin script"* ]]
-  done
+    [ "$status" -eq 1 ] || { echo "passed: $r"; false; }
+    [[ "$output" == *"runs a shell, interpreter or wrapper on anything but one plugin script"* ]]
+  done <<'EOF'
+Bash(bash -c *)
+Bash(bash scripts/x.sh *)
+Bash(bash $CLAUDE_PLUGIN_ROOT/scripts/x.sh *)
+Bash(sh ${CLAUDE_PLUGIN_ROOT}/scripts/x.sh *)
+Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/x.sh -c *)
+Bash("bash" -c *)
+Bash('bash' -c *)
+Bash(\bash -c *)
+Bash(b""ash -c *)
+Bash(BASH -c *)
+Bash(bash ${CLAUDE_PLUGIN_ROOT}/../../tmp/x.sh *)
+Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/../../x.sh)
+Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/x.sh *)
+Bash(ksh -c *)
+Bash(command bash -c *)
+Bash(exec bash *)
+Bash(timeout 60 bash -c *)
+Bash(node -e *)
+Bash(python3 -c *)
+EOF
   for r in 'Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/x.sh)' 'Bash(bash "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/x.sh" *)'; do
     grants "Read, $r"
     BLITZ_ROOT="$FIX" run bash "$VALIDATE" --all </dev/null
