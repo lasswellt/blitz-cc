@@ -4,7 +4,7 @@ description: "Audits a running app across pages and roles: builds a labeled valu
 allowed-tools: Read, Glob, Grep, ToolSearch, Edit(docs/crawls/**), Write(docs/crawls/**)
 model: inherit
 compatibility: ">=2.1.296"
-argument-hint: "[full|smoke|data|buttons|events|consistency|heuristics|role <name>|--loop] [--yes|--ci] [--fast-role-switch] [--verbose]"
+argument-hint: "[full|smoke|data|buttons|events|consistency|heuristics|role <name>|--loop] [--yes|--ci] [--verbose]"
 ---
 
 Registry and report writes under `docs/crawls/` are pre-approved; the `jq`/`node` shell steps in the procedures follow the user's permission mode.
@@ -30,11 +30,11 @@ You are a cross-page UI/UX auditor. On each run you extract labeled values from 
 These rules override ALL other instructions. Violating any of these is a critical failure.
 
 1. **NEVER click destructive OR mutating buttons**: Delete, Remove, Archive, Disable, Revoke, Destroy, Drop, Purge, Reset, Terminate, Logout, Sign out, Cancel, Submit **AND** mutating verbs: Save, Update, Apply, Publish, Send, Pay, Subscribe, Unsubscribe, Confirm, Create, Add. When in doubt, do not click. An adversarially-labeled button (e.g., "Save" that deletes) is outside this skill's detection envelope; operators relying on `buttons` or `--loop` mode on untrusted apps must sandbox via a read-only role/fixture.
-2. **NEVER fill and submit forms**: tabs, pagination, sort headers, and accordion toggles are OK. Text fields + Submit / Save / Create / Update / Apply are not. One exception: the login form declared in `.ui-audit.json[login_flow]`, used only by Phase ROLE §R.3 to switch roles.
+2. **NEVER fill and submit forms**: tabs, pagination, sort headers, and accordion toggles are OK. Text fields + Submit / Save / Create / Update / Apply are not. No login form is ever filled: roles restore a saved storage state (Phase ROLE §R.3).
 3. **NEVER interact with confirmation dialogs**: press Escape immediately. Never click OK / Confirm / Yes / Accept.
-4. **NEVER interact with logout / sign-out**: it breaks the audit session. One exception: the logout path declared in `.ui-audit.json[login_flow]`, used only by Phase ROLE §R.6 between roles.
+4. **NEVER interact with logout / sign-out**: it breaks the audit session. One exception: the logout control declared in `.ui-audit.json[login_flow]`, used only by Phase ROLE §R.6 between roles.
 5. **NEVER modify or delete target-app data**: no toggle switches that mutate, no edit-in-place fields.
-6. **In `role` modes, never create users dynamically**: all role credentials must come from env vars (`AUDIT_<ROLE>_EMAIL` / `_PASS`); skip any role whose env vars are absent. Credentials are NEVER logged: not to stdout, not to the activity feed, not to the report. Only the boolean presence of each env var is recorded; the value necessarily transits the browser tool call that types it (§R.3), and nowhere else. Violating this is a CRITICAL security regression.
+6. **In `role` modes, never create users dynamically**: sessions come from `.ui-audit.json[roles.<name>.storage_state]`, a file the user saved after signing in; skip any role whose file is absent. Never type credentials. Cookie and storage values are NEVER logged: not to stdout, not to the activity feed, not to the report; blitz never writes, copies or prints the file. Violating this is a CRITICAL security regression.
 
 ---
 
@@ -54,7 +54,7 @@ These rules override ALL other instructions. Violating any of these is a critica
 | **Events** | `events` | Intercept analytics events via 3-layer stack: `window.dataLayer` push proxy + `navigator.sendBeacon` wrap + network-level filter (Segment/PostHog/Amplitude/GA4). Drain per-click + per-page, key by `(page, action_trigger)`, persist to registry. Detect cross-page drift + evaluate `event_invariants` (required_props / forbidden_props / scope). See references/main.md § Phase EVENTS. |
 | **Consistency** | `consistency` | Reduce existing registry, evaluate invariants. No browser. Cheap. |
 | **Heuristics** | `heuristics` | Vercel + a11y + severity-tier checks. No data extraction. |
-| **Role** | `role <name>` | Run `full` phases for a single named role. Valid names: `anonymous`, `viewer`, `member`, `admin`, `superadmin`. Unknown name → exit 1 with usage. Creds from env: `AUDIT_<ROLE>_EMAIL` + `AUDIT_<ROLE>_PASS` (anonymous: `AUDIT_ANONYMOUS=true`, default true). Missing env in `full`/`smoke` → `ROLE_SKIP` activity-feed event, role skipped; in `role <name>` → exit 1 naming the expected vars. See references/main.md § Phase ROLE. |
+| **Role** | `role <name>` | Run `full` phases for a single named role. Valid names: `anonymous`, `viewer`, `member`, `admin`, `superadmin`. Unknown name → exit 1 with usage. Session from `roles.<name>.storage_state` (anonymous: no entry, `roles.anonymous: false` opts out). Missing file in `full`/`smoke` → `ROLE_SKIP` activity-feed event, role skipped; in `role <name>` → exit 1 naming the missing config key or path. See references/main.md § Phase ROLE. |
 | **Loop** | `--loop` | One `(role, page)` pair per tick. Exits cleanly after the tick completes. Use with `/loop 2m /blitz:ui-audit --loop`. After each tick, `ScheduleWakeup(delaySeconds: 120, prompt: "/blitz:ui-audit --loop")` keeps the audit running through idle periods if invoked directly (not via `/loop`). Skip `ScheduleWakeup` when `CLAUDE_CODE_LOOP_MANAGED=1`. For nightly full-matrix runs use a cloud Routine via `/schedule`. |
 | **Yes flag** | `--yes` | ETA-gate bypass for interactive sessions. On presence, exports `UI_AUDIT_YES=1` to child procedures so the >60min gate in references/main.md § 7.2 does not halt. Equivalent to answering "yes, proceed" at the prompt. |
 | **CI flag** | `--ci` | ETA-gate bypass for automation. On presence, exports `UI_AUDIT_CI=1` AND writes one `ci_run` activity-feed event at start for audit trail. Used by nightly pipelines. |
@@ -65,7 +65,6 @@ Arg-parse sets these env vars before any references/main.md procedure runs:
 case "$arg" in
   --yes)              export UI_AUDIT_YES=1 ;;
   --ci)               export UI_AUDIT_CI=1 ;;
-  --fast-role-switch) export UI_AUDIT_FAST_ROLE_SWITCH=1 ;;   # references/main.md § R.4
   --verbose)          export UI_AUDIT_VERBOSE=1 ;;            # emit invariant_pass lines (§ 3I.3)
 esac
 ```
@@ -90,7 +89,7 @@ Validate the loaded JSON: top-level keys `baseUrl` (string), `pages` (object), `
 
 **Page-key sanitization (spawn-safety).** After parse, iterate `Object.keys(pages)`. Reject any key containing `\n`, `\r`, `\x00`, or other control characters; such keys cannot pass through `Agent` spawn prompts safely (they break instruction framing). On match: emit `CONFIG_ERROR` finding with `detail.issue: "invalid_page_key_control_chars"`, remove the entry, and continue. Page keys that look URL-like (start with `/` or `#/`) are expected and safe; arbitrary strings are allowed but sanitized.
 
-**Trust model for `.ui-audit.json`:** this file is eval-adjacent: its `selector` strings are embedded into the `browser_evaluate` payload (safely interpolated via `JSON.stringify`, but still executed against the target app) and its `baseUrl` determines where role-mode credentials (`AUDIT_<ROLE>_EMAIL` / `_PASS`) are submitted. Treat PRs that modify `.ui-audit.json` like PRs that modify CI secrets: require a human reviewer. In CI, consider pinning `baseUrl` to an allowlist of dev/staging hosts.
+**Trust model for `.ui-audit.json`:** this file is eval-adjacent: its `selector` strings are embedded into the `browser_evaluate` payload (safely interpolated via `JSON.stringify`, but still executed against the target app) and its `baseUrl` determines where role-mode session cookies from `roles.<name>.storage_state` are replayed. Treat PRs that modify `.ui-audit.json` like PRs that modify CI secrets: require a human reviewer. In CI, consider pinning `baseUrl` to an allowlist of dev/staging hosts.
 
 ### 0.3 Browse-State Overlap Check
 

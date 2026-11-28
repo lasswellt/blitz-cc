@@ -17,7 +17,8 @@ totals: array                      # BROKEN_TOTAL rules (§ 4.4)
 placeholder_patterns: array        # PLACEHOLDER regexes (§ 2.4)
 invariants: array                  # Cross-page numeric/text invariants: equal/gte/lte (§ 3I)
 heuristics: object                 # enabled_categories, tabular_column_threshold, … (§ 5.1, 5.3, 5.4)
-login_flow: object                 # selectors + landmarks for Phase ROLE § R.3 / § R.6
+roles: object                      # per-role storage_state + expect_identity (§ R.1)
+login_flow: object                 # identity landmark + logout control (§ R.3 / § R.6)
 analytics_hostnames: array         # hosts whose requests count as analytics events (§ E.1)
 interactive_click_allowlist: array # buttons the INTERACTIVE pass may click (§ I.5)
 event_invariants: array            # analytics event schemas (§ E.7)
@@ -526,7 +527,7 @@ Each violation → `event_invariant_fail` finding + activity-feed event.
 
 Runs in `full`, `smoke`, `role <name>`. Also drives `(role, page)` cursor in `--loop`.
 
-### R.1 Role enumeration + env contract
+### R.1 Role enumeration + config contract
 
 Five roles, in order:
 
@@ -534,23 +535,25 @@ Five roles, in order:
 anonymous → viewer → member → admin → superadmin
 ```
 
-Env vars:
+Config in `.ui-audit.json[roles]`, keyed by role name (`anonymous` needs no entry; `"anonymous": false` opts it out):
 
-```
-AUDIT_ANONYMOUS=true                  # default true when unset; anonymous needs no creds
-AUDIT_VIEWER_EMAIL     / AUDIT_VIEWER_PASS
-AUDIT_MEMBER_EMAIL     / AUDIT_MEMBER_PASS
-AUDIT_ADMIN_EMAIL      / AUDIT_ADMIN_PASS
-AUDIT_SUPERADMIN_EMAIL / AUDIT_SUPERADMIN_PASS
+```json
+"roles": {
+  "viewer": {"storage_state": ".auth/viewer.json", "expect_identity": "viewer@example.com"}
+}
 ```
 
-**Skip-if-absent.** For any non-anonymous role whose `EMAIL` env is unset/empty, emit `ROLE_SKIP` and continue:
+`storage_state` is a repo-root-relative path to a Playwright storage-state JSON (`cookies` + `origins[].localStorage`) the user saved themselves after signing in as that role (see Playwright's `--save-storage` docs). `expect_identity` is a non-secret string the app shows for that user (email or display name). blitz never creates, writes, copies or prints these files.
+
+**Skip-if-absent.** A non-anonymous role is active only when `roles.<name>.storage_state` is set and the file exists. Otherwise emit `ROLE_SKIP` and continue:
 
 ```jsonl
-{"ts":"<ISO>","session":"<SESSION_ID>","skill":"ui-audit","event":"ROLE_SKIP","message":"Role <name> skipped: env vars absent","detail":{"role":"<name>","missing":["AUDIT_<ROLE>_EMAIL","AUDIT_<ROLE>_PASS"]}}
+{"ts":"<ISO>","session":"<SESSION_ID>","skill":"ui-audit","event":"ROLE_SKIP","message":"Role <name> skipped: no storage state","detail":{"role":"<name>","missing":"roles.<name>.storage_state"}}
 ```
 
-**No credential logging.** Only `{role, missing: [var names]}` logged. `EMAIL`/`PASS` values never written. Violations = CRITICAL security regression per SKILL.md Safety Rule 6.
+`missing` names the config key, or the file path when the key is set but the file is absent.
+
+**No credential logging.** Only `{role, missing}` is logged. Cookie and storage values are never written to stdout, the feed, the registry or the report. Violations = CRITICAL security regression per SKILL.md Safety Rule 6.
 
 ### R.2 Mode-specific role selection
 
@@ -562,77 +565,53 @@ AUDIT_SUPERADMIN_EMAIL / AUDIT_SUPERADMIN_PASS
 
 ETA gate (R10) applies only to `full` (multi-role × all-pages × 2min/tick). Smoke + single-role bounded <1hr by construction; not gated.
 
-### R.3 Scripted login (default path)
+### R.3 Session restore from storage state (default path)
 
-Default transition: logout → navigate login → fill creds from env → submit → wait for success landmark. Reliable across all cookie types (HttpOnly, SameSite, Secure). ~5s per transition.
+Transition: clear state (R.6) → restore the role's storage state → navigate → sentinel (R.5). No login form is filled and no credential is typed.
 
-```
-browser_navigate(url: baseUrl + "/login")
-browser_snapshot()                                   # yields the eN refs the next three calls need
-browser_type(element: "email field",    ref: <ref of SELECTORS.email>,    text: <value of AUDIT_<ROLE>_EMAIL>)   # the skill interpolates the env value;
-browser_type(element: "password field", ref: <ref of SELECTORS.password>, text: <value of AUDIT_<ROLE>_PASS>)    # page scripts have no process.env
-browser_click(element: "submit button",  ref: <ref of SELECTORS.submit>)
-browser_wait_for(text: SELECTORS.success_landmark)   # server default timeout; see sentinel_timeout below
-```
+1. The skill reads `roles.<name>.storage_state` from disk (page scripts cannot read files).
+2. Add its `cookies` to the browser context. HttpOnly cookies cannot be set from `document.cookie`, so use a Playwright MCP tool that runs code against the context (`browser_run_code_unsafe` style, `page.context().addCookies(<cookies>)`), or an MCP server started with that storage state.
+3. `browser_navigate(url: baseUrl)`, then `browser_evaluate` to replay each `origins[].localStorage` entry for the matching origin via `localStorage.setItem`.
+4. `browser_navigate(url: baseUrl + <landing path>)` and run R.5.
 
-`ref` is the control's reference in the snapshot: resolve each configured selector to it by role and accessible name, reading the element's `name`, `aria-label` or placeholder through `browser_evaluate` when the snapshot alone is ambiguous. `browser_wait_for` takes no timeout and its `time` parameter is an unconditional sleep, so `sentinel_timeout` (seconds) is the skill's ceiling on the whole login transition: retry the R.5 sentinel read until it elapses, then treat the transition as failed.
+If neither a context-level tool nor a storage-state server is available, skip the role: emit `ROLE_SKIP` with `detail.reason: "storage-state-restore-unavailable"`. Never fall back to typing credentials.
 
-The credential transits that one tool call and nothing else: never echo it to stdout, the feed, the registry or the report (SAFETY RULE 6).
+`sentinel_timeout` (seconds) is the ceiling on the transition: `browser_wait_for` takes no timeout, so retry the R.5 read until it elapses, then treat the transition as failed.
 
-Override selectors via `.ui-audit.json[login_flow]`:
+Optional `.ui-audit.json[login_flow]` keys (no credential fields):
 
 ```json
 "login_flow": {
-  "login_path": "/login",
-  "email_selector":    "input[name=email]",
-  "password_selector": "input[name=password]",
-  "submit_selector":   "button[type=submit]",
-  "success_landmark":  "Dashboard",
-  "sentinel_timeout":  10,
-  "profile_path":      "/profile",
-  "profile_email_selector": "[data-user-email], .user-email"
+  "profile_path":           "/profile",
+  "profile_email_selector": "[data-user-email], .user-email",
+  "logout_selector":        "[data-logout]",
+  "sentinel_timeout":       10
 }
 ```
 
-### R.4 storageState harvest + restore (opt-in fast path)
+`profile_*` locate the identity landmark for R.5; `logout_selector` is the logout control for R.6.
 
-Opt-in via `--fast-role-switch`. Harvest after login:
+### R.4 Storage-state file hygiene
 
-```js
-(() => ({
-  localStorage:   Object.fromEntries(Object.entries(localStorage)),
-  sessionStorage: Object.fromEntries(Object.entries(sessionStorage)),
-  cookies:        document.cookie,
-  harvested_at:   new Date().toISOString()
-}))()
-```
-
-Write to `.auth/<role>.json` (add `/.auth/` to `.gitignore`).
-
-Restore:
-
-```
-browser_navigate(url: baseUrl)   # must be same-origin for cookie injection
-browser_evaluate: replay localStorage + sessionStorage via setItem loop;
-                  for each cookie pair: document.cookie = "k=v; path=/"
-```
-
-**Limitation:** `document.cookie = ...` only sets non-HttpOnly cookies. Most real auth uses HttpOnly session cookies → cannot inject. If post-restore sentinel (R.5) fails, fall back to scripted login automatically.
+- Keep storage-state files out of version control: gitignore the directory (for example `/.auth/`). They hold live session cookies.
+- blitz never writes, copies or prints their contents and never logs cookie values.
+- An expired session fails R.5 (`ROLE_SWITCH_FAILED`): the user re-saves the file after signing in again.
+- `--fast-role-switch` no longer exists: restore is the only path.
 
 ### R.5 R9 sentinel check (MANDATORY)
 
-After every role transition (scripted-login OR storageState-restore), sentinel-check logged-in role:
+After every role transition, sentinel-check the restored role:
 
 ```
 browser_navigate(url: baseUrl + SELECTORS.profile_path)
-EMAIL = browser_evaluate(function:
+IDENTITY = browser_evaluate(function:
   "() => document.querySelector(<JSON.stringify(SELECTORS.profile_email_selector)>)?.textContent?.trim() || null")
-assert EMAIL === <value of AUDIT_<ROLE>_EMAIL>   # compared by the skill; page scripts have no process.env
+assert IDENTITY === roles.<name>.expect_identity   # compared by the skill
 ```
 
-**On mismatch (EMAIL !== expected) or null:**
+**On mismatch (IDENTITY !== expected), null or expired session:**
 - Emit `ROLE_SWITCH_FAILED` CRITICAL
-- Record `{expected_role: <name>, observed_email: <masked-or-null>}`
+- Record `{expected_role: <name>, observed_identity: <masked-or-null>}`
 - **Abort role's audit**: skip Phase 2 for this role
 - Continue to next role
 
@@ -654,7 +633,7 @@ Before next role's login, clear persistent state (R9):
 })()
 ```
 
-Note: clears same-origin non-HttpOnly cookies only. HttpOnly session cookies cleared by target app's logout (if present). Without logout endpoint, R.3 scripted re-auth overwrites session cookie on success.
+Note: clears same-origin non-HttpOnly cookies only. HttpOnly session cookies cleared by target app's logout (if present). Cookies added by R.3 restore are replaced on the next restore.
 
 ### R.7 `role_invariants` evaluator
 
@@ -1447,7 +1426,7 @@ Persisted at END of each tick so `/loop`'s fresh context can resume. `matrix_idl
 On `full` entry:
 
 ```bash
-ROLES_ACTIVE=$(count roles with env vars present)
+ROLES_ACTIVE=$(count roles with a storage_state file present)
 PAGES=$(len .ui-audit.json[pages])
 ETA_SECONDS=$((ROLES_ACTIVE * PAGES * 120))
 ETA_MIN=$((ETA_SECONDS / 60))

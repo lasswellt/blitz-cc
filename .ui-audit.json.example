@@ -1,5 +1,5 @@
 {
-  "_comment_top": "Example blitz:ui-audit configuration. Copy to .ui-audit.json and edit. See skills/ui-audit/SKILL.md and skills/ui-audit/references/main.md (Configuration) for the full schema, including login_flow for role runs.",
+  "_comment_top": "Example blitz:ui-audit configuration. Copy to .ui-audit.json and edit. See skills/ui-audit/SKILL.md and skills/ui-audit/references/main.md (Configuration) for the full schema, including roles for role runs.",
 
   "baseUrl": "http://localhost:3000",
 
@@ -64,6 +64,12 @@
 
   "_comment_event_invariants": "EVENTS mode (references/main.md Phase E). Analytics event schemas that must fire consistently across pages. required_props: prop keys that must be present. forbidden_props: must NOT be present. scope: 'all_pages' | 'pages_with_cta' | explicit page list.",
   "event_invariants": [],
+
+  "_comment_roles": "ROLE mode (references/main.md Phase ROLE R.1). Per role: storage_state = repo-relative path to a Playwright storage-state file you saved after signing in as that role; expect_identity = non-secret text the app shows for that user. Gitignore the .auth/ directory: the files hold session cookies. A role without a file is skipped; anonymous needs no entry (set \"anonymous\": false to opt out).",
+  "roles": {
+    "viewer": { "storage_state": ".auth/viewer.json", "expect_identity": "viewer@example.com" },
+    "admin":  { "storage_state": ".auth/admin.json",  "expect_identity": "admin@example.com" }
+  },
 
   "_comment_role_invariants": "ROLE mode (references/main.md Phase ROLE). Per-role cross-page invariants. check: 'equal' (values match across roles), 'viewer_null' (non-admin roles see null / access-denied), 'gte' (admin count >= viewer count).",
   "role_invariants": [],
