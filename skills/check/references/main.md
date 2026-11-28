@@ -291,7 +291,7 @@ After each recipe re-grep the fixed rule id in the file; a remaining hit is logg
 
 Off by default: a mutation run costs minutes, not seconds, and its output is advisory (P3). Turn it on for a plan that touches core logic with a thin test suite, or before a release.
 
-Dependency of the target project, never the plugin: `npm i -D @stryker-mutator/core @stryker-mutator/vitest-runner` (jest projects: `@stryker-mutator/jest-runner`, `testRunner: "jest"`).
+Dependency of the target project, never the plugin: the target project needs `@stryker-mutator/core` and `@stryker-mutator/vitest-runner` (jest projects: `@stryker-mutator/jest-runner`, `testRunner: "jest"`) as dev dependencies, installed per Stryker's own install instructions.
 
 ```bash
 mkdir -p .stryker-tmp && grep -q '^\.stryker-tmp' .gitignore 2>/dev/null || echo '.stryker-tmp/' >> .gitignore

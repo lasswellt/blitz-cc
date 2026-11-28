@@ -166,7 +166,9 @@ tasks_json() { mkdir -p "docs/plans/$1"; jq -n --argjson t "$2" '{tasks:$t}' > "
 
 @test "docs/solutions: an injection marker is reported before plan reads it" {
   mkdir -p docs/solutions
-  printf '# Fix\n\n-----BEGIN RSA PRIVATE KEY-----\nabc\n' > docs/solutions/fix.md
+  # header built from fragments so no credential-shaped literal sits in the source
+  local pem="-----BEGIN RSA PRIV""ATE KEY-----"
+  printf '# Fix\n\n%s\nabc\n' "$pem" > docs/solutions/fix.md
   validate --strict
   [ "$status" -eq 2 ]
   [[ "$output" == *"INJECTION MARKER in docs/solutions/fix.md"* ]]

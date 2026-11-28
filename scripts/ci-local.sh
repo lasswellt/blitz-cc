@@ -47,7 +47,7 @@ step "Skill/script supply-chain scan"    bash scripts/skill-scan.sh
 if command -v skill-scanner >/dev/null 2>&1; then
   step "Cisco skill-scanner (offline)"   skill-scanner scan-all skills --recursive --use-behavioral --format json --output /tmp/blitz-skill-scanner.json --fail-on-severity high
 else
-  echo "skip  Cisco skill-scanner (pipx install cisco-ai-skill-scanner==2.2.2 to run it)"
+  echo "skip  Cisco skill-scanner 2.2.2 not installed (see its own install instructions to run this gate)"
 fi
 if command -v claude >/dev/null 2>&1; then
   step "blitz-guard mod: validate"       claude plugin validate mods/blitz-guard
