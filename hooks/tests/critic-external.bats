@@ -7,6 +7,12 @@ load '_helpers'
 
 SCRIPT="$HOOKS_DIR/critic-external.sh"
 
+# Fake credentials are assembled from fragments so no credential-shaped literal
+# appears in this file (a lexical scanner cannot tell a fake from a real key).
+FAKE_AWS="AK""IA""ABCDEFGHIJKLMNOP"
+FAKE_DSN="postgres:/""/u"":p""@h/db"
+FAKE_APIKEY_LINE='api_'"key"' = "abcdefghijklmnop1234"'
+
 # Write a stub CLI that records its argv, prints startup noise on stderr (every
 # one of these CLIs does), and echoes the canned reply named by $1.
 make_stub() {  # make_stub <name> <reply-var-name>
@@ -330,11 +336,11 @@ run_critic_quiet() {
 
 @test "secrets are redacted before the prompt reaches a provider" {
   local body
-  body=$'diff --git a/src/app.ts b/src/app.ts\n+const k = "AKIAABCDEFGHIJKLMNOP";\n+const ok = 1;\ndiff --git a/.env b/.env\n+DATABASE_URL=postgres://u:p@h/db\n+FEATURE=on\n+api_key = "abcdefghijklmnop1234"'
+  body=$'diff --git a/src/app.ts b/src/app.ts\n+const k = "'"${FAKE_AWS}"$'";\n+const ok = 1;\ndiff --git a/.env b/.env\n+DATABASE_URL='"${FAKE_DSN}"$'\n+FEATURE=on\n+'"${FAKE_APIKEY_LINE}"
   BLITZ_TEST_CODEX_REPLY="$LGTM" run bash -c "printf '%s' \"\$1\" | bash '$SCRIPT' --mode pre-pass --stdin --provider codex 2>/dev/null" _ "$body"
   [ "$status" -eq 0 ]
-  ! grep -q 'AKIAABCDEFGHIJKLMNOP' "$STUB_DIR/codex.stdin"
-  ! grep -q 'postgres://u:p@h/db' "$STUB_DIR/codex.stdin"
+  ! grep -q "$FAKE_AWS" "$STUB_DIR/codex.stdin"
+  ! grep -q "$FAKE_DSN" "$STUB_DIR/codex.stdin"
   ! grep -q 'FEATURE=on' "$STUB_DIR/codex.stdin"
   ! grep -q 'abcdefghijklmnop1234' "$STUB_DIR/codex.stdin"
   grep -q 'const ok = 1;' "$STUB_DIR/codex.stdin"
@@ -363,9 +369,9 @@ run_critic_quiet() {
 
 @test "BLITZ_CRITIC_NO_REDACT=1 sends the prompt unchanged" {
   BLITZ_CRITIC_NO_REDACT=1 BLITZ_TEST_CODEX_REPLY="$LGTM" \
-    run bash -c "printf '+k=AKIAABCDEFGHIJKLMNOP' | bash '$SCRIPT' --mode pre-pass --stdin --provider codex 2>/dev/null"
+    run bash -c "printf '+k=$FAKE_AWS' | bash '$SCRIPT' --mode pre-pass --stdin --provider codex 2>/dev/null"
   [ "$status" -eq 0 ]
-  grep -q 'AKIAABCDEFGHIJKLMNOP' "$STUB_DIR/codex.stdin"
+  grep -q "$FAKE_AWS" "$STUB_DIR/codex.stdin"
 }
 
 @test "no provider is ever invoked with an approval-bypass flag" {
