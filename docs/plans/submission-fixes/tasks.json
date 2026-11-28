@@ -1,0 +1,513 @@
+{
+  "$schema": "blitz-tasks/1.0",
+  "plan": "submission-fixes",
+  "updated": "2026-11-28T00:27:10Z",
+  "tasks": [
+    {
+      "id": "T-001",
+      "title": "Deliver mailbox lines as prompt-hook context",
+      "role": "infra",
+      "files": [
+        "hooks/scripts/_lib/common.sh",
+        "hooks/scripts/blitz-prompt-expansion.sh",
+        "hooks/tests/blitz-prompt-expansion.bats"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "grep -qE '^blitz_mailbox_drain\\(\\)' hooks/scripts/_lib/common.sh",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'blitz_mailbox_drain' hooks/scripts/blitz-prompt-expansion.sh",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'mailbox' hooks/tests/blitz-prompt-expansion.bats",
+          "timeout": 10
+        },
+        {
+          "cmd": "bats hooks/tests/blitz-prompt-expansion.bats",
+          "timeout": 300
+        }
+      ],
+      "passes": true,
+      "status": "done",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": {
+        "ts": "2026-11-28T00:27:10Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -qE '^blitz_mailbox_drain\\(\\)' hooks/scripts/_lib/common.sh",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:27:09Z"
+          },
+          {
+            "cmd": "grep -q 'blitz_mailbox_drain' hooks/scripts/blitz-prompt-expansion.sh",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:27:09Z"
+          },
+          {
+            "cmd": "grep -q 'mailbox' hooks/tests/blitz-prompt-expansion.bats",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:27:09Z"
+          },
+          {
+            "cmd": "bats hooks/tests/blitz-prompt-expansion.bats",
+            "exit": 0,
+            "duration_ms": 1328,
+            "tail": "1..20\nok 1 nothing to add: exit 0 and no output\nok 2 malformed or empty stdin with nothing to add: still exit 0 and silent\nok 3 the feed tail becomes additionalContext under hookEventName UserPromptExpansion\nok 4 session_start lines are filtered out of the feed tail\nok 5 the feed tail is capped at the last five substantive events\nok 6 peer sessions: one line per other active record; own and inactive records excluded\nok 7 peer session ids are truncated to eight characters\nok 8 CLAUDE_SESSION_ID names the own session when stdin carries no session_id\nok 9 an injection-shaped peer field is replaced by the quarantine marker\nok 10 peer lines stop at five even when more sessions are active\nok 11 pending inbox items are counted; settled items are not\nok 12 an inbox with no pending items adds nothing\nok 13 all three sources are joined in order: feed, peers, inbox\nok 14 quotes and backslashes in a feed message survive JSON encoding\nok 15 mailbox: a line for the own session is delivered and the mailbox is consumed\nok 16 mailbox: a second run does not repeat a delivered line\nok 17 mailbox: a line for another session is neither printed nor consumed\nok 18 mailbox: an injection-shaped text prints the quarantine marker\nok 19 mailbox: a non-JSON line is consumed and quarantined\nok 20 mailbox: delivery logs a mailbox feed event with the count",
+            "recorded_at": "2026-11-28T00:27:10Z"
+          }
+        ]
+      },
+      "origin": "plan",
+      "notes": "Add blitz_mailbox_drain <sid> to common.sh: print each line of .cc-sessions/mailbox/<sid>.jsonl capped and scanned with BLITZ_INJECTION_RX (TB-2), then truncate; log feed event mailbox {count}. Call it from blitz-prompt-expansion.sh. Research: Recommendation item 1; user chose next-prompt context."
+    },
+    {
+      "id": "T-002",
+      "title": "Deliver pending mailbox lines at session start",
+      "role": "infra",
+      "files": [
+        "hooks/scripts/session-start.sh",
+        "hooks/tests/session-start.bats"
+      ],
+      "depends_on": [
+        "T-001"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'blitz_mailbox_drain' hooks/scripts/session-start.sh",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'apt-get install|brew install' hooks/scripts/session-start.sh",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'mailbox' hooks/tests/session-start.bats",
+          "timeout": 10
+        },
+        {
+          "cmd": "bats hooks/tests/session-start.bats",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Call blitz_mailbox_drain from session-start.sh so a resumed or new session sees lines queued while it was idle. Same pass: reword the jq-missing message at line 22 to point at jq's own install documentation instead of showing apt-get/brew commands."
+    },
+    {
+      "id": "T-003",
+      "title": "Remove messaging-socket token path from Stop hook",
+      "role": "infra",
+      "files": [
+        "hooks/scripts/_lib/common.sh",
+        "hooks/scripts/stop-turn.sh",
+        "hooks/tests/stop-turn.bats",
+        "hooks/tests/_helpers.bash"
+      ],
+      "depends_on": [
+        "T-002"
+      ],
+      "verify": [
+        {
+          "cmd": "! grep -rnE 'MESSAGING_TOKEN|MESSAGING_SOCKET|blitz_inbox_post' hooks/scripts hooks/tests",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'socat|npm install -g' hooks/scripts/_lib/common.sh hooks/scripts/stop-turn.sh hooks/tests/_helpers.bash",
+          "timeout": 10
+        },
+        {
+          "cmd": "bats hooks/tests/stop-turn.bats",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Delete blitz_inbox_post (common.sh 497-527 and the header list at line 11). stop-turn.sh keeps only the idle-state patch; the mailbox is left for the drain in T-001/T-002. Rewrite stop-turn.bats socket cases to assert the mailbox is untouched. _helpers.bash: drop the MESSAGING unsets and reword the bats install comment at line 6. ALSO REQUIRED by verify[0]: update the stop-turn.sh row in hooks/scripts/README.md (line 34), which is not in files[] because the list was fixed at add time. Research: Q2 candidate 1."
+    },
+    {
+      "id": "T-004",
+      "title": "Rewrite session protocol docs for next-prompt mailbox delivery",
+      "role": "infra",
+      "files": [
+        "skills/_shared/sessions.md",
+        "skills/_shared/sessions.reference.md",
+        "skills/_shared/security.reference.md"
+      ],
+      "depends_on": [
+        "T-003"
+      ],
+      "verify": [
+        {
+          "cmd": "! grep -nE 'MESSAGING_TOKEN|MESSAGING_SOCKET|messaging socket' skills/_shared/sessions.md skills/_shared/sessions.reference.md skills/_shared/security.reference.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'blitz_mailbox_drain' skills/_shared/sessions.reference.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "bash hooks/scripts/markdown-link-validate.sh </dev/null",
+          "timeout": 120
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Replace the messaging-socket and auth-line text (sessions.reference.md 59,73; sessions.md lifecycle Stop row; security.reference.md) with the drain-on-prompt and drain-on-start contract."
+    },
+    {
+      "id": "T-005",
+      "title": "Drop cross_session_messaging floor from compat.json",
+      "role": "infra",
+      "files": [
+        ".claude-plugin/compat.json"
+      ],
+      "depends_on": [
+        "T-004"
+      ],
+      "verify": [
+        {
+          "cmd": "! grep -n 'cross_session_messaging' .claude-plugin/compat.json",
+          "timeout": 10
+        },
+        {
+          "cmd": "jq -e . .claude-plugin/compat.json",
+          "timeout": 10
+        },
+        {
+          "cmd": "bash scripts/check-version-sync.sh </dev/null",
+          "timeout": 120
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Remove the cross_session_messaging 2.1.224 feature and any cited_in entries that only existed for it; check-version-sync.sh asserts every cited 2.1.NNN is cc_min or a feature floor."
+    },
+    {
+      "id": "T-006",
+      "title": "Remove count-tokens.sh and its CI step",
+      "role": "infra",
+      "files": [
+        "scripts/count-tokens.sh",
+        ".github/workflows/ci.yml",
+        "scripts/ci-local.sh",
+        "hooks/tests/ci-local.bats"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "! test -e scripts/count-tokens.sh",
+          "timeout": 5
+        },
+        {
+          "cmd": "! grep -nE 'count-tokens|token counts' .github/workflows/ci.yml scripts/ci-local.sh hooks/tests/ci-local.bats",
+          "timeout": 10
+        },
+        {
+          "cmd": "bats hooks/tests/ci-local.bats",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "git rm scripts/count-tokens.sh; delete the 'Skill body token counts (advisory)' step in ci.yml (46-60) and the skip note in ci-local.sh (9, 59); keep ci-local.bats drift check green. The evals job keeps its secrets.ANTHROPIC_API_KEY reference (repository secret, out of scope). 4 files: ci.yml, ci-local.sh and ci-local.bats must change in one commit or the drift test fails. Research: Q2 candidate 2."
+    },
+    {
+      "id": "T-007",
+      "title": "Remove remaining count-tokens references",
+      "role": "infra",
+      "files": [
+        "hooks/tests/toolchain.bats",
+        "hooks/scripts/README.md",
+        "hooks/scripts/skill-frontmatter-validate.sh"
+      ],
+      "depends_on": [
+        "T-003",
+        "T-006"
+      ],
+      "verify": [
+        {
+          "cmd": "! git --no-pager grep -n 'count-tokens' -- . ':!docs' ':!CHANGELOG*'",
+          "timeout": 10
+        },
+        {
+          "cmd": "bash hooks/scripts/skill-frontmatter-validate.sh --all </dev/null",
+          "timeout": 120
+        },
+        {
+          "cmd": "bats hooks/tests/toolchain.bats",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "toolchain.bats 467 test of count-tokens goes; README and the validator comment stop naming the script. Also fix evals/README.md:37 only if it names count-tokens (it names the CI secret for evals; leave that)."
+    },
+    {
+      "id": "T-008",
+      "title": "ui-audit role login from per-role storage-state file",
+      "role": "infra",
+      "files": [
+        "skills/ui-audit/SKILL.md",
+        "skills/ui-audit/references/main.md",
+        ".ui-audit.json.example"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "! grep -rnE 'AUDIT_[A-Z<>]+_(PASS|EMAIL)' skills/ui-audit .ui-audit.json.example hooks/tests",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'storage_state' .ui-audit.json.example",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'storage_state' skills/ui-audit/SKILL.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "jq -e . .ui-audit.json.example",
+          "timeout": 10
+        },
+        {
+          "cmd": "bash hooks/scripts/skill-frontmatter-validate.sh --all </dev/null",
+          "timeout": 120
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Replace AUDIT_<ROLE>_EMAIL/_PASS env credentials and the scripted browser_type login (main.md 540-573, 630) with roles.<name>.storage_state: a path to a browser storage-state file the user saved after signing in. Missing file -> ROLE_SKIP as today. Keep the post-transition sentinel check (R.4, 624) but compare against a non-secret expected identity from .ui-audit.json. User chose storage-state. Research: Q2 candidate 3, Q3 (sensitive userConfig is masked in skill text)."
+    },
+    {
+      "id": "T-009",
+      "title": "critic-external: fragment SECRET_RX, drop install hints",
+      "role": "infra",
+      "files": [
+        "hooks/scripts/critic-external.sh",
+        "agents/critic.md",
+        "hooks/tests/critic-external.bats"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "! grep -nE '[^[:space:]]{200,}' hooks/scripts/critic-external.sh",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'npm i(nstall)? -g' hooks/scripts/critic-external.sh agents/critic.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "bash hooks/scripts/agent-frontmatter-validate.sh --all </dev/null",
+          "timeout": 120
+        },
+        {
+          "cmd": "bats hooks/tests/critic-external.bats hooks/tests/critic-gemini.bats",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Build SECRET_RX (line 243) by concatenating short quoted fragments so no whitespace-free word exceeds 200 chars; redaction behaviour unchanged (existing bats must still pass, add one case per fragment group if uncovered). Replace 'npm i -g ...' hints (301, 356; agents/critic.md 352) with 'see the tool's own install instructions'. Research: Q5, Recommendation item 4."
+    },
+    {
+      "id": "T-010",
+      "title": "Reword install commands and gh-auth wording in shipped text",
+      "role": "infra",
+      "files": [
+        ".claude-plugin/plugin.json",
+        "skills/build/references/main.md",
+        "skills/plan/SKILL.md"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "! grep -nE 'npm i -g|pip install|go install|rustup component' .claude-plugin/plugin.json",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -n 'gh auth' skills/build/references/main.md skills/plan/SKILL.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "jq -e '.userConfig.lsp_typescript.description' .claude-plugin/plugin.json",
+          "timeout": 10
+        },
+        {
+          "cmd": "bash scripts/validate-plugin-structure.sh </dev/null",
+          "timeout": 120
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "plugin.json userConfig lsp_* descriptions (16, 22, 28, 34): point to each language server's own install documentation, no command. build/references/main.md 246 and plan/SKILL.md 203: say 'when gh is available and signed in' without the gh auth command. Do not change the version field here (T-013)."
+    },
+    {
+      "id": "T-011",
+      "title": "Run impeccable without a package launcher",
+      "role": "infra",
+      "files": [
+        "skills/_shared/check-registry.json",
+        "scripts/design/preflight.sh",
+        "hooks/tests/design-pillar.bats"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "! grep -nE 'npx impeccable|npm i ' skills/_shared/check-registry.json scripts/design/preflight.sh",
+          "timeout": 10
+        },
+        {
+          "cmd": "jq -e . skills/_shared/check-registry.json",
+          "timeout": 10
+        },
+        {
+          "cmd": "bats hooks/tests/design-pillar.bats hooks/tests/check-registry-validate.bats",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Registry rows (1061 and seven more) call 'npx impeccable detect'. Change the command to the resolved binary (preflight.sh already resolves project-local then global; have it print the binary path and have the rows use it, or use node_modules/.bin with a PATH fallback). preflight.sh messages (51, 65, 69) stop showing npm install commands and name the pinned version only. Update design-pillar.bats 208. Research: Q4 launcher rows."
+    },
+    {
+      "id": "T-012",
+      "title": "Align skill docs with launcher-free impeccable; fragment pipe-to-shell fixture",
+      "role": "infra",
+      "files": [
+        "skills/_shared/quality.reference.md",
+        "skills/audit/references/main.md",
+        "hooks/tests/skill-scan.bats"
+      ],
+      "depends_on": [
+        "T-011"
+      ],
+      "verify": [
+        {
+          "cmd": "! git --no-pager grep -n 'npx impeccable' -- skills agents hooks scripts",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'curl -fsSL [^ ]+ \\| ' hooks/tests/skill-scan.bats",
+          "timeout": 10
+        },
+        {
+          "cmd": "bash hooks/scripts/markdown-link-validate.sh </dev/null",
+          "timeout": 120
+        },
+        {
+          "cmd": "bats hooks/tests/skill-scan.bats",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "quality.reference.md 37 and audit/references/main.md 427 name 'npx impeccable detect'; match the T-011 command. Also check skills/check/references/main.md 408 and agents/design-critic.md for the same string. skill-scan.bats 32: build the curl-pipe-shell fixture string from fragments so the literal does not ship; the test must still exercise the detector."
+    },
+    {
+      "id": "T-013",
+      "title": "Release 3.16.1 with migration note",
+      "role": "infra",
+      "files": [
+        ".claude-plugin/plugin.json",
+        ".claude-plugin/marketplace.json",
+        "CHANGELOG.md"
+      ],
+      "depends_on": [
+        "T-005",
+        "T-007",
+        "T-008",
+        "T-009",
+        "T-010",
+        "T-012"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q '\"version\": \"3.16.1\"' .claude-plugin/plugin.json",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q '3.16.1' CHANGELOG.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "! git --no-pager grep -nE 'MESSAGING_TOKEN|AUDIT_[A-Z<>]+_PASS|count-tokens|npx impeccable' -- . ':!docs' ':!CHANGELOG*'",
+          "timeout": 10
+        },
+        {
+          "cmd": "bash scripts/check-version-sync.sh </dev/null",
+          "timeout": 120
+        },
+        {
+          "cmd": "bash scripts/ci-local.sh </dev/null",
+          "timeout": 900
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Bump blitz to 3.16.1 in plugin.json and the blitz entry of marketplace.json. CHANGELOG entry: directory-policy fixes; migration notes for mailbox delivery (next prompt or session start, no socket) and ui-audit storage_state. Do not write install commands or the removed env var names as runnable examples in the entry. Run scripts/gen-catalog.sh only if --check fails."
+    }
+  ]
+}
