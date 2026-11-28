@@ -38,7 +38,9 @@ grants() {
 }
 
 @test "a plugin script run directly is refused" {
-  for r in 'Bash(${CLAUDE_PLUGIN_ROOT}/scripts/x.sh *)' 'Bash("${CLAUDE_PLUGIN_ROOT}/scripts/x.sh" *)'; do
+  for r in 'Bash(${CLAUDE_PLUGIN_ROOT}/scripts/x.sh *)' 'Bash("${CLAUDE_PLUGIN_ROOT}/scripts/x.sh" *)' \
+           'Bash($CLAUDE_PLUGIN_ROOT/scripts/x.sh *)' 'Bash( ${CLAUDE_PLUGIN_ROOT}/scripts/x.sh)' \
+           'Bash(scripts/x.sh *)' 'Bash(./scripts/x.sh)' 'Bash(/opt/blitz/scripts/x.sh *)'; do
     grants "Read, $r"
     BLITZ_ROOT="$FIX" run bash "$VALIDATE" --all </dev/null
     [ "$status" -eq 1 ]
@@ -52,5 +54,20 @@ grants() {
     BLITZ_ROOT="$FIX" run bash "$VALIDATE" --all </dev/null
     [ "$status" -eq 1 ]
     [[ "$output" == *"wildcards a shell"* ]]
+  done
+}
+
+@test "a shell is granted only on one plugin script" {
+  for r in 'Bash(bash -c *)' 'Bash(bash scripts/x.sh *)' 'Bash(bash $CLAUDE_PLUGIN_ROOT/scripts/x.sh *)' \
+           'Bash(sh ${CLAUDE_PLUGIN_ROOT}/scripts/x.sh *)' 'Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/x.sh -c *)'; do
+    grants "Read, $r"
+    BLITZ_ROOT="$FIX" run bash "$VALIDATE" --all </dev/null
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"runs a shell on something other than one plugin script"* ]]
+  done
+  for r in 'Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/x.sh)' 'Bash(bash "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/x.sh" *)'; do
+    grants "Read, $r"
+    BLITZ_ROOT="$FIX" run bash "$VALIDATE" --all </dev/null
+    [ "$status" -eq 0 ]
   done
 }

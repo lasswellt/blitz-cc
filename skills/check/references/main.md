@@ -411,9 +411,9 @@ Runs in the full pipeline only when the diff touches `*.vue|*.tsx|*.css|*.scss|t
 
 ```bash
 for id in $(jq -r '.tasks[].id' "$PLAN_DIR/tasks.json"); do
-  "${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh" verify "$SLUG" "$id" || echo "VERIFY_FAIL $id"
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh" verify "$SLUG" "$id" || echo "VERIFY_FAIL $id"
 done
-"${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh" list "$SLUG" --json > "${SESSION_TMP_DIR}/check-tasks.json"
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh" list "$SLUG" --json > "${SESSION_TMP_DIR}/check-tasks.json"
 ```
 
 Every task must end with `passes: true`; a `VERIFY_FAIL` is a P1 finding carrying `last_verify.tail` as evidence. A task `blocked` with `circuit-breaker` is surfaced, not retried. `check` never edits `tasks.json` directly (`tasks-guard.sh` denies it).

@@ -84,7 +84,7 @@ zero (the re-simplification rule in `docs/reviews/2026-09-19_v3-agentic-restruct
   `./scripts/validate-plugin-structure.sh` at the plugin checkout (the workspace is empty); if the
   first run shows it still resolving against the workspace, that is a doctor-skill fix, not a
   grader fix.
-- Fixtures that need `tasks.json` write it through `${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh` when
+- Fixtures that need `tasks.json` write it through `bash ${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh` when
   the plugin root is exported to the scaffold, and fall back to the literal `blitz-tasks/1.0`
   document otherwise; both shapes pass `startup-validate.sh`.
 - New case: `claude plugin eval init --bare <name>` writes the blank template.

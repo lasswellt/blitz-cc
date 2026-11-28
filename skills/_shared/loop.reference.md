@@ -122,7 +122,7 @@ Armed, every check runs in order; the first failure blocks the turn from ending 
 
 ```bash
 GATE_DIR=".cc-sessions/sessions/${CLAUDE_SESSION_ID}"; mkdir -p "$GATE_DIR"
-SELECTED=$("${CLAUDE_PLUGIN_ROOT}/scripts/test-selector.sh" --base "${BLITZ_BASE:-origin/main}" 2>/dev/null | cut -f1 | tr '\n' ' ')
+SELECTED=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/test-selector.sh" --base "${BLITZ_BASE:-origin/main}" 2>/dev/null | cut -f1 | tr '\n' ' ')
 jq -n --arg sel "$SELECTED" --arg until "build ${SLUG} ${TASK}" '{
   checks: [
     {name: "tsc",   cmd: "npx tsc --noEmit --pretty false", timeout: 180},

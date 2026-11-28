@@ -16,8 +16,10 @@ The plugin directory's policy check reported "Pre-approves broad shell access in
 
 ### Changed
 - **The stack-detecting skills (audit, build, check, doc-gen, doctor, onboard, perf-profile, plan, research, ship, ui-build) pre-approve `Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh *)` and inject `!`bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh``**, where they previously ran the script directly.
-- **Rule 12 of `hooks/scripts/skill-frontmatter-validate.sh` refuses a `Bash(${CLAUDE_PLUGIN_ROOT}/...)` grant**, so a direct plugin-script grant cannot return.
+- **Rule 12 of `hooks/scripts/skill-frontmatter-validate.sh` accepts a script grant in one shape only, `Bash(bash ${CLAUDE_PLUGIN_ROOT}/<path>.sh *)`.** A script named by the unbraced root, a relative or absolute path, a leading space, or a shell given a flag or any other path is refused, so a direct plugin-script grant cannot return.
 - **`scripts/skill-scan.sh` accepts an inline line only when it runs a plugin script through `bash`**; the direct form is flagged.
+- **`scripts/skill-scan.sh` checks every command of a chained inline line.** A line is split on `|`, `||`, `&&`, `;` and `&` outside quotes and each part must start with an allow-listed command; command and process substitution are flagged. Previously only the first command was checked. `sort` joins the allow-list.
+- **Reference bash blocks and two registry rows run plugin scripts through `bash`** (`skills/check/references/main.md`, `skills/_shared/loop.reference.md`, `skills/_shared/check-registry.json`), so a command copied from them matches the grants. The two registry rows named the scripts by a relative path that does not exist in a target project.
 - **`.claude/rules/skills.md`, the header of `scripts/detect-stack.sh` and `skills/doctor/references/main.md` show the bash form.**
 
 ### Not changed

@@ -3109,7 +3109,7 @@
       "verdict_authority": "reject",
       "detection": {
         "type": "command",
-        "command": "scripts/detect-stack.sh | grep -q \"incompat=quasar+tailwind\"",
+        "command": "bash \"${CLAUDE_PLUGIN_ROOT}\"/scripts/detect-stack.sh | grep -q \"incompat=quasar+tailwind\"",
         "exit": {
           "pass": [
             1
@@ -3636,7 +3636,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "counter",
-        "command": "scripts/test-selector.sh --json $(git diff --name-only ${BLITZ_BASE:-origin/main}..HEAD) | jq '.selection_ratio'  # selected / total test files; informational",
+        "command": "bash \"${CLAUDE_PLUGIN_ROOT}\"/scripts/test-selector.sh --json $(git diff --name-only ${BLITZ_BASE:-origin/main}..HEAD) | jq '.selection_ratio'  # selected / total test files; informational",
         "exit": {
           "verdict": "stdout",
           "note": "counter row: the number on stdout is the verdict, compared against the ratchet"

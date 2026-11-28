@@ -5,10 +5,12 @@
 # (remote-fetch-and-run `!` lines, hidden Unicode, exfiltration). blitz ships skills,
 # agents and bash hooks that run with the user's privileges, so CI holds them to:
 #
-#   bang-cmd     every `!`cmd`` line in SKILL.md / agents / output styles starts with
-#                an allow-listed local, read-only command
+#   bang-cmd     in every `!`cmd`` line in SKILL.md / agents / output styles, each command
+#                of a pipeline or chain (split on | || && ; &) starts with an allow-listed
+#                local, read-only command
 #                (bash ${CLAUDE_PLUGIN_ROOT}/scripts/*, git log|diff|status|show|rev-parse|
-#                branch|ls-files, cat, grep, head, tail, echo, jq, ls, wc, python3 -c)
+#                branch|ls-files, cat, grep, head, tail, echo, jq, ls, wc, sort, python3 -c),
+#                and none uses command or process substitution
 #   bang-danger  no network tool, pipe-to-shell, base64 decode, eval, sudo, URL, rm,
 #                file write, or python import of os/subprocess/socket/urllib/requests
 #                inside one
@@ -25,7 +27,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 while [ $# -gt 0 ]; do
   case "$1" in
     --root) ROOT="${2:-}"; shift 2 ;;
-    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,24p' "$0"; exit 0 ;;
     *) echo "skill-scan: unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -42,9 +44,29 @@ BANG = re.compile(r'!`([^`]+)`')
 ALLOW_FIRST = re.compile(r'''^\s*(
     bash\s+"?\$\{CLAUDE_PLUGIN_ROOT\}/scripts/[A-Za-z0-9_.-]+"? |
     git\s+(log|diff|status|show|rev-parse|branch|ls-files)\b |
-    (cat|grep|head|tail|echo|jq|ls|wc)\b |
+    (cat|grep|head|tail|echo|jq|ls|wc|sort)\b |
     python3\s+-c\b
 )''', re.X)
+# Quoted text is masked (same length) before splitting, so a `|` inside a grep pattern is not a
+# separator. Substitution is looked for with only single quotes masked: it still runs in double quotes.
+SQ = re.compile(r"'[^']*'")
+DQ = re.compile(r'"(?:\\.|[^"\\])*"')
+SEP = re.compile(r'\|\||&&|;|\|&?|(?<![>&])&(?![>&])')
+SUBST = re.compile(r'\$\(|[<>]\(')
+def mask(rx, s):
+    return rx.sub(lambda m: 'x' * len(m.group(0)), s)
+def bang_cmd_ok(cmd):
+    single = mask(SQ, cmd)
+    if SUBST.search(single):
+        return False
+    masked = mask(DQ, single)
+    start = 0
+    for m in [*SEP.finditer(masked), None]:
+        end = m.start() if m else len(cmd)
+        if not ALLOW_FIRST.match(cmd[start:end]):
+            return False
+        start = m.end() if m else end
+    return True
 # Word lists are joined at run time so this file never spells a fetch-and-run pipeline.
 NET_TOOLS = 'curl wget nc ncat ssh scp rsync ftp'.split()
 SHELLS = 'sh bash zsh dash python3? node perl ruby'.split()
@@ -65,7 +87,7 @@ for p in surfaces:
     for n, line in enumerate(p.read_text(errors='replace').splitlines(), 1):
         for m in BANG.finditer(line):
             cmd = m.group(1)
-            if not ALLOW_FIRST.match(cmd):
+            if not bang_cmd_ok(cmd):
                 add(p, n, 'bang-cmd', cmd)
             for rx, what in DANGER:
                 if rx.search(cmd):

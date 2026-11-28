@@ -24,8 +24,8 @@
 #  12. allowed-tools pre-approves no unscoped Bash, Write, Edit, Monitor,
 #      WebSearch or WebFetch, and no Bash rule that wildcards a shell,
 #      interpreter, package runner or network tool, and no Bash rule that runs
-#      a plugin script directly (Bash(${CLAUDE_PLUGIN_ROOT}/...); use the
-#      bash form) (plugin directory holds ALLOWED_TOOLS_BROAD,
+#      a script in any shape but Bash(bash ${CLAUDE_PLUGIN_ROOT}/<path>.sh *)
+#      (direct, unbraced root, relative or absolute path, bash with a flag) (plugin directory holds ALLOWED_TOOLS_BROAD,
 #      _UNSCOPED_WRITE, _UNSCOPED_FETCH)
 #  13. no "$" followed by a digit in the body (the frontmatter is exempt;
 #      $ARGUMENTS is allowed: skills use its substitution deliberately in prose)
@@ -210,9 +210,29 @@ validate_one() {
   if printf '%s\n' "$allowed" | grep -qE "Bash\\((\\*|(${runners})( \\*|:\\*|\\*))\\)"; then
     fail "$rel" "allowed-tools has a Bash rule that wildcards a shell, interpreter, package runner or network tool; name the exact script or command"
   fi
-  if printf '%s\n' "$allowed" | grep -qE 'Bash\("?\$\{CLAUDE_PLUGIN_ROOT\}/'; then
-    fail "$rel" "allowed-tools has a Bash rule that runs a plugin script directly; run it through bash: Bash(bash \${CLAUDE_PLUGIN_ROOT}/scripts/x.sh *)"
-  fi
+  # A script is granted in one shape only: bash, the braced plugin root, a path, an optional " *".
+  # Any other spelling (unbraced root, leading space, relative or absolute path, bash with a
+  # flag or a non-plugin path) is refused, so a script never runs directly or from elsewhere.
+  local rule first
+  while IFS= read -r rule; do
+    [ -n "$rule" ] || continue
+    rule="${rule#Bash(}"; rule="${rule%)}"
+    rule="${rule#"${rule%%[![:space:]]*}"}"
+    first="${rule%%[[:space:]]*}"; first="${first#\"}"; first="${first#\'}"
+    if printf '%s' "$rule" | grep -qE '^bash "?\$\{CLAUDE_PLUGIN_ROOT\}/[A-Za-z0-9_./-]+\.sh"?( \*)?$'; then
+      continue
+    fi
+    case "$first" in
+      sh|bash|zsh|dash)
+        fail "$rel" "allowed-tools has a Bash rule that runs a shell on something other than one plugin script; use Bash(bash \${CLAUDE_PLUGIN_ROOT}/scripts/x.sh *)" ;;
+      */*|*.sh|\$*)
+        fail "$rel" "allowed-tools has a Bash rule that runs a plugin script directly; run it through bash: Bash(bash \${CLAUDE_PLUGIN_ROOT}/scripts/x.sh *)" ;;
+      *)
+        if printf '%s' "$rule" | grep -q 'CLAUDE_PLUGIN_ROOT'; then
+          fail "$rel" "allowed-tools has a Bash rule that names the plugin root outside the bash form; use Bash(bash \${CLAUDE_PLUGIN_ROOT}/scripts/x.sh *)"
+        fi ;;
+    esac
+  done < <(printf '%s\n' "$allowed" | grep -oE 'Bash\([^)]*\)' || true)
 
   # 13. Claude Code substitutes the invocation arguments for $1..$9, $0 and
   # $ARGUMENTS in a SKILL.md body at load time, including inside code fences

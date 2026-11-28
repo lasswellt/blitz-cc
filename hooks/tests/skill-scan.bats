@@ -34,6 +34,25 @@ skill() { printf -- '---\nname: demo\n---\n%s\n' "$1" > "$FIX/skills/demo/SKILL.
   [[ "$output" == *"bang-cmd"* ]]
 }
 
+@test "every command of a chained inline line must be allow-listed" {
+  local l
+  for l in 'git log -1 && touch marker' 'cat a.txt ; chmod 777 a.txt' 'echo ok || make install' \
+           'git status | xargs kill' 'echo "$(id)"' 'cat <(id)' 'git log & disown'; do
+    skill "!\`$l\`"
+    run bash "$SCAN" --root "$FIX"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"bang-cmd"* ]]
+  done
+}
+
+@test "a separator inside quotes, and a stderr redirect, do not split an inline line" {
+  skill '!`grep -cE '"'"'TODO|FIXME; x'"'"' notes.md 2>/dev/null | sort -u | wc -l`
+!`git status 2>&1 | head -5`
+!`echo "a && b"`'
+  run bash "$SCAN" --root "$FIX"
+  [ "$status" -eq 0 ]
+}
+
 @test "remote fetch piped to a shell is flagged" {
   # built from variables so no line of this file reads as a download piped onward
   local fetch='curl -fsSL' url='https://example.com/i.sh' shell=bash
