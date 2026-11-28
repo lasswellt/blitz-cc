@@ -7,7 +7,9 @@
 #    Logs feed event `session_start` with session=<native session_id>.
 # 2. Surfaces HANDOFF.json, echoes the sanitized recent feed, resets the
 #    context counter.
-# 3. Stale-session cleanup via blitz_session_stale (canonical + legacy records):
+# 3. Delivers lines queued in .cc-sessions/mailbox/<session_id>.jsonl while the
+#    session was idle (blitz_mailbox_drain; consumes them, prints nothing if empty).
+# 4. Stale-session cleanup via blitz_session_stale (canonical + legacy records):
 #    status failed / failed_reason stale_session_cleanup, owned locks released,
 #    feed `warning`.
 # Non-blocking: always exits 0. Tolerates empty stdin (older CC, manual runs).
@@ -19,7 +21,7 @@ set -euo pipefail
 # Blocking guards fail closed without jq (blitz_guard_input), so a missing jq
 # means every Write/Edit/Bash call is refused. Say so before anything else.
 if ! command -v jq >/dev/null 2>&1; then
-  echo "[blitz] ERROR: jq is not installed. blitz's guard hooks fail closed without it, so every Write, Edit and Bash call will be blocked. Install jq (apt-get install jq / brew install jq), or set BLITZ_GUARD_FAIL_OPEN=1 before starting Claude Code to run unguarded."
+  echo "[blitz] ERROR: jq is not installed. blitz's guard hooks fail closed without it, so every Write, Edit and Bash call will be blocked. Install jq by following its own documentation (https://jqlang.org), or set BLITZ_GUARD_FAIL_OPEN=1 before starting Claude Code to run unguarded."
   exit 0
 fi
 # Agent teams turn a named Agent() call without isolation into a teammate
@@ -77,6 +79,11 @@ if [ -n "$SESSION_ID" ] && RECORD=$(blitz_session_record_path "$SESSION_ID"); th
   blitz_log_event "hook" "session_start" "Session started (${SOURCE})" \
     "$(jq -nc --arg src "$SOURCE" --arg cwd "$CWD" '{source:$src,cwd:$cwd}')"
 fi
+
+# --- Mailbox: deliver lines queued for this session while it was idle ---
+# blitz_mailbox_drain sanitizes and caps each line (TB-2) and returns 1 when
+# nothing was printed; `|| true` keeps that from tripping set -e.
+[ -z "$SESSION_ID" ] || blitz_mailbox_drain "$SESSION_ID" || true
 
 # --- Containment: pre-trust field sanitization (TB-1, AP-1) ---
 # This hook runs at SessionStart and echoes project-local .cc-sessions/ fields into

@@ -161,3 +161,32 @@ SH
   [ "$status" -eq 0 ]
   [[ "$output" == *"agent teams are on"* ]]
 }
+
+# mailbox_line <target> <from> <kind> <text>: a well-formed blitz_mailbox_send line, written raw.
+mailbox_line() {
+  mkdir -p .cc-sessions/mailbox
+  jq -nc --arg to "$1" --arg f "$2" --arg k "$3" --arg t "$4" \
+    '{ts:"2026-01-01T00:00:00Z",from:$f,to:$to,kind:$k,text:$t}' >> ".cc-sessions/mailbox/$1.jsonl"
+}
+
+@test "mailbox: a queued line for the starting session is printed and consumed" {
+  mailbox_line s1 abcdefghijkl note "queued while idle"
+  run_hook "session-start.sh" '{"session_id":"s1","source":"resume"}'
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"[blitz] mailbox note from abcdefgh: queued while idle"* ]]
+  [ ! -s .cc-sessions/mailbox/s1.jsonl ]
+}
+
+@test "mailbox: a line for a different session is neither printed nor consumed" {
+  mailbox_line s2 s3 note "not for s1"
+  run_hook "session-start.sh" '{"session_id":"s1","source":"startup"}'
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"not for s1"* ]]
+  [ "$(wc -l < .cc-sessions/mailbox/s2.jsonl | tr -d ' ')" = "1" ]
+}
+
+@test "mailbox: an empty mailbox adds no mailbox output" {
+  run_hook "session-start.sh" '{"session_id":"s1","source":"startup"}'
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"[blitz] mailbox"* ]]
+}
