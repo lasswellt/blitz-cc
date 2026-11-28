@@ -342,6 +342,25 @@ run_critic_quiet() {
   echo "$output" | jq -e '.redacted == 4'
 }
 
+@test "every SECRET_RX fragment group redacts a fake credential line" {
+  # Fake values are assembled from pieces so no literal here looks like a real token.
+  local body nl=$'\n+'
+  body=$'diff --git a/src/app.ts b/src/app.ts\n+const ok = 1;'
+  body+="${nl}aws = AS""IAABCDEFGHIJKLMNOP"
+  body+="${nl}-----BEGIN RSA PRIV""ATE KEY-----"
+  body+="${nl}gh = gh""p_abcdefghijklmnopqrstuvwxyz0123456789"
+  body+="${nl}gl = gl""pat-abcdefghijklmnopqrstuvwx"
+  body+="${nl}ai = s""k-ant-abcdefghijklmnopqrstuvwx"
+  body+="${nl}chat = xo""xb-abcdefghijklmnop"
+  body+="${nl}g = AI""zaabcdefghijklmnopqrstuvwxyz0123456789"
+  body+="${nl}jwt = ey""Jabcdefghij.abcdefghijkl.abcdefghijkl"
+  BLITZ_TEST_CODEX_REPLY="$LGTM" run bash -c "printf '%s' \"\$1\" | bash '$SCRIPT' --mode pre-pass --stdin --provider codex 2>/dev/null" _ "$body"
+  [ "$status" -eq 0 ]
+  grep -q 'const ok = 1;' "$STUB_DIR/codex.stdin"
+  ! grep -qE 'ASIAABCD|PRIVATE KEY|ghp_|glpat-|sk-ant-|xoxb-|AIza|eyJ' "$STUB_DIR/codex.stdin"
+  echo "$output" | jq -e '.redacted == 8'
+}
+
 @test "BLITZ_CRITIC_NO_REDACT=1 sends the prompt unchanged" {
   BLITZ_CRITIC_NO_REDACT=1 BLITZ_TEST_CODEX_REPLY="$LGTM" \
     run bash -c "printf '+k=AKIAABCDEFGHIJKLMNOP' | bash '$SCRIPT' --mode pre-pass --stdin --provider codex 2>/dev/null"

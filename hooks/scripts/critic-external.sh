@@ -240,7 +240,29 @@ FULL_PROMPT="${PROMPT_BODY}${CTX}${JSON_DIRECTIVE}"
 # The diff goes to another vendor's cloud. Redact credential-shaped lines and the
 # added lines of secret-file hunks before any provider sees it. awk, not sed -E:
 # one pass, portable to BSD awk, and the count comes out of the same pass.
-SECRET_RX='AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|glpat-[A-Za-z0-9_-]{20,}|sk-(proj-|ant-)?[A-Za-z0-9_-]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|([Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Aa][Pp][Ii][_-]?[Kk][Ee][Yy]|[Tt][Oo][Kk][Ee][Nn])[[:space:]]*[:=][[:space:]]*["'"'"']?[A-Za-z0-9/+_.-]{12,}'
+# SECRET_RX is built one alternative per line. The directory scanner skips
+# over-long whitespace-free words, and one alternative per line keeps the list
+# reviewable. The joined string is byte-identical to the former single line.
+# cloud keys (AWS access key ids)
+SECRET_RX='AKIA[0-9A-Z]{16}'
+SECRET_RX+='|ASIA[0-9A-Z]{16}'
+# private-key headers
+SECRET_RX+='|-----BEGIN [A-Z ]*PRIVATE KEY-----'
+# forge tokens (GitHub, GitLab)
+SECRET_RX+='|gh[pousr]_[A-Za-z0-9]{30,}'
+SECRET_RX+='|github_pat_[A-Za-z0-9_]{30,}'
+SECRET_RX+='|glpat-[A-Za-z0-9_-]{20,}'
+# model-provider keys (OpenAI, Anthropic)
+SECRET_RX+='|sk-(proj-|ant-)?[A-Za-z0-9_-]{20,}'
+# chat and app tokens (Slack, Google API keys)
+SECRET_RX+='|xox[abprs]-[A-Za-z0-9-]{10,}'
+SECRET_RX+='|AIza[0-9A-Za-z_-]{35}'
+# JWTs: three dot-separated base64url segments
+SECRET_RX+='|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}'
+# generic assignments: password/secret/api key/token followed by a value
+SECRET_RX+='|([Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd]|[Ss][Ee][Cc][Rr][Ee][Tt]'
+SECRET_RX+='|[Aa][Pp][Ii][_-]?[Kk][Ee][Yy]|[Tt][Oo][Kk][Ee][Nn])'
+SECRET_RX+='[[:space:]]*[:=][[:space:]]*["'"'"']?[A-Za-z0-9/+_.-]{12,}'
 REDACTED=0
 if [ "${BLITZ_CRITIC_NO_REDACT:-0}" != "1" ]; then
   printf '%s\n' "$FULL_PROMPT" > "$WORK/prompt.raw"
@@ -298,7 +320,7 @@ invoke_provider() {  # invoke_provider <provider>: raw reply on stdout, diagnost
       model="${BLITZ_GEMINI_MODEL:-gemini-2.5-pro}"
       read_flags BLITZ_GEMINI_FLAGS
       command -v "$bin" >/dev/null 2>&1 || {
-        echo "[$SCRIPT_NAME] gemini binary not found: $bin. Install via 'npm i -g @google/gemini-cli' or set BLITZ_GEMINI_BIN." >&2
+        echo "[$SCRIPT_NAME] gemini binary not found: $bin. Install the Gemini CLI per its own install instructions, or set BLITZ_GEMINI_BIN." >&2
         return 1; }
       # gemini appends stdin to --prompt, so the body never touches argv.
       printf '%s\n' "$FULL_PROMPT" | "$bin" --model "$model" --prompt "" ${PROVIDER_FLAGS[@]+"${PROVIDER_FLAGS[@]}"}
@@ -308,7 +330,7 @@ invoke_provider() {  # invoke_provider <provider>: raw reply on stdout, diagnost
       model="${BLITZ_AGY_MODEL:-gemini-3.1-pro-high}"
       read_flags BLITZ_AGY_FLAGS
       command -v "$bin" >/dev/null 2>&1 || {
-        echo "[$SCRIPT_NAME] agy binary not found: $bin. Install the Antigravity CLI or set BLITZ_AGY_BIN." >&2
+        echo "[$SCRIPT_NAME] agy binary not found: $bin. Install the Antigravity CLI per its own install instructions, or set BLITZ_AGY_BIN." >&2
         return 1; }
       # Headless agy cannot ask for approval: one command outside the user's
       # permissions.allow list is auto-denied and the whole run ends with no
@@ -340,7 +362,7 @@ ${FULL_PROMPT}"
       model="${BLITZ_COPILOT_MODEL:-auto}"
       read_flags BLITZ_COPILOT_FLAGS
       command -v "$bin" >/dev/null 2>&1 || {
-        echo "[$SCRIPT_NAME] copilot binary not found: $bin. Install the GitHub Copilot CLI or set BLITZ_COPILOT_BIN." >&2
+        echo "[$SCRIPT_NAME] copilot binary not found: $bin. Install the GitHub Copilot CLI per its own install instructions, or set BLITZ_COPILOT_BIN." >&2
         return 1; }
       prompt_or_pointer
       # No --allow-all-tools: a critic reads and answers, it does not act. The
@@ -353,7 +375,7 @@ ${FULL_PROMPT}"
       model="${BLITZ_CODEX_MODEL:-}"
       read_flags BLITZ_CODEX_FLAGS
       command -v "$bin" >/dev/null 2>&1 || {
-        echo "[$SCRIPT_NAME] codex binary not found: $bin. Install via 'npm i -g @openai/codex' or set BLITZ_CODEX_BIN." >&2
+        echo "[$SCRIPT_NAME] codex binary not found: $bin. Install the Codex CLI per its own install instructions, or set BLITZ_CODEX_BIN." >&2
         return 1; }
       PROVIDER_EXTRA=()
       [ -n "$model" ] && PROVIDER_EXTRA=(--model "$model")
