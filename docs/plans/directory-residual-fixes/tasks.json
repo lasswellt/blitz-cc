@@ -1,0 +1,439 @@
+{
+  "$schema": "blitz-tasks/1.0",
+  "plan": "directory-residual-fixes",
+  "updated": "2026-11-28T20:58:17Z",
+  "tasks": [
+    {
+      "id": "T-001",
+      "title": "skill-scan: accept an inline line that runs a plugin script through bash",
+      "role": "infra",
+      "files": [
+        "scripts/skill-scan.sh",
+        "hooks/tests/skill-scan.bats"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "bats hooks/tests/skill-scan.bats",
+          "timeout": 180
+        },
+        {
+          "cmd": "grep -qE \"bash.+CLAUDE_PLUGIN_ROOT\" scripts/skill-scan.sh",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE \"bash \\\\\\$\\{CLAUDE_PLUGIN_ROOT\\}/scripts/\" hooks/tests/skill-scan.bats",
+          "timeout": 10
+        },
+        {
+          "cmd": "bash scripts/skill-scan.sh </dev/null",
+          "timeout": 120
+        }
+      ],
+      "passes": true,
+      "status": "done",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": {
+        "ts": "2026-11-28T20:49:09Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "bats hooks/tests/skill-scan.bats",
+            "exit": 0,
+            "duration_ms": 668,
+            "tail": "1..9\nok 1 the shipped plugin scans clean\nok 2 allow-listed read-only bang lines pass\nok 3 remote fetch piped to a shell is flagged\nok 4 an allow-listed command that writes or decodes is still flagged\nok 5 python bang lines may not import side-effecting modules\nok 6 hidden zero-width and bidi characters are flagged\nok 7 network commands in hooks are flagged unless opted out with a reason\nok 8 unpinned package launchers in hooks and scripts are flagged; local or pinned ones pass\nok 9 an inline line that runs a plugin script through bash passes; bash on any other path is flagged",
+            "recorded_at": "2026-11-28T20:49:09Z"
+          },
+          {
+            "cmd": "grep -qE \"bash.+CLAUDE_PLUGIN_ROOT\" scripts/skill-scan.sh",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T20:49:09Z"
+          },
+          {
+            "cmd": "grep -qE \"bash \\\\\\$\\{CLAUDE_PLUGIN_ROOT\\}/scripts/\" hooks/tests/skill-scan.bats",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T20:49:09Z"
+          },
+          {
+            "cmd": "bash scripts/skill-scan.sh </dev/null",
+            "exit": 0,
+            "duration_ms": 140,
+            "tail": "skill-scan: OK: 0 finding(s) across 27 prompt files",
+            "recorded_at": "2026-11-28T20:49:09Z"
+          }
+        ]
+      },
+      "origin": "plan",
+      "notes": "Research: docs/research/2026-11-28_directory-policy-refusal.md (Findings that would outlive Verified status). ALLOW_FIRST gains: bash, then an optionally quoted ${CLAUDE_PLUGIN_ROOT}/scripts/<name>. The direct form stays allowed until T-004 so the shipped skills keep scanning clean. Add one bats case for the bash form."
+    },
+    {
+      "id": "T-002",
+      "title": "Run detect-stack.sh through bash in the eleven skills that inject it",
+      "role": "infra",
+      "files": [
+        "skills/audit/SKILL.md",
+        "skills/build/SKILL.md",
+        "skills/check/SKILL.md",
+        "skills/doc-gen/SKILL.md",
+        "skills/doctor/SKILL.md",
+        "skills/onboard/SKILL.md",
+        "skills/perf-profile/SKILL.md",
+        "skills/plan/SKILL.md",
+        "skills/research/SKILL.md",
+        "skills/ship/SKILL.md",
+        "skills/ui-build/SKILL.md"
+      ],
+      "depends_on": [
+        "T-001"
+      ],
+      "verify": [
+        {
+          "cmd": "! git --no-pager grep -nF \"Bash(\\${CLAUDE_PLUGIN_ROOT}\" -- skills agents",
+          "timeout": 10
+        },
+        {
+          "cmd": "test \"$(git --no-pager grep -lF \"Bash(bash \\${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh *)\" -- \"skills/*/SKILL.md\" | wc -l)\" -eq 11",
+          "timeout": 10
+        },
+        {
+          "cmd": "test \"$(git --no-pager grep -lE \"^!.bash \\\\\\$\\{CLAUDE_PLUGIN_ROOT\\}/scripts/detect-stack\\.sh.\\$\" -- \"skills/*/SKILL.md\" | wc -l)\" -eq 11",
+          "timeout": 10
+        },
+        {
+          "cmd": "bash hooks/scripts/skill-frontmatter-validate.sh --all </dev/null",
+          "timeout": 60
+        },
+        {
+          "cmd": "bash scripts/skill-scan.sh </dev/null",
+          "timeout": 120
+        }
+      ],
+      "passes": true,
+      "status": "done",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": {
+        "ts": "2026-11-28T20:49:51Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "! git --no-pager grep -nF \"Bash(\\${CLAUDE_PLUGIN_ROOT}\" -- skills agents",
+            "exit": 0,
+            "duration_ms": 7,
+            "tail": "",
+            "recorded_at": "2026-11-28T20:49:50Z"
+          },
+          {
+            "cmd": "test \"$(git --no-pager grep -lF \"Bash(bash \\${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh *)\" -- \"skills/*/SKILL.md\" | wc -l)\" -eq 11",
+            "exit": 0,
+            "duration_ms": 7,
+            "tail": "",
+            "recorded_at": "2026-11-28T20:49:50Z"
+          },
+          {
+            "cmd": "test \"$(git --no-pager grep -lE \"^!.bash \\\\\\$\\{CLAUDE_PLUGIN_ROOT\\}/scripts/detect-stack\\.sh.\\$\" -- \"skills/*/SKILL.md\" | wc -l)\" -eq 11",
+            "exit": 0,
+            "duration_ms": 8,
+            "tail": "",
+            "recorded_at": "2026-11-28T20:49:50Z"
+          },
+          {
+            "cmd": "bash hooks/scripts/skill-frontmatter-validate.sh --all </dev/null",
+            "exit": 0,
+            "duration_ms": 787,
+            "tail": "[skill-frontmatter-validate.sh] cumulative skill descriptions = 6152 chars (<= 8000 budget guard)\n[skill-frontmatter-validate.sh] OK: 21 SKILL.md files conform",
+            "recorded_at": "2026-11-28T20:49:50Z"
+          },
+          {
+            "cmd": "bash scripts/skill-scan.sh </dev/null",
+            "exit": 0,
+            "duration_ms": 129,
+            "tail": "skill-scan: OK: 0 finding(s) across 27 prompt files",
+            "recorded_at": "2026-11-28T20:49:51Z"
+          }
+        ]
+      },
+      "origin": "plan",
+      "notes": "Two lines per file. allowed-tools entry becomes Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh *); the Project Context injection becomes the same command behind bash. Eleven files in one task on purpose: one behaviour, and a per-file split would slice by file (SPIDR). Portal wording: a script run directly can still count as broad; accepted form is Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/run.sh *)."
+    },
+    {
+      "id": "T-003",
+      "title": "Validator rule 12: refuse a Bash grant that runs a plugin script directly",
+      "role": "infra",
+      "files": [
+        "hooks/scripts/skill-frontmatter-validate.sh",
+        "hooks/tests/skill-grants.bats"
+      ],
+      "depends_on": [
+        "T-002"
+      ],
+      "verify": [
+        {
+          "cmd": "bats hooks/tests/skill-grants.bats",
+          "timeout": 180
+        },
+        {
+          "cmd": "grep -q \"runs a plugin script directly\" hooks/scripts/skill-frontmatter-validate.sh",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q \"runs a plugin script directly\\|directly\" hooks/tests/skill-grants.bats",
+          "timeout": 10
+        },
+        {
+          "cmd": "bash hooks/scripts/skill-frontmatter-validate.sh --all </dev/null",
+          "timeout": 60
+        }
+      ],
+      "passes": true,
+      "status": "done",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": {
+        "ts": "2026-11-28T20:50:31Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "bats hooks/tests/skill-grants.bats",
+            "exit": 0,
+            "duration_ms": 1736,
+            "tail": "1..5\nok 1 the shipped skills pass the grant rule\nok 2 scoped grants pass\nok 3 bare tools are refused\nok 4 a plugin script run directly is refused\nok 5 wildcards after a shell, interpreter, runner or network tool are refused",
+            "recorded_at": "2026-11-28T20:50:30Z"
+          },
+          {
+            "cmd": "grep -q \"runs a plugin script directly\" hooks/scripts/skill-frontmatter-validate.sh",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T20:50:30Z"
+          },
+          {
+            "cmd": "grep -q \"runs a plugin script directly\\|directly\" hooks/tests/skill-grants.bats",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T20:50:30Z"
+          },
+          {
+            "cmd": "bash hooks/scripts/skill-frontmatter-validate.sh --all </dev/null",
+            "exit": 0,
+            "duration_ms": 812,
+            "tail": "[skill-frontmatter-validate.sh] cumulative skill descriptions = 6152 chars (<= 8000 budget guard)\n[skill-frontmatter-validate.sh] OK: 21 SKILL.md files conform",
+            "recorded_at": "2026-11-28T20:50:31Z"
+          }
+        ]
+      },
+      "origin": "plan",
+      "notes": "Fail any allowed-tools entry matching Bash(${CLAUDE_PLUGIN_ROOT}/... with the message text: runs a plugin script directly. Update the rule 12 header comment. Add a bats case that the direct form is refused; the existing scoped-grants case already covers the bash form."
+    },
+    {
+      "id": "T-004",
+      "title": "skill-scan: stop allowing an inline line that runs a plugin script directly",
+      "role": "infra",
+      "files": [
+        "scripts/skill-scan.sh",
+        "hooks/tests/skill-scan.bats"
+      ],
+      "depends_on": [
+        "T-002"
+      ],
+      "verify": [
+        {
+          "cmd": "bats hooks/tests/skill-scan.bats",
+          "timeout": 180
+        },
+        {
+          "cmd": "bash scripts/skill-scan.sh </dev/null",
+          "timeout": 120
+        },
+        {
+          "cmd": "! grep -nE \"^ +skill .!.\\\\\\$\\{CLAUDE_PLUGIN_ROOT\\}/scripts/detect-stack\" hooks/tests/skill-scan.bats",
+          "timeout": 10
+        }
+      ],
+      "passes": true,
+      "status": "done",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": {
+        "ts": "2026-11-28T20:51:11Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "bats hooks/tests/skill-scan.bats",
+            "exit": 0,
+            "duration_ms": 675,
+            "tail": "1..10\nok 1 the shipped plugin scans clean\nok 2 allow-listed read-only bang lines pass\nok 3 an inline line that runs a plugin script directly is flagged\nok 4 remote fetch piped to a shell is flagged\nok 5 an allow-listed command that writes or decodes is still flagged\nok 6 python bang lines may not import side-effecting modules\nok 7 hidden zero-width and bidi characters are flagged\nok 8 network commands in hooks are flagged unless opted out with a reason\nok 9 unpinned package launchers in hooks and scripts are flagged; local or pinned ones pass\nok 10 an inline line that runs a plugin script through bash passes; bash on any other path is flagged",
+            "recorded_at": "2026-11-28T20:51:10Z"
+          },
+          {
+            "cmd": "bash scripts/skill-scan.sh </dev/null",
+            "exit": 0,
+            "duration_ms": 129,
+            "tail": "skill-scan: OK: 0 finding(s) across 27 prompt files",
+            "recorded_at": "2026-11-28T20:51:11Z"
+          },
+          {
+            "cmd": "! grep -nE \"^ +skill .!.\\\\\\$\\{CLAUDE_PLUGIN_ROOT\\}/scripts/detect-stack\" hooks/tests/skill-scan.bats",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T20:51:11Z"
+          }
+        ]
+      },
+      "origin": "plan",
+      "notes": "Drop the direct ${CLAUDE_PLUGIN_ROOT}/scripts/<name> alternative from ALLOW_FIRST, switch the allow-listed fixture at hooks/tests/skill-scan.bats:23 to the bash form, add a case that the direct form is flagged."
+    },
+    {
+      "id": "T-005",
+      "title": "Authoring contract and references name the bash form",
+      "role": "infra",
+      "files": [
+        ".claude/rules/skills.md",
+        "scripts/detect-stack.sh",
+        "skills/doctor/references/main.md"
+      ],
+      "depends_on": [
+        "T-002"
+      ],
+      "verify": [
+        {
+          "cmd": "! git --no-pager grep -nE \"(^|[^h] |=\\\\\\$\\\\(|\\`)\\\"?\\\\\\$\\{CLAUDE_PLUGIN_ROOT\\}/scripts/detect-stack\\.sh\" -- .claude/rules/skills.md scripts/detect-stack.sh skills/doctor/references/main.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qF \"bash \\${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh\" .claude/rules/skills.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "bash hooks/scripts/markdown-link-validate.sh </dev/null",
+          "timeout": 120
+        }
+      ],
+      "passes": true,
+      "status": "done",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": {
+        "ts": "2026-11-28T20:51:43Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "! git --no-pager grep -nE \"(^|[^h] |=\\\\\\$\\\\(|\\`)\\\"?\\\\\\$\\{CLAUDE_PLUGIN_ROOT\\}/scripts/detect-stack\\.sh\" -- .claude/rules/skills.md scripts/detect-stack.sh skills/doctor/references/main.md",
+            "exit": 0,
+            "duration_ms": 10,
+            "tail": "",
+            "recorded_at": "2026-11-28T20:51:43Z"
+          },
+          {
+            "cmd": "grep -qF \"bash \\${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh\" .claude/rules/skills.md",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T20:51:43Z"
+          },
+          {
+            "cmd": "bash hooks/scripts/markdown-link-validate.sh </dev/null",
+            "exit": 0,
+            "duration_ms": 48,
+            "tail": "markdown-link-validate: OK (501 link(s) checked)",
+            "recorded_at": "2026-11-28T20:51:43Z"
+          }
+        ]
+      },
+      "origin": "plan",
+      "notes": ".claude/rules/skills.md:17 (injection line) and :18 (say a direct plugin-script grant is refused, validator rule 12); scripts/detect-stack.sh:4 header comment; skills/doctor/references/main.md:163 runs the script directly inside a bash block."
+    },
+    {
+      "id": "T-006",
+      "title": "Release 3.16.2: version, changelog, full local gate",
+      "role": "infra",
+      "files": [
+        ".claude-plugin/plugin.json",
+        ".claude-plugin/marketplace.json",
+        "CHANGELOG.md"
+      ],
+      "depends_on": [
+        "T-003",
+        "T-004",
+        "T-005"
+      ],
+      "verify": [
+        {
+          "cmd": "bash scripts/check-version-sync.sh </dev/null",
+          "timeout": 60
+        },
+        {
+          "cmd": "test \"$(jq -r .version .claude-plugin/plugin.json)\" = 3.16.2",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q \"^## \\[3.16.2\\]\" CHANGELOG.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "bash scripts/ci-local.sh </dev/null",
+          "timeout": 900
+        }
+      ],
+      "passes": true,
+      "status": "done",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": {
+        "ts": "2026-11-28T20:58:17Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "bash scripts/check-version-sync.sh </dev/null",
+            "exit": 0,
+            "duration_ms": 84,
+            "tail": "",
+            "recorded_at": "2026-11-28T20:55:20Z"
+          },
+          {
+            "cmd": "test \"$(jq -r .version .claude-plugin/plugin.json)\" = 3.16.2",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T20:55:20Z"
+          },
+          {
+            "cmd": "grep -q \"^## \\[3.16.2\\]\" CHANGELOG.md",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T20:55:20Z"
+          },
+          {
+            "cmd": "bash scripts/ci-local.sh </dev/null",
+            "exit": 0,
+            "duration_ms": 177068,
+            "tail": "ok    SKILL.md frontmatter\nok    Agent frontmatter\nok    Check-registry schema\nok    impeccable attribution\nok    Markdown links + anchors\nok    Section references resolve\nok    .claude/CLAUDE.md size (<=200)\nok    Version-reference sync\nok    Plugin structure\nok    Workflow JS syntax\nok    Catalog, dead refs, inventory\nok    Skill/script supply-chain scan\nskip  Cisco skill-scanner 2.2.2 not installed (see its own install instructions to run this gate)\nok    blitz-guard mod: validate\nok    blitz-guard mod: tests\nok    Hook tests (bats, CI=true)\nok    Link resolver tests\nci-local: all gates passed",
+            "recorded_at": "2026-11-28T20:58:17Z"
+          }
+        ]
+      },
+      "origin": "plan",
+      "notes": "Patch bump of the blitz entry only (blitz-guard stays 0.2.0). CHANGELOG 3.16.2 section: detect-stack.sh now runs through bash in grants and injections; anyone who copied the old grant into their own settings should update it."
+    }
+  ]
+}
