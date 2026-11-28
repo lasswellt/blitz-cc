@@ -2,7 +2,7 @@
 name: ui-build
 description: "Use when the user says 'build a page', 'create UI', 'add a form', 'build UI for X', 'add a screen', or 'extract design system' / 'build DESIGN.md'. Discovers the project's components, tokens, and conventions (extracting DESIGN.md when absent), then builds production-grade Vue 3 UI native to it."
 argument-hint: "<feature description>"
-allowed-tools: Read, Glob, Grep, ToolSearch, Skill(blitz:check), AskUserQuestion, Bash(${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh), Bash(git diff *), Bash(git --no-pager diff *)
+allowed-tools: Read, Glob, Grep, ToolSearch, Skill(blitz:check), AskUserQuestion, Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh *), Bash(git diff *), Bash(git --no-pager diff *)
 model: inherit
 compatibility: ">=2.1.296"
 paths:
@@ -13,7 +13,7 @@ paths:
   - "**/layouts/**/*.{vue,ts,js}"
 ---
 ## Project Context
-!`${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh`
+!`bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh`
 
 ---
 

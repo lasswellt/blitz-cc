@@ -2,14 +2,14 @@
 name: research
 description: "Researches a topic with parallel agents (docs, web, codebase) and writes docs/research/<date>_<topic>.md with a Recommendation that /blitz:plan --from-research reads. Use for 'research X', 'compare options', 'evaluate Y', or 'how does this codebase do Y' (--codebase: read-only, file:line answers)."
 argument-hint: "<topic> | --codebase <question>"
-allowed-tools: Read, Glob, Grep, ToolSearch, Agent, AskUserQuestion, Edit(docs/research/**), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh)
+allowed-tools: Read, Glob, Grep, ToolSearch, Agent, AskUserQuestion, Edit(docs/research/**), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh *)
 model: inherit
 compatibility: ">=2.1.296"
 ---
 > **Session:** this skill inherits the session model. Recommended: opus, effort high. Set once (`claude --model opus --effort high` or `/model`, `/effort`); switching mid-session resets the prompt cache. Current effort: `${CLAUDE_EFFORT}`.
 
 ## Project Context
-!`${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh`
+!`bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh`
 
 ## Additional Resources
 - For research document template, research types, and section guidelines, see [references/main.md](references/main.md)

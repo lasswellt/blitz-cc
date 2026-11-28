@@ -2,7 +2,7 @@
 name: ship
 description: "Releases finished work: checks the plan's gate, computes semver from commits, writes CHANGELOG, tags, publishes, archives the plan, runs learn. Slash-only. Use for 'ship it', 'cut a release', 'publish', 'release vX.Y.Z', 'tag this'. Refuses when any task is open or the check report is not PASS."
 argument-hint: "[--plan <slug>] [<version>] [--dry-run] [--no-publish] [--yes] [--rollback <version>]"
-allowed-tools: Read, Glob, Grep, Skill(blitz:check), Skill(blitz:learn), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh *), Bash(git status *), Bash(git diff *), Bash(git --no-pager diff *), Bash(git log *), Bash(git --no-pager log *), Bash(git rev-parse *), Bash(git describe *), Edit(docs/plans/**), Edit(docs/solutions/**), Edit(.cc-sessions/**)
+allowed-tools: Read, Glob, Grep, Skill(blitz:check), Skill(blitz:learn), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh *), Bash(git status *), Bash(git diff *), Bash(git --no-pager diff *), Bash(git log *), Bash(git --no-pager log *), Bash(git rev-parse *), Bash(git describe *), Edit(docs/plans/**), Edit(docs/solutions/**), Edit(.cc-sessions/**)
 model: opus
 effort: medium
 disable-model-invocation: true
@@ -11,7 +11,7 @@ compatibility: ">=2.1.296"
 > **Session:** slash-only skill; it pins `model: opus`, `effort: medium` because a release is rare and the cache reset is acceptable. Current effort: `${CLAUDE_EFFORT}`.
 
 ## Project Context
-!`${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh`
+!`bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh`
 
 ## Additional Resources
 - Artifacts, `next` rows, archive path, `check-report.md` freshness: [/_shared/loop.md](/_shared/loop.md)
