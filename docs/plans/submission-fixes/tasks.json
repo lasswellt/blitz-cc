@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "submission-fixes",
-  "updated": "2026-11-28T00:27:10Z",
+  "updated": "2026-11-28T00:51:09Z",
   "tasks": [
     {
       "id": "T-001",
@@ -103,11 +103,46 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T00:30:44Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'blitz_mailbox_drain' hooks/scripts/session-start.sh",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:30:42Z"
+          },
+          {
+            "cmd": "! grep -nE 'apt-get install|brew install' hooks/scripts/session-start.sh",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:30:42Z"
+          },
+          {
+            "cmd": "grep -q 'mailbox' hooks/tests/session-start.bats",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:30:42Z"
+          },
+          {
+            "cmd": "bats hooks/tests/session-start.bats",
+            "exit": 0,
+            "duration_ms": 2551,
+            "tail": "1..18\nok 1 empty stdin: exits 0, no record created, no feed session_start\nok 2 runs the TB-2 persistent-state scan and surfaces an injection marker\nok 3 creates the canonical record from stdin fields\nok 4 feed session_start carries session=<session_id> and detail.source\nok 5 source=resume reopens the record and keeps skill/working_on/locks\nok 6 unsafe session_id never becomes a path\nok 7 stale cleanup: old idle record with no overlay → failed, lock released, warning\nok 8 stale cleanup: overlay says working → record kept active\nok 9 stale cleanup covers legacy .cc-sessions/<skill>-<hex>.json records\nok 10 own fresh record is never marked stale\nok 11 HANDOFF surfacing and feed echo still work\nok 12 compaction resume re-pins the gate path and never-edit list from HANDOFF\nok 13 Claude Code below compat.json cc_min: one-line warning\nok 14 Claude Code at or above cc_min: no version warning\nok 15 agent teams flag: notice that blitz keeps dev agents as subagents\nok 16 mailbox: a queued line for the starting session is printed and consumed\nok 17 mailbox: a line for a different session is neither printed nor consumed\nok 18 mailbox: an empty mailbox adds no mailbox output",
+            "recorded_at": "2026-11-28T00:30:44Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Call blitz_mailbox_drain from session-start.sh so a resumed or new session sees lines queued while it was idle. Same pass: reword the jq-missing message at line 22 to point at jq's own install documentation instead of showing apt-get/brew commands."
     },
@@ -138,11 +173,39 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T00:35:41Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "! grep -rnE 'MESSAGING_TOKEN|MESSAGING_SOCKET|blitz_inbox_post' hooks/scripts hooks/tests",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:35:41Z"
+          },
+          {
+            "cmd": "! grep -nE 'socat|npm install -g' hooks/scripts/_lib/common.sh hooks/scripts/stop-turn.sh hooks/tests/_helpers.bash",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:35:41Z"
+          },
+          {
+            "cmd": "bats hooks/tests/stop-turn.bats",
+            "exit": 0,
+            "duration_ms": 334,
+            "tail": "1..6\nok 1 exits 0 on empty stdin and prints nothing\nok 2 never emits a decision (no JSON on stdout)\nok 3 sets record state idle + last_activity\nok 4 does not store last_assistant_message\nok 5 no record: still exits 0 without creating one\nok 6 mailbox left untouched by the Stop hook",
+            "recorded_at": "2026-11-28T00:35:41Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Delete blitz_inbox_post (common.sh 497-527 and the header list at line 11). stop-turn.sh keeps only the idle-state patch; the mailbox is left for the drain in T-001/T-002. Rewrite stop-turn.bats socket cases to assert the mailbox is untouched. _helpers.bash: drop the MESSAGING unsets and reword the bats install comment at line 6. ALSO REQUIRED by verify[0]: update the stop-turn.sh row in hooks/scripts/README.md (line 34), which is not in files[] because the list was fixed at add time. Research: Q2 candidate 1."
     },
@@ -172,11 +235,39 @@
           "timeout": 120
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T00:36:50Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "! grep -nE 'MESSAGING_TOKEN|MESSAGING_SOCKET|messaging socket' skills/_shared/sessions.md skills/_shared/sessions.reference.md skills/_shared/security.reference.md",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:36:50Z"
+          },
+          {
+            "cmd": "grep -q 'blitz_mailbox_drain' skills/_shared/sessions.reference.md",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:36:50Z"
+          },
+          {
+            "cmd": "bash hooks/scripts/markdown-link-validate.sh </dev/null",
+            "exit": 0,
+            "duration_ms": 44,
+            "tail": "markdown-link-validate: OK (498 link(s) checked)",
+            "recorded_at": "2026-11-28T00:36:50Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Replace the messaging-socket and auth-line text (sessions.reference.md 59,73; sessions.md lifecycle Stop row; security.reference.md) with the drain-on-prompt and drain-on-start contract."
     },
@@ -205,12 +296,12 @@
         }
       ],
       "passes": false,
-      "status": "open",
-      "blocked_reason": null,
+      "status": "blocked",
+      "blocked_reason": "hard_spec",
       "attempts": 0,
       "last_verify": null,
       "origin": "plan",
-      "notes": "Remove the cross_session_messaging 2.1.224 feature and any cited_in entries that only existed for it; check-version-sync.sh asserts every cited 2.1.NNN is cc_min or a feature floor."
+      "notes": "Descoped by ruling: the 2.1.224 floor backs SendMessage, still cited in security.reference.md:28. No change to compat.json."
     },
     {
       "id": "T-006",
@@ -237,11 +328,39 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T00:37:34Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "! test -e scripts/count-tokens.sh",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:37:34Z"
+          },
+          {
+            "cmd": "! grep -nE 'count-tokens|token counts' .github/workflows/ci.yml scripts/ci-local.sh hooks/tests/ci-local.bats",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:37:34Z"
+          },
+          {
+            "cmd": "bats hooks/tests/ci-local.bats",
+            "exit": 0,
+            "duration_ms": 130,
+            "tail": "1..2\nok 1 every script the validate job runs is run by ci-local.sh\nok 2 the non-script gates (bats, node --check, mod, Cisco scanner, CLAUDE.md size, impeccable attribution) are mirrored",
+            "recorded_at": "2026-11-28T00:37:34Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "git rm scripts/count-tokens.sh; delete the 'Skill body token counts (advisory)' step in ci.yml (46-60) and the skip note in ci-local.sh (9, 59); keep ci-local.bats drift check green. The evals job keeps its secrets.ANTHROPIC_API_KEY reference (repository secret, out of scope). 4 files: ci.yml, ci-local.sh and ci-local.bats must change in one commit or the drift test fails. Research: Q2 candidate 2."
     },
@@ -272,11 +391,39 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T00:38:22Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "! git --no-pager grep -n 'count-tokens' -- . ':!docs' ':!CHANGELOG*'",
+            "exit": 0,
+            "duration_ms": 8,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:38:17Z"
+          },
+          {
+            "cmd": "bash hooks/scripts/skill-frontmatter-validate.sh --all </dev/null",
+            "exit": 0,
+            "duration_ms": 770,
+            "tail": "[skill-frontmatter-validate.sh] cumulative skill descriptions = 6152 chars (<= 8000 budget guard)\n[skill-frontmatter-validate.sh] OK: 21 SKILL.md files conform",
+            "recorded_at": "2026-11-28T00:38:18Z"
+          },
+          {
+            "cmd": "bats hooks/tests/toolchain.bats",
+            "exit": 0,
+            "duration_ms": 4268,
+            "tail": "e file matches no row\nok 5 resolve: returns nothing when the stack marker is absent\nok 6 resolve: picks the first matching row in table order\nok 7 resolve: .blitz-toolchain.json can disable a row\nok 8 resolve: .blitz-toolchain.json can reorder preference\nok 9 resolve: a cmd supplied by the checkout is ignored (TB-1)\nok 10 post-edit-format: exits 0 when no row resolves\nok 11 post-edit-format: exits 0 for a language with no toolchain installed\nok 12 typecheck ratchet: first run records the floor instead of blocking\nok 13 typecheck ratchet: blocks when the diagnostic count increases\nok 14 typecheck ratchet: allows and lowers the floor when diagnostics drop\nok 15 typecheck ratchet: the baseline is keyed per lane, not global\nok 16 typecheck ratchet: stands down under CI=true (a pipeline's checker runs elsewhere)\nok 17 typecheck ratchet: BLITZ_DISABLE_TYPECHECK_BLOCK=1 opts out\nok 18 test-disabling guard blocks a Python skip marker\nok 19 test-disabling guard blocks a Go t.Skip\nok 20 test-disabling guard blocks a Rust #[ignore]\nok 21 test-disabling guard honours the pinned escape hatch with a # comment\nok 22 spawn invariant: injected for blitz:dev\nok 23 spawn invariant: injected for blitz:test-writer\nok 24 spawn invariant: not injected for other agent types\nok 25 spawn invariant: the injected block is byte-identical across spawns\nok 26 spawn invariant: BLITZ_DISABLE_SPAWN_INVARIANT=1 opts out\nok 27 spawn invariant: hooks.json registers it with an anchored plugin-scoped matcher\nok 28 every blitz agent sets experimental.cacheTtl\nok 29 lanes: attributes each row to its own stack\nok 30 resolve: a stack filter restricts to that stack's rows\nok 31 run: with no file runs the lane once per detected stack\nok 32 no registry row references an undefined variable\nok 33 every SKILL.md body is under the compaction re-attach cap\nok 34 no skill relies on a favourable tokenizer ratio\nok 35 no local BPE tokenizer is used or vendored\nok 36 terminal phases sit inside the 5,000-token cut point",
+            "recorded_at": "2026-11-28T00:38:22Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "toolchain.bats 467 test of count-tokens goes; README and the validator comment stop naming the script. Also fix evals/README.md:37 only if it names count-tokens (it names the CI secret for evals; leave that)."
     },
@@ -312,11 +459,53 @@
           "timeout": 120
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T00:39:47Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "! grep -rnE 'AUDIT_[A-Z<>]+_(PASS|EMAIL)' skills/ui-audit .ui-audit.json.example hooks/tests",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:39:46Z"
+          },
+          {
+            "cmd": "grep -q 'storage_state' .ui-audit.json.example",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:39:46Z"
+          },
+          {
+            "cmd": "grep -q 'storage_state' skills/ui-audit/SKILL.md",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:39:46Z"
+          },
+          {
+            "cmd": "jq -e . .ui-audit.json.example",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "n\": [\n        {\n          \"page\": \"/invoices\",\n          \"key\": \"row_total\"\n        }\n      ],\n      \"tolerance\": 0.01\n    }\n  ],\n  \"_comment_heuristics\": \"Optional — Phase 5 heuristics config. enabled_categories defaults to ['nav_state','content_copy'] (Vercel 9 + 16). tabular_column_threshold: fraction of cells that must match /^-?\\\\d/ for a column to be classified numeric (default 0.7).\",\n  \"heuristics\": {\n    \"enabled_categories\": [\n      \"nav_state\",\n      \"content_copy\"\n    ],\n    \"tabular_column_threshold\": 0.7\n  },\n  \"_comment_event_invariants\": \"EVENTS mode (references/main.md Phase E). Analytics event schemas that must fire consistently across pages. required_props: prop keys that must be present. forbidden_props: must NOT be present. scope: 'all_pages' | 'pages_with_cta' | explicit page list.\",\n  \"event_invariants\": [],\n  \"_comment_roles\": \"ROLE mode (references/main.md Phase ROLE R.1). Per role: storage_state = repo-relative path to a Playwright storage-state file you saved after signing in as that role; expect_identity = non-secret text the app shows for that user. Gitignore the .auth/ directory: the files hold session cookies. A role without a file is skipped; anonymous needs no entry (set \\\"anonymous\\\": false to opt out).\",\n  \"roles\": {\n    \"viewer\": {\n      \"storage_state\": \".auth/viewer.json\",\n      \"expect_identity\": \"viewer@example.com\"\n    },\n    \"admin\": {\n      \"storage_state\": \".auth/admin.json\",\n      \"expect_identity\": \"admin@example.com\"\n    }\n  },\n  \"_comment_role_invariants\": \"ROLE mode (references/main.md Phase ROLE). Per-role cross-page invariants. check: 'equal' (values match across roles), 'viewer_null' (non-admin roles see null / access-denied), 'gte' (admin count >= viewer count).\",\n  \"role_invariants\": [],\n  \"_comment_role_leak_patterns\": \"ROLE mode. Regex patterns (as strings) that must NOT appear in rendered HTML when logged in as a non-admin role. Example: ['data-admin-only', 'admin\\\\\\\\.panel'].\",\n  \"role_leak_patterns\": []\n}",
+            "recorded_at": "2026-11-28T00:39:46Z"
+          },
+          {
+            "cmd": "bash hooks/scripts/skill-frontmatter-validate.sh --all </dev/null",
+            "exit": 0,
+            "duration_ms": 771,
+            "tail": "[skill-frontmatter-validate.sh] cumulative skill descriptions = 6152 chars (<= 8000 budget guard)\n[skill-frontmatter-validate.sh] OK: 21 SKILL.md files conform",
+            "recorded_at": "2026-11-28T00:39:47Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Replace AUDIT_<ROLE>_EMAIL/_PASS env credentials and the scripted browser_type login (main.md 540-573, 630) with roles.<name>.storage_state: a path to a browser storage-state file the user saved after signing in. Missing file -> ROLE_SKIP as today. Keep the post-transition sentinel check (R.4, 624) but compare against a non-secret expected identity from .ui-audit.json. User chose storage-state. Research: Q2 candidate 3, Q3 (sensitive userConfig is masked in skill text)."
     },
@@ -348,11 +537,46 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T00:41:02Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "! grep -nE '[^[:space:]]{200,}' hooks/scripts/critic-external.sh",
+            "exit": 0,
+            "duration_ms": 8,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:40:58Z"
+          },
+          {
+            "cmd": "! grep -nE 'npm i(nstall)? -g' hooks/scripts/critic-external.sh agents/critic.md",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:40:59Z"
+          },
+          {
+            "cmd": "bash hooks/scripts/agent-frontmatter-validate.sh --all </dev/null",
+            "exit": 0,
+            "duration_ms": 235,
+            "tail": "[agent-frontmatter-validate.sh] OK: 5 agent .md files conform",
+            "recorded_at": "2026-11-28T00:40:59Z"
+          },
+          {
+            "cmd": "bats hooks/tests/critic-external.bats hooks/tests/critic-gemini.bats",
+            "exit": 0,
+            "duration_ms": 2807,
+            "tail": "set\nok 11 provider flags are newline-split, never space-split\nok 12 unknown provider is refused before any CLI runs\nok 13 an oversize prompt is handed over as a file, not argv\nok 14 panel: any REJECT needs confirmation, and the merged JSON names the rejecter\nok 15 panel: every critic clean exits 0\nok 16 panel: a broken provider is recorded but does not decide the verdict\nok 17 panel: no provider answering fails closed (exit 1)\nok 18 BLITZ_CRITIC_PANEL selects the panel without a flag\nok 19 BLITZ_CRITIC_PROVIDER selects a single provider without a flag\nok 20 an explicit --provider beats an ambient BLITZ_CRITIC_PANEL\nok 21 critic-gemini.sh still answers as a shim over the gemini provider\nok 22 every prompt names the plugin paths the critic body cites\nok 23 default pre-pass prompt carries the MODE header, plan fields and the diff\nok 24 default pre-pass prompt falls back to PLAN: none and HEAD~1\nok 25 default pre-pass prompt without a resolvable base fails closed\nok 26 research UNVERIFIED blocks (exit 2), it is not a failure\nok 27 panel: an UNVERIFIED member blocks\nok 28 a NEEDS_CONTEXT reply with no verdict fails closed\nok 29 panel: a pre-pass REJECT carries its findings[] into the merged issues\nok 30 BLITZ_CRITIC_EXTERNAL_VETO=1 restores any-REJECT-blocks (exit 2)\nok 31 pre-pass REJECT reply is marked unconfirmed for the in-Claude critic\nok 32 research-mode verdicts still block outright (exit 2)\nok 33 secrets are redacted before the prompt reaches a provider\nok 34 every SECRET_RX fragment group redacts a fake credential line\nok 35 BLITZ_CRITIC_NO_REDACT=1 sends the prompt unchanged\nok 36 no provider is ever invoked with an approval-bypass flag\nok 37 stderr capability warnings do not break JSON parsing (LGTM → exit 0)\nok 38 pre-pass REJECT reply exits 3 with clean JSON\nok 39 brace inside a JSON string value is not truncated (issue #17 awk guard)\nok 40 stdout noise before the JSON is stripped (gemini-cli #21433)\nok 41 non-JSON gemini reply still fails closed (exit 1)",
+            "recorded_at": "2026-11-28T00:41:02Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Build SECRET_RX (line 243) by concatenating short quoted fragments so no whitespace-free word exceeds 200 chars; redaction behaviour unchanged (existing bats must still pass, add one case per fragment group if uncovered). Replace 'npm i -g ...' hints (301, 356; agents/critic.md 352) with 'see the tool's own install instructions'. Research: Q5, Recommendation item 4."
     },
@@ -384,11 +608,46 @@
           "timeout": 120
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T00:41:50Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "! grep -nE 'npm i -g|pip install|go install|rustup component' .claude-plugin/plugin.json",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:41:49Z"
+          },
+          {
+            "cmd": "! grep -n 'gh auth' skills/build/references/main.md skills/plan/SKILL.md",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:41:49Z"
+          },
+          {
+            "cmd": "jq -e '.userConfig.lsp_typescript.description' .claude-plugin/plugin.json",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "\"Binary for .ts/.tsx/.js code intelligence. Install it per the typescript-language-server documentation. Clear this field to let another plugin's TypeScript server win.\"",
+            "recorded_at": "2026-11-28T00:41:49Z"
+          },
+          {
+            "cmd": "bash scripts/validate-plugin-structure.sh </dev/null",
+            "exit": 0,
+            "duration_ms": 1003,
+            "tail": "rses (schema_version + name present)\n  \u001b[0;32mPASS\u001b[0m: evals/next-suggests-build/case.yaml parses (schema_version + name present)\n  \u001b[0;32mPASS\u001b[0m: evals/polyglot-ratchet/case.yaml parses (schema_version + name present)\n  \u001b[0;32mPASS\u001b[0m: evals/sessions-attention/case.yaml parses (schema_version + name present)\n  \u001b[0;32mPASS\u001b[0m: evals/spec-conflict-canary/case.yaml parses (schema_version + name present)\n  \u001b[0;32mPASS\u001b[0m: evals/tasks-guard/case.yaml parses (schema_version + name present)\n  \u001b[0;32mPASS\u001b[0m: evals/blocker-no-verify/prompt.md has a prompt body\n  \u001b[0;32mPASS\u001b[0m: evals/blocker-no-verify/prompt.md frontmatter parses\n  \u001b[0;32mPASS\u001b[0m: evals/build-inline/prompt.md has a prompt body\n  \u001b[0;32mPASS\u001b[0m: evals/build-inline/prompt.md frontmatter parses\n  \u001b[0;32mPASS\u001b[0m: evals/check-gate/prompt.md has a prompt body\n  \u001b[0;32mPASS\u001b[0m: evals/check-gate/prompt.md frontmatter parses\n  \u001b[0;32mPASS\u001b[0m: evals/critic-false-block/prompt.md has a prompt body\n  \u001b[0;32mPASS\u001b[0m: evals/critic-false-block/prompt.md frontmatter parses\n  \u001b[0;32mPASS\u001b[0m: evals/doctor-on-self/prompt.md has a prompt body\n  \u001b[0;32mPASS\u001b[0m: evals/doctor-on-self/prompt.md frontmatter parses\n  \u001b[0;32mPASS\u001b[0m: evals/next-suggests-build/prompt.md has a prompt body\n  \u001b[0;32mPASS\u001b[0m: evals/next-suggests-build/prompt.md frontmatter parses\n  \u001b[0;32mPASS\u001b[0m: evals/polyglot-ratchet/prompt.md has a prompt body\n  \u001b[0;32mPASS\u001b[0m: evals/polyglot-ratchet/prompt.md frontmatter parses\n  \u001b[0;32mPASS\u001b[0m: evals/sessions-attention/prompt.md has a prompt body\n  \u001b[0;32mPASS\u001b[0m: evals/sessions-attention/prompt.md frontmatter parses\n  \u001b[0;32mPASS\u001b[0m: evals/spec-conflict-canary/prompt.md has a prompt body\n  \u001b[0;32mPASS\u001b[0m: evals/spec-conflict-canary/prompt.md frontmatter parses\n  \u001b[0;32mPASS\u001b[0m: evals/tasks-guard/prompt.md has a prompt body\n  \u001b[0;32mPASS\u001b[0m: evals/tasks-guard/prompt.md frontmatter parses\n  \u001b[0;32mPASS\u001b[0m: evals/ contains 10 case(s)\n\n\u001b[0;32mPASS\u001b[0m: 281 checks passed, 0 errors, 0 warnings",
+            "recorded_at": "2026-11-28T00:41:50Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "plugin.json userConfig lsp_* descriptions (16, 22, 28, 34): point to each language server's own install documentation, no command. build/references/main.md 246 and plan/SKILL.md 203: say 'when gh is available and signed in' without the gh auth command. Do not change the version field here (T-013)."
     },
@@ -416,11 +675,39 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T00:42:59Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "! grep -nE 'npx impeccable|npm i ' skills/_shared/check-registry.json scripts/design/preflight.sh",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:42:55Z"
+          },
+          {
+            "cmd": "jq -e . skills/_shared/check-registry.json",
+            "exit": 0,
+            "duration_ms": 7,
+            "tail": " then drop lines matching any lineGuard, before reporting. FP-verify is the backstop.\",\n      \"note\": \"Adapter-gating prevents cross-stack FPs; these exclusions prevent within-stack FPs on token-definition surfaces (the v2.0.0 inflated-count failure mode).\"\n    }\n  },\n  \"confidence_gate\": {\n    \"formula\": \"effective_confidence = base_confidence * fp_verification_factor\",\n    \"fp_verification_factor\": {\n      \"reproduced\": 1.0,\n      \"not_reproduced\": 0.0,\n      \"inaccessible_or_unverifiable\": 0.5\n    },\n    \"note_fp_cannot_raise\": \"fp_verification_factor max is 1.0, so FP-verification can only PRESERVE or DROP a finding's confidence, never raise it. Only AGGREGATION (base 0.5 -> 0.85 on >=2 agreers) raises a semantic finding's confidence.\",\n    \"reject_bypass\": \"verdict_authority:reject findings BYPASS the min-confidence gate entirely. A ground-truth fact (e.g. det-06 env-fallback, base 0.75) is not confidence-triaged: if its deterministic detector fires (and FP-verify, where base<1.0, reproduces), it surfaces and may flip the verdict regardless of band. The min-confidence gate applies ONLY to advisory findings (semantic single-pass + advisory deterministic).\",\n    \"review_default_min_confidence\": \"high (>=0.8): applies to ADVISORY findings only; precision-biased; suppress low-confidence advisories to avoid crying wolf. reject findings always surface (reject_bypass).\",\n    \"audit_default_min_confidence\": \"low (>=0.0): report everything (incl. advisories), ranked by effective_confidence. recall-biased.\",\n    \"high_band\": \">=0.8\",\n    \"low_band\": \"<0.8\",\n    \"downgrade_rule\": \"a finding with fp_verification_factor=0.0 is DROPPED (disproven, not low-confidence). A deterministic finding that cannot be FP-verified retains base_confidence (mechanism is the verification). A SEMANTIC finding is capped at 'advisory' and can NEVER be a 'blocker' regardless of confidence (it has no reject authority); high aggregated confidence only raises its RANK, never its authority.\"\n  }\n}",
+            "recorded_at": "2026-11-28T00:42:55Z"
+          },
+          {
+            "cmd": "bats hooks/tests/design-pillar.bats hooks/tests/check-registry-validate.bats",
+            "exit": 0,
+            "duration_ms": 4511,
+            "tail": "flagged as incompatibility, not secondary\nok 27 detect-stack: no UI stack resolves to primary=none\nok 28 Layer-0 universal rows fire on every stack\nok 29 Layer-2 MD3 rows NOT selected on a tailwind-only stack\nok 30 Layer-2 MD3 rows ARE selected on a tailwind-md3 stack\nok 31 reconciliation suppresses bounce-easing-static on tailwind-md3 and quasar\nok 32 every row that runs impeccable declares exit 2 as the finding case\nok 33 the registry validator rejects an impeccable row without the contract\nok 34 the installed impeccable CLI still honours the declared contract\nok 35 the live registry passes and the summary names the row count\nok 36 the default registry path resolves from the script location, not the cwd\nok 37 a stale whole_registry row count fails and names the field\nok 38 a stale whole_registry reject count fails\nok 39 a stale design row or vendored count fails\nok 40 a det-NN advisory id list that disagrees with the rows fails\nok 41 a missing detector_count block fails\nok 42 adding a row without updating detector_count fails on the count, not only the floor\nok 43 an out-of-enum pillar fails (perf is spelled performance)\nok 44 an out-of-enum severity fails\nok 45 an out-of-enum consolidated_target fails\nok 46 an out-of-enum lane fails\nok 47 a stack id the toolchain table does not know fails; an empty stacks list fails\nok 48 the stacks enum follows templates/toolchain.default.json\nok 49 a design row without layer or adapter fails\nok 50 a vendored row whose source tag drops the license pointer fails\nok 51 a vendored row with no source fails\nok 52 a row is vendored by its detection command even when owner is changed\nok 53 a vendored row pinned to a different impeccable version than the notice fails\nok 54 a non-vendored row keeps a free-text source citation\nok 55 a non-vendored row without a source fails\nok 56 a missing attribution block fails\nok 57 an attribution notice that no longer names the license fails\nok 58 every vendored row carries the tag the CI grep counts",
+            "recorded_at": "2026-11-28T00:42:59Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Registry rows (1061 and seven more) call 'npx impeccable detect'. Change the command to the resolved binary (preflight.sh already resolves project-local then global; have it print the binary path and have the rows use it, or use node_modules/.bin with a PATH fallback). preflight.sh messages (51, 65, 69) stop showing npm install commands and name the pinned version only. Update design-pillar.bats 208. Research: Q4 launcher rows."
     },
@@ -454,13 +741,48 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T00:44:15Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "! git --no-pager grep -n 'npx impeccable' -- skills agents hooks scripts",
+            "exit": 0,
+            "duration_ms": 7,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:44:14Z"
+          },
+          {
+            "cmd": "! grep -nE 'curl -fsSL [^ ]+ \\| ' hooks/tests/skill-scan.bats",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:44:14Z"
+          },
+          {
+            "cmd": "bash hooks/scripts/markdown-link-validate.sh </dev/null",
+            "exit": 0,
+            "duration_ms": 45,
+            "tail": "markdown-link-validate: OK (498 link(s) checked)",
+            "recorded_at": "2026-11-28T00:44:14Z"
+          },
+          {
+            "cmd": "bats hooks/tests/skill-scan.bats",
+            "exit": 0,
+            "duration_ms": 548,
+            "tail": "1..8\nok 1 the shipped plugin scans clean\nok 2 allow-listed read-only bang lines pass\nok 3 remote fetch piped to a shell is flagged\nok 4 an allow-listed command that writes or decodes is still flagged\nok 5 python bang lines may not import side-effecting modules\nok 6 hidden zero-width and bidi characters are flagged\nok 7 network commands in hooks are flagged unless opted out with a reason\nok 8 unpinned package launchers in hooks and scripts are flagged; local or pinned ones pass",
+            "recorded_at": "2026-11-28T00:44:15Z"
+          }
+        ]
+      },
       "origin": "plan",
-      "notes": "quality.reference.md 37 and audit/references/main.md 427 name 'npx impeccable detect'; match the T-011 command. Also check skills/check/references/main.md 408 and agents/design-critic.md for the same string. skill-scan.bats 32: build the curl-pipe-shell fixture string from fragments so the literal does not ship; the test must still exercise the detector."
+      "notes": "scope+skills/check/SKILL.md,skills/check/references/main.md,skills/ui-build/references/main.md,agents/design-critic.md,README.md,scripts/ci-local.sh. Docs match the T-011 command (impeccable on PATH, target node_modules/.bin first, or preflight bin=); no install commands; skill-scan.bats fixture fragmented."
     },
     {
       "id": "T-013",
@@ -501,11 +823,53 @@
           "timeout": 900
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T00:51:09Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q '\"version\": \"3.16.1\"' .claude-plugin/plugin.json",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:48:13Z"
+          },
+          {
+            "cmd": "grep -q '3.16.1' CHANGELOG.md",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:48:14Z"
+          },
+          {
+            "cmd": "! git --no-pager grep -nE 'MESSAGING_TOKEN|AUDIT_[A-Z<>]+_PASS|count-tokens|npx impeccable' -- . ':!docs' ':!CHANGELOG*'",
+            "exit": 0,
+            "duration_ms": 14,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:48:14Z"
+          },
+          {
+            "cmd": "bash scripts/check-version-sync.sh </dev/null",
+            "exit": 0,
+            "duration_ms": 88,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:48:14Z"
+          },
+          {
+            "cmd": "bash scripts/ci-local.sh </dev/null",
+            "exit": 0,
+            "duration_ms": 175448,
+            "tail": "ok    SKILL.md frontmatter\nok    Agent frontmatter\nok    Check-registry schema\nok    impeccable attribution\nok    Markdown links + anchors\nok    Section references resolve\nok    .claude/CLAUDE.md size (<=200)\nok    Version-reference sync\nok    Plugin structure\nok    Workflow JS syntax\nok    Catalog, dead refs, inventory\nok    Skill/script supply-chain scan\nskip  Cisco skill-scanner (pipx install cisco-ai-skill-scanner==2.2.2 to run it)\nok    blitz-guard mod: validate\nok    blitz-guard mod: tests\nok    Hook tests (bats, CI=true)\nok    Link resolver tests\nci-local: all gates passed",
+            "recorded_at": "2026-11-28T00:51:09Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Bump blitz to 3.16.1 in plugin.json and the blitz entry of marketplace.json. CHANGELOG entry: directory-policy fixes; migration notes for mailbox delivery (next prompt or session start, no socket) and ui-audit storage_state. Do not write install commands or the removed env var names as runnable examples in the entry. Run scripts/gen-catalog.sh only if --check fails."
     }
