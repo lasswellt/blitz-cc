@@ -419,7 +419,7 @@ EOF
   # 15,000 B = 5,000 tokens at 3.0 bytes/token, the pessimistic ratio for
   # table- and code-dense markdown. The cap is in bytes because only
   # `messages.count_tokens` counts Claude tokens accurately and that needs a
-  # credential; scripts/count-tokens.sh does it where one exists. tiktoken is
+  # credential, so a byte proxy stands in. tiktoken is
   # not a substitute; it is OpenAI's and undercounts Claude.
   local root; root="$(cd "$HOOKS_DIR/../.." && pwd)"
   local over=0 f b
@@ -460,15 +460,6 @@ EOF
     --include='*.sh' --include='*.js' --include='*.mjs' --include='*.json' --include='*.py' \
     "$root/scripts" "$root/hooks" "$root/skills" "$root/agents" "$root/workflows"
   [ -z "$output" ]
-}
-
-@test "count-tokens.sh exits 3 and says so when no credential is available" {
-  local root; root="$(cd "$HOOKS_DIR/../.." && pwd)"
-  run env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN \
-    bash "$root/scripts/count-tokens.sh" "$root/skills/todo/SKILL.md"
-  [ "$status" -eq 3 ]
-  [[ "$output" == *"no usable credential"* ]]
-  [[ "$output" == *"UNVERIFIED"* ]]
 }
 
 @test "terminal phases sit inside the 5,000-token cut point" {

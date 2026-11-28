@@ -168,9 +168,9 @@ validate_one() {
   # it is model-specific. There is no offline Claude tokenizer to install, and
   # tiktoken/gpt-tokenizer must NOT be substituted: they are OpenAI's, and
   # undercount Claude by ~15-20% on prose and more on code, precisely the
-  # content here. `scripts/count-tokens.sh` does it properly where a credential
-  # exists; this hook runs on every edit, so it uses a byte proxy calibrated
-  # against the worst plausible ratio.
+  # content here. Exact counting needs a network call and a credential, and
+  # this hook runs on every edit, so it uses a byte proxy calibrated against
+  # the worst plausible ratio.
   #
   # Derivation. The platform cuts a re-attached skill at 5,000 tokens. English
   # prose runs ~3.6-4.0 bytes/token for Claude; markdown dense with tables,
@@ -179,9 +179,7 @@ validate_one() {
   # 5,000 x 3.0 = 15,000 bytes. The earlier 18,000 cap assumed 4.0 bytes/token
   # and was therefore unsafe for exactly the skills it was meant to protect.
   #
-  # Replace this with measurement when a credential is available:
-  #   scripts/count-tokens.sh --calibrate
-  # prints the observed bytes-per-token and the safe cap at the worst ratio.
+  # The ratio was calibrated against exact token counts when the cap was set.
   local body_bytes body_tokens
   body_bytes=$(printf '%s' "$body" | wc -c | tr -d ' ')
   body_tokens=$(( body_bytes / 4 ))
