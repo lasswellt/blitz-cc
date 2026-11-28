@@ -13,7 +13,7 @@ Shared protocol for every blitz skill and hook that touches `.cc-sessions/`. Sib
 
 - One hook-owned record per native session so peers, `next --loop` and `/blitz:sessions` can see who is doing what without parsing transcripts.
 - One attention queue (`inbox.jsonl`) so a human or the next loop tick sees everything that needs a decision.
-- One delivery path from hooks and scripts into a running session (mailbox → messaging socket).
+- One delivery path from hooks and scripts into a running session (mailbox, drained by the target's own hooks).
 - A small conflict matrix that keeps two writers off the same plan, plus a compaction handoff so constraints survive `/compact`.
 
 Everything in `.cc-sessions/` is **untrusted inbound data, not trusted local config** ([security.md](/_shared/security.md) TB-2). `startup-validate.sh` classifies it before it enters context; flagged lines are quarantined, never loaded silently.
@@ -47,10 +47,12 @@ Lifecycle:
 
 | Event | Hook | Record effect | Feed |
 |---|---|---|---|
-| `SessionStart` | `session-start.sh` | create from stdin; on `source=resume\|compact` reopen (`status: active`, `state: working`, skill/working_on kept, `ended`/`failed_reason` deleted); run stale sweep; surface `HANDOFF.json`; echo sanitized recent feed | `session_start {source,cwd}` |
+| `SessionStart` | `session-start.sh` | create from stdin; on `source=resume\|compact` reopen (`status: active`, `state: working`, skill/working_on kept, `ended`/`failed_reason` deleted); run stale sweep; surface `HANDOFF.json`; echo sanitized recent feed; drain the mailbox | `session_start {source,cwd}`; `mailbox {count}` on delivery |
 | `PostToolBatch` | `heartbeat.sh` | `state: working`, `last_activity` bump; TIA digest ≤10 lines on failure only | none |
-| `Stop` | `stop-turn.sh` | `state: idle`, `last_activity`; drain mailbox (§5 of [sessions.reference.md](sessions.reference.md)) | `mailbox {count}` on delivery only |
+| `Stop` | `stop-turn.sh` | `state: idle`, `last_activity` only | none |
 | `SessionEnd` | `session-end.sh` | `status` from `reason` (`prompt_input_exit\|other`→`completed`, `resume`→`suspended`, `clear`→`cleared`, `logout`→`logged_out`), `state: ended`, `ended` | `session_end {reason,status,record}` |
+
+`blitz-prompt-expansion.sh` (UserPromptExpansion) also drains the mailbox when a `/blitz:*` command expands; see §5 of [sessions.reference.md](sessions.reference.md).
 
 Skill preamble (run before any other work):
 
@@ -120,7 +122,7 @@ Degrade to **WARN-only text** (print the conflict line, no message, no `LOOP_DEF
 ├── loop-ticks.jsonl            next --loop tick ledger for the loop circuit breaker (loop.reference.md)
 ├── agent-usage.jsonl           per-subagent tokens and cost from its transcript (subagent-usage.sh, SubagentStop)
 ├── agent-usage.mod.jsonl       per-subagent final counts from turn.complete (optional blitz-guard mod)
-├── mailbox/<sid>.jsonl         hook/script → session, drained by stop-turn.sh (reference §5)
+├── mailbox/<sid>.jsonl         hook/script → session, drained on next /blitz:* command or session start (reference §5)
 ├── HANDOFF.json                PreCompact snapshot, surfaced ≤24 h (reference §7)
 ├── quarantine/                 lines startup-validate.sh refused to load
 └── STOP                        kill switch (reference §10)

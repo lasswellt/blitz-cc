@@ -56,7 +56,7 @@ Triage: `next` Phase 0.5 reads every `pending` line, rewrites `status` in place 
 
 ### Mailbox protocol (hooks and scripts → a session)
 
-`SendMessage` is a **tool**; hooks and background scripts have no tools. They write to the target session's mailbox instead, and the target's own `Stop` hook (`stop-turn.sh`) drains it into that session's inbox socket (`CLAUDE_CODE_MESSAGING_SOCKET` / `CLAUDE_CODE_MESSAGING_TOKEN`, which a hook may use **only for its own session**):
+`SendMessage` is a **tool**; hooks and background scripts have no tools. They write to the target session's mailbox instead, and the target's own hooks drain it with `blitz_mailbox_drain` (see Delivery below):
 
 ```bash
 . "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/_lib/common.sh"
@@ -65,16 +65,9 @@ blitz_mailbox_send "<target_session_id>" unblock "T-014 done: src/stores/cart.ts
 blitz_mailbox_send "<target_session_id>" halt   "operator: stop after current task"
 ```
 
-Line schema `.cc-sessions/mailbox/<target_session_id>.jsonl`: `{ts, from, to, kind: note|unblock|halt, text}` (`text` ≤500 chars, injection-scanned, `from` = `$SESSION_ID` or `unknown`). Delivery is at the target's next turn end; undelivered lines are kept, never duplicated (feed event `mailbox {count}` on delivery). Rule of thumb: **skills use `SendMessage`** (immediate, can request an idle notice); **hooks, cron scripts and `scripts/sessions-dashboard.sh` use the mailbox**; a skill falls back to the mailbox only when `SendMessage` is unavailable. Consumers treat a `halt` line as a bounded stop request (finish the current task, print `LOOP_ESCALATE`, exit) and everything else as informational.
+Line schema `.cc-sessions/mailbox/<target_session_id>.jsonl`: `{ts, from, to, kind: note|unblock|halt, text}` (`text` ≤500 chars, injection-scanned, `from` = `$SESSION_ID` or `unknown`). Rule of thumb: **skills use `SendMessage`** (immediate, can request an idle notice); **hooks, cron scripts and `scripts/sessions-dashboard.sh` use the mailbox**; a skill falls back to the mailbox only when `SendMessage` is unavailable. Consumers treat a `halt` line as a bounded stop request (finish the current task, print `LOOP_ESCALATE`, exit) and everything else as informational.
 
-**Drain transport.** `stop-turn.sh` calls `blitz_inbox_post <json-line>` per mailbox line. The socket protocol requires an auth line first, then the message, each newline-terminated:
-
-```
-{"type":"auth","token":"<CLAUDE_CODE_MESSAGING_TOKEN>"}
-{"type":"message", ...}
-```
-
-The auth line is mandatory on Windows and in PID-1 containers (no peer-credential check there) and harmless elsewhere, so `blitz_inbox_post` always sends it. Transport: `socat` if present, else a `python3` one-liner, else no-op; ≤1 s per call; returns 1 on any failure, and the caller keeps the undelivered tail.
+**Delivery.** `blitz_mailbox_drain <sid>` (`hooks/scripts/_lib/common.sh`) prints each line as `[blitz] mailbox <kind> from <from8>: <text>` into hook context and consumes the file. It runs on the target's next `/blitz:*` command (`blitz-prompt-expansion.sh`, UserPromptExpansion) and at its next session start or resume (`session-start.sh`). An idle session is not woken, and a plain prompt that is not a blitz command does not trigger delivery. Each printed line is capped at 200 chars and scanned with `BLITZ_INJECTION_RX`; a hit or a non-JSON line prints the quarantine marker and is still consumed. The file is moved aside before reading, so a line appended mid-drain is delivered next time. The hook that drained logs feed event `mailbox {count}`. There is no socket, token or auth line.
 
 **Waiting peers.** When a live peer row has `waitingFor ≠ null`, a human must act before it can read anything; a loop tick prints `LOOP_DEFER` (row 0) instead of messaging it, and a conflict line quotes it verbatim (`peer waiting: permission prompt`).
 
@@ -145,7 +138,7 @@ The feed carries **loop and skill events only**. Per-edit file logging is not re
 | `warning` / `error` | skill | `{message}` / `{message, recoverable}` |
 | `session_start` / `session_end` | `session-start.sh` / `session-end.sh` | `{source, cwd}` / `{reason, status, record}` |
 | `warning` (stale cleanup) | `session-start.sh` | `{session, record, reason: "stale_session_cleanup"}` |
-| `mailbox` | `stop-turn.sh` | `{count}` |
+| `mailbox` | `blitz-prompt-expansion.sh`, `session-start.sh` | `{count}` |
 | `needs_input` / `notification` | `notification-log.sh` | `{notification_type, kind}` |
 | `permission_denied` | `permission-denied.sh` | `{tool_name}` |
 | `config_change` | `config-change.sh` | `{source, validate: pass\|fail\|skipped}` |
@@ -169,6 +162,6 @@ Reading: at preamble step 7, print the last 30 min of feed lines as a summary (o
 
 **Kill switch.** `touch .cc-sessions/STOP` makes `kill-switch.sh` (PreToolUse `*`) deny every tool call in every session under this root until the file is removed. It is the operator's hard stop; a `halt` mailbox line is the soft one. `next --loop` checks for it before dispatch and prints `LOOP_DEFER` (row 0) with the reason.
 
-**Cleanup (hook-owned).** `session-end.sh` closes the record (§2) and logs `session_end`; a skill that dies of context exhaustion still gets a correct close. `/blitz:sessions prune` removes records closed > 7 d, mailboxes whose target record is closed > 7 d, `HANDOFF.json` older than 24 h and stale `quarantine/` entries after review. Mailbox files are truncated by their own `Stop` hook on delivery. `.cc-sessions/` is gitignored runtime output.
+**Cleanup (hook-owned).** `session-end.sh` closes the record (§2) and logs `session_end`; a skill that dies of context exhaustion still gets a correct close. `/blitz:sessions prune` removes records closed > 7 d, mailboxes whose target record is closed > 7 d, `HANDOFF.json` older than 24 h and stale `quarantine/` entries after review. Mailbox files are consumed by `blitz_mailbox_drain` on delivery. `.cc-sessions/` is gitignored runtime output.
 
 ---
