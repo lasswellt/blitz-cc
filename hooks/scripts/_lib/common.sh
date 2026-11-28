@@ -273,33 +273,52 @@ blitz_mailbox_send() {
 # Print each pending line of .cc-sessions/mailbox/<sid>.jsonl as one line
 #   [blitz] mailbox <kind> from <from8>: <text>
 # then consume the file. The mailbox is untrusted data (TB-2): each printed
-# line is capped at 200 chars and scanned with BLITZ_INJECTION_RX; a hit, or a
+# line has every control character removed (space is kept, tab is dropped),
+# is capped at 200 chars and scanned with BLITZ_INJECTION_RX; a hit, or a
 # line that is not a JSON object, prints the quarantine marker instead (and is
-# still consumed). The file is moved aside atomically before reading, so a line
-# appended by blitz_mailbox_send mid-drain lands in a fresh file and is
-# delivered next time. Logs feed event "mailbox" {count} when count > 0.
-# Returns 0 when at least one line was printed; 1 otherwise (unsafe id, no or
-# empty mailbox). Never throws under set -e.
+# still consumed). A mailbox path that is a symlink is neither read nor moved.
+# The live file is moved aside atomically before reading, so a line appended by
+# blitz_mailbox_send mid-drain lands in a fresh file and is delivered next time.
+# Leftover move-aside files (.<sid>.drain.*) from a drain that crashed between
+# mv and rm are recovered first, oldest first, then the live mailbox; only
+# regular files at least a minute old are taken, so a drain still running in
+# another hook of the same session is not re-read. Each file is removed after
+# its lines are printed. Delivery is therefore at-least-once across a crash: a
+# line is never lost, but a hook killed after printing and before the rm prints
+# those lines again on a later drain. Logs feed event "mailbox" {count} when
+# count > 0. Returns 0 when at least one line was printed from any source; 1
+# otherwise (unsafe id, no pending lines). Never throws under set -e.
 blitz_mailbox_drain() {
   local sid="${1:-}"
   _blitz_safe_id "$sid" || return 1
-  local dir mb moved raw line count=0
+  local dir mb moved raw line f count=0 files=() leftovers
   dir="$(_blitz_sessions_dir)/mailbox"
   mb="$dir/$sid.jsonl"
-  [ -s "$mb" ] || return 1
-  moved="$dir/.$sid.drain.$$.$RANDOM"
-  mv "$mb" "$moved" 2>/dev/null || return 1
-  while IFS= read -r raw || [ -n "$raw" ]; do
-    [ -n "$raw" ] || continue
-    line=$(printf '%s' "$raw" | jq -r 'select(type=="object") | "[blitz] mailbox \(.kind // "note" | tostring) from \((.from // "unknown") | tostring | .[0:8]): \(.text // "" | tostring)"' 2>/dev/null \
-      | tr -d '\r' | tr '\n' ' ' | cut -c1-200 || true)
-    if [ -z "$line" ] || printf '%s' "$line" | grep -qiE "$BLITZ_INJECTION_RX"; then
-      line='[quarantined: suspicious field; see startup-validate.sh]'
+  # Leftovers first. ls -tr orders the batch oldest first; names are built from
+  # a validated sid, a pid and $RANDOM, so word splitting is safe.
+  leftovers=$(find "$dir" -maxdepth 1 -type f -name ".$sid.drain.*" -mmin +1 -exec ls -1tr {} + 2>/dev/null || true)
+  while IFS= read -r f; do
+    [ -n "$f" ] && files+=("$f")
+  done <<< "$leftovers"
+  if [ ! -L "$mb" ] && [ -s "$mb" ]; then
+    moved="$dir/.$sid.drain.$$.$RANDOM"
+    if mv "$mb" "$moved" 2>/dev/null; then
+      files+=("$moved")
     fi
-    printf '%s\n' "$line"
-    count=$((count + 1))
-  done < "$moved" 2>/dev/null || true
-  rm -f "$moved" 2>/dev/null || true
+  fi
+  for f in ${files[@]+"${files[@]}"}; do
+    while IFS= read -r raw || [ -n "$raw" ]; do
+      [ -n "$raw" ] || continue
+      line=$(printf '%s' "$raw" | jq -r 'select(type=="object") | "[blitz] mailbox \(.kind // "note" | tostring) from \((.from // "unknown") | tostring | .[0:8]): \(.text // "" | tostring)"' 2>/dev/null \
+        | tr -d '\r' | tr '\n' ' ' | tr -d '[:cntrl:]' | cut -c1-200 || true)
+      if [ -z "$line" ] || printf '%s' "$line" | grep -qiE "$BLITZ_INJECTION_RX"; then
+        line='[quarantined: suspicious field; see startup-validate.sh]'
+      fi
+      printf '%s\n' "$line"
+      count=$((count + 1))
+    done < "$f" 2>/dev/null || true
+    rm -f "$f" 2>/dev/null || true
+  done
   [ "$count" -gt 0 ] || return 1
   blitz_log_event "hook" "mailbox" "Delivered $count mailbox message(s)" "{\"count\":$count}" 2>/dev/null || true
   return 0

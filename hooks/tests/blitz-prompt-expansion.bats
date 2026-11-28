@@ -212,3 +212,68 @@ mailbox_line() {
   run_hook "blitz-prompt-expansion.sh" "$PROMPT"
   [ "$(jq -rs '[.[] | select(.event=="mailbox")] | .[0].detail.count' .cc-sessions/activity-feed.jsonl)" = "2" ]
 }
+
+# age_leftover <file>: make a move-aside file five minutes old; skips where touch -d is unsupported.
+age_leftover() {
+  touch -d '5 minutes ago' "$1" 2>/dev/null || touch -t "$(date -v-5M +%Y%m%d%H%M 2>/dev/null)" "$1" 2>/dev/null || skip "touch cannot backdate"
+}
+
+# leftover_file <name> <target> <text>: a move-aside file holding one mailbox line.
+leftover_file() {
+  mkdir -p .cc-sessions/mailbox
+  jq -nc --arg to "$2" --arg t "$3" \
+    '{ts:"2026-01-01T00:00:00Z",from:"peer",to:$to,kind:"note",text:$t}' > ".cc-sessions/mailbox/$1"
+}
+
+@test "mailbox leftover: an old move-aside file is delivered and removed with no live mailbox" {
+  leftover_file .s1.drain.123.456 s1 "orphaned line"
+  age_leftover .cc-sessions/mailbox/.s1.drain.123.456
+  run_hook "blitz-prompt-expansion.sh" "$PROMPT"
+  [ "$status" -eq 0 ]
+  [[ "$(context)" == *"orphaned line"* ]]
+  [ ! -e .cc-sessions/mailbox/.s1.drain.123.456 ]
+}
+
+@test "mailbox leftover: leftover lines print before live lines and both files are gone" {
+  leftover_file .s1.drain.123.456 s1 "from leftover"
+  age_leftover .cc-sessions/mailbox/.s1.drain.123.456
+  mailbox_line s1 peer note "from live"
+  run_hook "blitz-prompt-expansion.sh" "$PROMPT"
+  ctx="$(context)"
+  [[ "$ctx" == *"from leftover"*"from live"* ]]
+  [ ! -e .cc-sessions/mailbox/.s1.drain.123.456 ]
+  [ ! -s .cc-sessions/mailbox/s1.jsonl ]
+}
+
+@test "mailbox leftover: a fresh leftover is neither printed nor removed" {
+  leftover_file .s1.drain.123.456 s1 "in flight"
+  run_hook "blitz-prompt-expansion.sh" "$PROMPT"
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"in flight"* ]]
+  [ -e .cc-sessions/mailbox/.s1.drain.123.456 ]
+}
+
+@test "mailbox leftover: a leftover for another session id is untouched" {
+  leftover_file .s2.drain.123.456 s2 "not mine"
+  age_leftover .cc-sessions/mailbox/.s2.drain.123.456
+  run_hook "blitz-prompt-expansion.sh" "$PROMPT"
+  [[ "$output" != *"not mine"* ]]
+  [ -e .cc-sessions/mailbox/.s2.drain.123.456 ]
+}
+
+@test "mailbox: control characters are stripped from the printed line" {
+  mailbox_line s1 peer note "$(printf 'red \033[31mtext\007 end')"
+  run_hook "blitz-prompt-expansion.sh" "$PROMPT"
+  [[ "$(context)" == *"text"* ]]
+  [ "$(context | tr -d '\n' | LC_ALL=C grep -c '[[:cntrl:]]' || true)" = "0" ]
+}
+
+@test "mailbox: a symlinked mailbox is not read and not removed" {
+  mkdir -p .cc-sessions/mailbox
+  jq -nc '{kind:"note",from:"x",text:"outside"}' > outside.jsonl
+  ln -s "$PWD/outside.jsonl" .cc-sessions/mailbox/s1.jsonl
+  run_hook "blitz-prompt-expansion.sh" "$PROMPT"
+  [[ "$output" != *"outside"* ]]
+  [ -L .cc-sessions/mailbox/s1.jsonl ]
+  [ -s outside.jsonl ]
+}
