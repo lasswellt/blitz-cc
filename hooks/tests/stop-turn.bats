@@ -39,36 +39,12 @@ teardown() { teardown_fake_repo; }
   [ ! -f .cc-sessions/sessions/ghost.json ]
 }
 
-@test "mailbox left untouched when no messaging socket is available" {
+@test "mailbox left untouched by the Stop hook" {
   printf '{"type":"message","text":"hi"}\n' > .cc-sessions/mailbox/s1.jsonl
+  cp .cc-sessions/mailbox/s1.jsonl "$FAKE_REPO/before.jsonl"
   run_hook "stop-turn.sh" '{"session_id":"s1"}'
   [ "$status" -eq 0 ]
-  [ "$(wc -l < .cc-sessions/mailbox/s1.jsonl)" -eq 1 ]
+  cmp .cc-sessions/mailbox/s1.jsonl "$FAKE_REPO/before.jsonl"
   [ ! -f .cc-sessions/mailbox/s1.jsonl.undelivered ]
   ! feed_events | grep -qx "mailbox"
-}
-
-@test "mailbox drained + feed event when socket accepts (python3 fake server)" {
-  command -v python3 >/dev/null || skip "python3 not installed"
-  printf '{"type":"message","text":"one"}\n{"type":"message","text":"two"}\n' > .cc-sessions/mailbox/s1.jsonl
-  SOCK="$FAKE_REPO/sock"
-  python3 - "$SOCK" "$FAKE_REPO/sock.log" <<'PY' &
-import socket, sys
-p, log = sys.argv[1], sys.argv[2]
-s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM); s.bind(p); s.listen(4); s.settimeout(10)
-with open(log, "wb") as f:
-    for _ in range(2):
-        c, _a = s.accept(); f.write(c.recv(65536)); c.close()
-PY
-  SERVER=$!
-  sleep 1
-  CLAUDE_CODE_MESSAGING_SOCKET="$SOCK" CLAUDE_CODE_MESSAGING_TOKEN=tok \
-    run_hook "stop-turn.sh" '{"session_id":"s1"}'
-  wait "$SERVER"
-  [ "$status" -eq 0 ]
-  [ ! -s .cc-sessions/mailbox/s1.jsonl ]
-  grep -q '"type":"auth","token":"tok"' "$FAKE_REPO/sock.log"
-  grep -q '"text":"two"' "$FAKE_REPO/sock.log"
-  feed_events | grep -qx "mailbox"
-  [ "$(jq -r 'select(.event=="mailbox") | .detail.count' .cc-sessions/activity-feed.jsonl)" = "2" ]
 }

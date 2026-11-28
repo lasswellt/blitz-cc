@@ -8,7 +8,7 @@
 #           blitz_log_event, blitz_live_worktree_paths, blitz_atomic_write,
 #           blitz_mktemp_in, blitz_timeout,
 #           blitz_session_record_path, blitz_session_record_find,
-#           blitz_session_update, blitz_inbox_append, blitz_inbox_post,
+#           blitz_session_update, blitz_inbox_append,
 #           blitz_iso_epoch, blitz_agent_view, blitz_session_stale,
 #           blitz_mailbox_send, blitz_mailbox_drain
 #
@@ -245,8 +245,8 @@ blitz_session_stale() {
 }
 
 # blitz_mailbox_send target_sid kind text
-# Append one line to .cc-sessions/mailbox/<target_sid>.jsonl (drained to the
-# target's messaging socket by stop-turn.sh):
+# Append one line to .cc-sessions/mailbox/<target_sid>.jsonl (delivered to the
+# target by blitz_mailbox_drain on its next /blitz:* command or session start):
 #   {ts,from:$SESSION_ID|"unknown",to,kind:note|unblock|halt,text}
 # text is capped at 500 chars and injection-scanned (BLITZ_INJECTION_RX); a
 # hit stores the quarantine marker instead. Returns 1 on an unsafe target id
@@ -528,36 +528,6 @@ blitz_inbox_append() {
 # _blitz_inbox_append_line inbox line: one >> append (the locked unit above).
 _blitz_inbox_append_line() {
   printf '%s\n' "$2" >> "$1" 2>/dev/null
-}
-
-# blitz_inbox_post text
-# Best-effort delivery of one JSON line to the Claude Code messaging socket
-# (CC >=2.1.224): writes {"type":"auth","token":$CLAUDE_CODE_MESSAGING_TOKEN}
-# then text, each newline-terminated. Transport: socat if present, else a
-# python3 one-liner, else no-op. Returns 0 on delivery, 1 otherwise. Never
-# blocks longer than ~1s per call.
-blitz_inbox_post() {
-  local text="${1:-}" sock="${CLAUDE_CODE_MESSAGING_SOCKET:-}" token="${CLAUDE_CODE_MESSAGING_TOKEN:-}"
-  [ -n "$text" ] && [ -n "$sock" ] && [ -S "$sock" ] || return 1
-  local auth payload
-  auth=$(jq -nc --arg t "$token" '{type:"auth",token:$t}' 2>/dev/null) || return 1
-  payload=$(printf '%s\n%s\n' "$auth" "$text")
-  if command -v socat >/dev/null 2>&1; then
-    printf '%s' "$payload" | socat -t1 - "UNIX-CONNECT:$sock" >/dev/null 2>&1 && return 0
-    return 1
-  fi
-  if command -v python3 >/dev/null 2>&1; then
-    BLITZ_SOCK="$sock" BLITZ_PAYLOAD="$payload" python3 - <<'PYEOF' >/dev/null 2>&1 && return 0
-import os, socket, sys
-s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-s.settimeout(1.0)
-s.connect(os.environ["BLITZ_SOCK"])
-s.sendall(os.environ["BLITZ_PAYLOAD"].encode())
-s.close()
-PYEOF
-    return 1
-  fi
-  return 1
 }
 
 # fail rel message

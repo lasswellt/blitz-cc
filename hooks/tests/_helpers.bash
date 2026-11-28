@@ -3,7 +3,7 @@
 #
 # Run tests: bats hooks/tests/
 # Skip gracefully when bats not installed:
-#   command -v bats >/dev/null || { echo "bats not installed; run: npm install -g bats"; exit 0; }
+#   command -v bats >/dev/null || { echo "bats not installed; see https://bats-core.readthedocs.io for install instructions"; exit 0; }
 
 HOOKS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/scripts"
 export HOOKS_DIR
@@ -64,12 +64,12 @@ teardown_sessions() {
 
 # setup_fake_repo: create + enter a temp repo with .claude-plugin/ and
 # .cc-sessions/{sessions,mailbox}/. Exports FAKE_REPO and unsets the live
-# messaging socket so no test ever posts to a real Claude Code session.
+# messaging variables so no test ever posts to a real Claude Code session.
 setup_fake_repo() {
   FAKE_REPO="$(mktemp -d)"
   export FAKE_REPO
   mkdir -p "$FAKE_REPO/.claude-plugin" "$FAKE_REPO/.cc-sessions/sessions" "$FAKE_REPO/.cc-sessions/mailbox"
-  unset SESSIONS_DIR CLAUDE_CODE_MESSAGING_SOCKET CLAUDE_CODE_MESSAGING_TOKEN
+  unset SESSIONS_DIR
   cd "$FAKE_REPO"
 }
 
