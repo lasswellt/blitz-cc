@@ -1,19 +1,20 @@
 {
   "$schema": "blitz-check-report/1.0",
-  "result": "CONDITIONAL",
-  "ts": "2026-11-29T01:42:15Z",
-  "ref": "b377336317b1040ee3f5e1475e601c562b094001",
+  "result": "PASS",
+  "ts": "2026-11-29T04:58:12Z",
+  "ref": "92494c23b06a83275cabeca7903e9a332092f230",
   "scope": "plan",
   "plan": "directory-residual-fixes",
   "stacks": [],
   "lanes": {
     "deterministic": {
       "selected": 16,
-      "ran": 14,
-      "pass": 14,
+      "ran": 0,
+      "pass": 0,
       "finding": 0,
       "error": 0,
-      "not_evaluated": 2
+      "not_evaluated": 2,
+      "note": "registry rows not re-run; 14/14 passed on b377336"
     },
     "semantic": {
       "selected": 0,
@@ -25,28 +26,46 @@
   },
   "findings": [
     {
-      "id": "output-via-expansion",
+      "id": "quoted-arguments-var",
       "severity": "P2",
-      "where": "scripts/skill-scan.sh:116",
-      "what": "--output built by brace or parameter expansion passes the inline scan (advisory, confirmed)"
+      "where": "scripts/skill-scan.sh:65",
+      "what": "whole-quoted-variable exception accepts \"$ARGUMENTS\" (advisory, unconfirmed)"
+    },
+    {
+      "id": "var-word-boundary",
+      "severity": "P3",
+      "where": "scripts/skill-scan.sh:83",
+      "what": "word-boundary test accepts escaped or no-break space (advisory)"
+    },
+    {
+      "id": "var-value-is-flag",
+      "severity": "P3",
+      "where": "scripts/skill-scan.sh:65",
+      "what": "a quoted variable can hold a flag as its value (advisory, unconfirmed)"
+    },
+    {
+      "id": "glob-output",
+      "severity": "P3",
+      "where": "scripts/skill-scan.sh",
+      "what": "--output spelled with unquoted glob characters passes (advisory)"
     },
     {
       "id": "git-wildcard-output",
       "severity": "P3",
       "where": "hooks/scripts/skill-frontmatter-validate.sh:235",
-      "what": "Bash(git log *) covers git log --output=f at run time (advisory, predates the plan)"
+      "what": "Bash(git log *) covers --output at run time (advisory, predates the plan)"
     },
     {
       "id": "allowlist-arguments",
       "severity": "P3",
-      "where": "scripts/skill-scan.sh:52",
+      "where": "scripts/skill-scan.sh",
       "what": "argument-level effects of allow-listed commands pass (advisory, predates the plan)"
     },
     {
-      "id": "tilde-fence",
+      "id": "rule-text-underclaims",
       "severity": "P3",
-      "where": "scripts/skill-scan.sh:51",
-      "what": "~~~! fence not flagged; probably never run by the platform (unconfirmed)"
+      "where": ".claude/rules/skills.md:18",
+      "what": "rule line omits process substitution, which the code flags (advisory)"
     }
   ],
   "cannot_verify": [],

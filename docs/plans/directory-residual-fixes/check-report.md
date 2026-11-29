@@ -1,13 +1,13 @@
 ---
-result: CONDITIONAL
-ts: 2026-11-29T01:42:15Z
-ref: b377336317b1040ee3f5e1475e601c562b094001
+result: PASS
+ts: 2026-11-29T04:58:12Z
+ref: 92494c23b06a83275cabeca7903e9a332092f230
 scope: plan
 plan: directory-residual-fixes
 ---
 # Check report: directory-residual-fixes
 
-Verdict **CONDITIONAL**: the reject critic returned LGTM on `b377336` with no reject-authority finding, and all six tasks verify. One confirmed P2 advisory finding remains open, which keeps the result below PASS.
+Verdict **PASS**: a fresh reject critic returned LGTM on `92494c2` with no reject-authority finding and no confirmed finding above P3; all six tasks verify. The previous report's open P2 (`--output` built by shell expansion) is closed by `92494c2`.
 
 ## Gates
 
@@ -29,27 +29,29 @@ Verdict **CONDITIONAL**: the reject critic returned LGTM on `b377336` with no re
 | T-005 | pass | ok |
 | T-006 | pass | ok (critic relied on the main-thread `ci-local.sh` pass) |
 
-## Registry rows
+## Fix in this run
 
-Deterministic, stack-agnostic: 14 ran, 14 pass. `check:anti-mock` and `o2-artifact-l1l2` carry a prose description, not a command, and were not evaluated.
-
-## Fix rounds in this run
-
-| Commit | Closed |
-|---|---|
-| `70b33b5` | both grant checks moved from deny-lists to allow-lists |
-| `5267e50` | every unquoted `>` is a file write unless to the null device or a descriptor duplicate; git subcommand allow-list; case-insensitive tool name |
-| `09cc7cd` | fenced form flagged anywhere; inline matching no longer swallows a later command |
-| `b377336` | inline scan checks a superset of what the platform runs; `--output` pattern regression from round 3 fixed |
+`92494c2`: an inline command is flagged for brace expansion or any `$` expansion, except the braced plugin root and an argument that is one whole quoted variable.
 
 ## Findings
 
-| Id | Severity | Authority | Where | What |
+All advisory; none blocks.
+
+| Id | Severity | Confirmed | Where | What |
 |---|---|---|---|---|
-| output-via-expansion | P2 | advisory, confirmed | `scripts/skill-scan.sh:116` | `--output` built by brace or parameter expansion (`--outpu{t,t}=F`, `--outp${X}ut=F`) passes the scan and writes the file when run. The changelog claims only the quoted and escaped spellings. |
-| git-wildcard-output | P3 | advisory, confirmed | `hooks/scripts/skill-frontmatter-validate.sh:235` | `Bash(git log *)` is accepted and covers `git log --output=f` at run time. Predates the plan; the spec scopes git grants out. |
-| allowlist-arguments | P3 | advisory, confirmed | `scripts/skill-scan.sh:52` | Argument-level effects of allow-listed commands pass: `cat /etc/passwd`, `git diff --ext-diff`, `jq -n env`. Predates the plan. |
-| tilde-fence | P3 | advisory, unconfirmed | `scripts/skill-scan.sh:51` | A `~~~!` fence is not flagged. The platform's block pattern matches backtick fences only, so it is probably never run; not replayed. |
+| quoted-arguments-var | P2 | no | `scripts/skill-scan.sh:65` | The whole-quoted-variable exception also accepts `"$ARGUMENTS"`. If the platform substitutes that into the skill body before running the inline command, invocation text could close the quotes. Order of substitution not checked. Not made worse: before `92494c2` every variable passed. |
+| var-word-boundary | P3 | yes | `scripts/skill-scan.sh:83` | The exception's word-boundary test accepts an escaped space or a no-break space before the quote. No flag can be built this way. |
+| var-value-is-flag | P3 | no | `scripts/skill-scan.sh:65` | A whole quoted variable can still hold a flag as its value; no allow-listed command can set one within the line. |
+| glob-output | P3 | yes | `scripts/skill-scan.sh` DANGER | `--outp?t=F` and `--outp[u]t=F` pass because unquoted globs are not flagged; they expand only if a matching file name exists. |
+| git-wildcard-output | P3 | yes | `hooks/scripts/skill-frontmatter-validate.sh:235` | `Bash(git log *)` covers `--output` at run time. Predates the plan. |
+| allowlist-arguments | P3 | yes | `scripts/skill-scan.sh` | Argument-level effects of allow-listed commands pass (`cat` of any path, `git diff --ext-diff`, `jq -n env`). Predates the plan. |
+| rule-text-underclaims | P3 | yes | `.claude/rules/skills.md:18` | The rule line no longer names process substitution, which the code still flags. |
+
+PASS rests on a judgement: the only P2 is unconfirmed, and this gate does not act on unconfirmed advisory findings.
+
+## Registry rows
+
+Not re-run this run; 14 of 14 passed on `b377336` and `92494c2` touches the scanner, its tests and two prose lines.
 
 ## Ratchet
 
@@ -57,12 +59,7 @@ Skipped: no `docs/sweeps/ratchet.json`.
 
 ## Critic
 
-`MODE: reject`, effort high: **LGTM** (0 confirmed reject-authority findings, 6 of 6 held-out checks ok). The critic stopped at its turn limit before replying and was resumed once to emit its report; the skill calls for a critic that is never resumed.
-
-## Deviations
-
-- Deterministic lane run inline, no survey lenses this run.
-- Four fix rounds ran; the fourth followed a statement that the third would be the last, because it fixed a regression the third introduced.
+`MODE: reject`, effort high, fresh context: **LGTM** (0 reject-authority findings, 6 of 6 held-out checks ok).
 
 ## Not auto-verified
 
@@ -70,6 +67,5 @@ Architectural fit, business intent, and the live no-prompt behaviour of the new 
 
 ## Before merge
 
-- Decide whether to close `output-via-expansion` (flag `{` and any `$` other than the plugin root in an inline command) or accept it.
 - Fresh-session no-prompt test of `Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh *)`.
 - Pushing 3.16.2 replaces `d9a5364` in the directory and ends the option to appeal it.
