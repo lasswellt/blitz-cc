@@ -96,19 +96,17 @@ Bash(git log "$(id)" *)
 Bash(git log; id *)
 Bash(gitx status *)
 Bash(make *)
+Bash(git *)
+Bash(git push --force *)
+Bash(git -c core.fsmonitor=id status *)
+Bash(git log --output=x *)
+Bash(git branch *)
+bash(bash -c *)
 EOF
   for r in 'Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/x.sh)' 'Bash(bash "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/x.sh" *)' \
-           'Bash(git --no-pager log *)' 'Bash(git status *)' 'Bash(date *)' 'Bash(date)'; do
+           'Bash(git --no-pager log *)' 'Bash(git status *)' 'Bash(git describe *)' 'Bash(date *)' 'Bash(date)'; do
     grants "Read, $r"
     BLITZ_ROOT="$FIX" run bash "$VALIDATE" --all </dev/null
     [ "$status" -eq 0 ]
   done
-}
-
-@test "BLITZ_GRANT_COMMANDS extends the command list" {
-  grants 'Read, Bash(gh pr view *)'
-  BLITZ_ROOT="$FIX" run bash "$VALIDATE" --all </dev/null
-  [ "$status" -eq 1 ]
-  BLITZ_ROOT="$FIX" BLITZ_GRANT_COMMANDS="git date gh" run bash "$VALIDATE" --all </dev/null
-  [ "$status" -eq 0 ]
 }

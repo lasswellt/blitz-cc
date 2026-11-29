@@ -12,7 +12,8 @@
 #                rev-parse|ls-files, git branch --show-current, cat, grep, head, tail, echo,
 #                jq, ls, wc; sort with ordering flags only, reading stdin). Only '...', "..."
 #                and backslash quoting is modelled: an open quote, $'...', $"...", command
-#                substitution or process substitution is flagged
+#                substitution, process substitution, a line break or control character
+#                inside the command, and the fenced ```! form are flagged
 #   bang-danger  no network tool, pipe-to-shell, base64 decode, eval, sudo, URL, rm,
 #                file write, or python import of os/subprocess/socket/urllib/requests
 #                inside one
@@ -29,7 +30,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 while [ $# -gt 0 ]; do
   case "$1" in
     --root) ROOT="${2:-}"; shift 2 ;;
-    -h|--help) sed -n '2,26p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,27p' "$0"; exit 0 ;;
     *) echo "skill-scan: unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -42,7 +43,11 @@ findings = []
 def add(p, n, rule, text):
     findings.append(f"{p.relative_to(root)}:{n}: {rule}: {text.strip()[:140]}")
 
-BANG = re.compile(r'!`([^`]+)`')
+# After whitespace the command may span lines, as the platform's own pattern allows; anywhere
+# else on a line it must close on the same line (so prose like "`!` after" is not a command).
+BANG = re.compile(r'(?:(?<=\s)|^)!`([^`]+)`|!`([^`\n]+)`', re.M)
+FENCED = re.compile(r'^\s*```!', re.M)   # fenced form: not allow-listed at all
+CTRL = re.compile('[\\x00-\\x1f\\x7f\\x85\\u2028\\u2029]')
 ALLOW_FIRST = re.compile(r'''^\s*(
     bash\s+("\$\{CLAUDE_PLUGIN_ROOT\}/scripts/[A-Za-z0-9_-]+\.sh"|\$\{CLAUDE_PLUGIN_ROOT\}/scripts/[A-Za-z0-9_-]+\.sh)(?=\s|$) |
     git\s+(log|diff|status|show|rev-parse|ls-files)(?=\s|$) |
@@ -51,6 +56,12 @@ ALLOW_FIRST = re.compile(r'''^\s*(
     sort(\s+-[bdfghiMnRrVu]+|\s+-k\s*[0-9][0-9.,A-Za-z]*|\s+-t\s*\S+)*\s*(2>/dev/null\s*)?$
 )''', re.X)
 SEP = re.compile(r'\|\||&&|;|\|&?|(?<![>&])&(?![>&])')
+# The only redirects that are not file writes: to the null device, or a pure fd duplicate.
+SAFE_REDIR = re.compile(r'[0-9]*>>?\s*/dev/null(?=[\s|;&)]|$)|[0-9]*>&[0-9]+(?=[\s|;&)]|$)')
+WRITE_SEP = re.compile(r'>\|')
+def writes_file(cmd):
+    masked = mask_quotes(cmd)
+    return masked is not None and '>' in SAFE_REDIR.sub('', masked)
 def mask_quotes(cmd):
     """Walk the line as bash reads it. Returns the line with quoted and escaped characters
     replaced by 'x' (same length), or None when a quote is left open or the line uses command
@@ -77,8 +88,10 @@ def mask_quotes(cmd):
         i += 1
     return None if state else ''.join(out)
 def bang_cmd_ok(cmd):
+    if CTRL.search(cmd):
+        return False
     masked = mask_quotes(cmd)
-    if masked is None:
+    if masked is None or WRITE_SEP.search(masked):
         return False
     start = 0
     for m in [*SEP.finditer(masked), None]:
@@ -98,24 +111,28 @@ DANGER = [
     (re.compile(r'\bsudo\b'), 'sudo'),
     (re.compile(r'https?://'), 'URL'),
     (re.compile(r'(^|[;&|]\s*)rm\s'), 'rm'),
-    (re.compile(r'>>?\s*(?!/dev/null(?=[\s|;&)]|$)|&[0-9-]|>)[^\s|>]'), 'file write'),
     (re.compile(r'(^|\s)--output\b'), 'file write'),
     (re.compile(r'\b(import\s+(os|subprocess|socket|urllib|requests|http)|__import__|os\.system|subprocess\.)'), 'python side effects'),
 ]
 surfaces = list(root.glob('skills/*/SKILL.md')) + list(root.glob('agents/*.md')) + list(root.glob('output-styles/*.md'))
 surfaces += list(root.glob('mods/*/skills/*/SKILL.md'))
 for p in surfaces:
-    for n, line in enumerate(p.read_text(errors='replace').splitlines(), 1):
-        for m in BANG.finditer(line):
-            cmd = m.group(1)
-            if not bang_cmd_ok(cmd):
-                add(p, n, 'bang-cmd', cmd)
-            # Also read the line with quote characters and backslashes removed, which is what
-            # bash hands the command: "--output=x" and --outpu\t=x are the same flag.
-            bare = re.sub(r'[\'"\\]', '', cmd)
-            for rx, what in DANGER:
-                if rx.search(cmd) or rx.search(bare):
-                    add(p, n, f'bang-danger ({what})', cmd)
+    text = p.read_text(errors='replace')
+    for m in FENCED.finditer(text):
+        add(p, text.count('\n', 0, m.start()) + 1, 'bang-cmd', 'fenced ```! block: use one inline line per command')
+    for m in BANG.finditer(text):
+        n, cmd = text.count('\n', 0, m.start()) + 1, m.group(1) or m.group(2)
+        shown = CTRL.sub(' ', cmd)
+        if not bang_cmd_ok(cmd):
+            add(p, n, 'bang-cmd', shown)
+        if writes_file(cmd):
+            add(p, n, 'bang-danger (file write)', shown)
+        # Also read the line with quote characters and backslashes removed, which is what
+        # bash hands the command: "--output=x" and --outpu\t=x are the same flag.
+        bare = re.sub(r'[\'"\\]', '', cmd)
+        for rx, what in DANGER:
+            if rx.search(cmd) or rx.search(bare):
+                add(p, n, f'bang-danger ({what})', shown)
 
 HIDDEN = re.compile('[\u200b-\u200f\u202a-\u202e\u2066-\u2069]|(?<!^)\ufeff')
 SKIP = {'.git', 'node_modules', '.cc-sessions', 'results'}

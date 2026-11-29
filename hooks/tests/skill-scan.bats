@@ -83,7 +83,31 @@ echo hi 1>out.txt
 git log -1 2>err.txt
 echo hi >> notes.md
 echo hi >/dev/nullx
+echo hi >|cat
+echo hi >&1foo
+echo hi 2>&2x
+echo hi >&-
 EOF
+}
+
+@test "a command that spans lines, or the fenced form, is flagged" {
+  printf -- '---\nname: demo\n---\n!`echo hi\nchmod 777 x`\n' > "$FIX/skills/demo/SKILL.md"
+  run bash "$SCAN" --root "$FIX"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"SKILL.md:4: bang-cmd"* ]]
+  printf -- '---\nname: demo\n---\n!`echo hi\f; chmod 777 x`\n' > "$FIX/skills/demo/SKILL.md"
+  run bash "$SCAN" --root "$FIX"
+  [ "$status" -eq 1 ]
+  printf -- '---\nname: demo\n---\n```!\necho hi\n```\n' > "$FIX/skills/demo/SKILL.md"
+  run bash "$SCAN" --root "$FIX"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"fenced"* ]]
+}
+
+@test "a redirect character inside quotes is not a file write" {
+  skill '!`jq '"'"'select(.n > 1)'"'"' data.json 2>/dev/null | grep -c "a>b"`'
+  run bash "$SCAN" --root "$FIX"
+  [ "$status" -eq 0 ]
 }
 
 @test "sort keys and stderr-to-null redirects pass" {

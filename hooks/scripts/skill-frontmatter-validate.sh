@@ -25,7 +25,7 @@
 #      WebSearch or WebFetch, and no Bash rule that wildcards a shell,
 #      interpreter, package runner or network tool, and no Bash rule outside
 #      two shapes: Bash(bash ${CLAUDE_PLUGIN_ROOT}/<path>.sh *) for one plugin
-#      script, or a listed command (git, date) with plain arguments
+#      script, or a read-only git subcommand or date with plain arguments
 #      (plugin directory holds ALLOWED_TOOLS_BROAD,
 #      _UNSCOPED_WRITE, _UNSCOPED_FETCH)
 #  13. no "$" followed by a digit in the body (the frontmatter is exempt;
@@ -215,29 +215,31 @@ validate_one() {
   # not what is refused, is the point: a list of shells and wrappers is never complete.
   #   1. one plugin script through bash: bash, the braced plugin root, a path without "..",
   #      an optional " *"
-  #   2. a command from BLITZ_GRANT_COMMANDS (default: git date) followed by plain arguments
-  #      (letters, digits, space and _ . / : = * -); no quotes, backslashes or expansions
+  #   2. a read-only git subcommand (status log diff show rev-parse ls-files describe,
+  #      optionally after --no-pager) or date, followed by plain arguments (letters, digits,
+  #      space and _ . / : = * -); no quotes, backslashes, expansions or --output
   local rule first root_rx path_rx cmd_rx
   root_rx='\$\{CLAUDE_PLUGIN_ROOT\}'; path_rx='[A-Za-z0-9_./-]+\.sh'
-  cmd_rx=$(printf '%s' "${BLITZ_GRANT_COMMANDS:-git date}" | tr -s ' ' '|')
+  cmd_rx='git( --no-pager)? (status|log|diff|show|rev-parse|ls-files|describe)|date'
   while IFS= read -r rule; do
     [ -n "$rule" ] || continue
-    rule="${rule#Bash(}"; rule="${rule%)}"
+    rule="${rule#*(}"; rule="${rule%)}"
     first="${rule%%[[:space:]]*}"
     if printf '%s' "$rule" | grep -qE "^bash (\"${root_rx}/${path_rx}\"|${root_rx}/${path_rx})( \\*)?\$" \
        && ! printf '%s' "$rule" | grep -qF '..'; then
       continue
     fi
-    if printf '%s' "$rule" | grep -qE "^(${cmd_rx})( [A-Za-z0-9 _./:=*-]*)?\$"; then
+    if printf '%s' "$rule" | grep -qE "^(${cmd_rx})( [A-Za-z0-9 _./:=*-]*)?\$" \
+       && ! printf '%s' "$rule" | grep -qe '--output'; then
       continue
     fi
     case "$first" in
       */*|*.sh|\$*|\"\$*|"")
         fail "$rel" "allowed-tools has a Bash rule that runs a plugin script directly; run it through bash: Bash(bash \${CLAUDE_PLUGIN_ROOT}/scripts/x.sh *)" ;;
       *)
-        fail "$rel" "allowed-tools has a Bash rule outside the two accepted shapes: Bash(bash \${CLAUDE_PLUGIN_ROOT}/scripts/x.sh *) for one plugin script, or a command from the grant list (${BLITZ_GRANT_COMMANDS:-git date}) with plain arguments" ;;
+        fail "$rel" "allowed-tools has a Bash rule outside the two accepted shapes: Bash(bash \${CLAUDE_PLUGIN_ROOT}/scripts/x.sh *) for one plugin script, or a read-only git subcommand (status log diff show rev-parse ls-files describe) or date with plain arguments" ;;
     esac
-  done < <(printf '%s\n' "$allowed" | grep -oE 'Bash\([^)]*\)' || true)
+  done < <(printf '%s\n' "$allowed" | grep -oiE 'bash\([^)]*\)' || true)
 
   # 13. Claude Code substitutes the invocation arguments for $1..$9, $0 and
   # $ARGUMENTS in a SKILL.md body at load time, including inside code fences

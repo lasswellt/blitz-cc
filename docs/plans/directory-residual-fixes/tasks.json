@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "directory-residual-fixes",
-  "updated": "2026-11-28T23:53:54Z",
+  "updated": "2026-11-29T00:02:59Z",
   "tasks": [
     {
       "id": "T-001",
@@ -35,7 +35,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-11-28T23:53:46Z",
+        "ts": "2026-11-29T00:02:50Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -43,30 +43,30 @@
           {
             "cmd": "bats hooks/tests/skill-scan.bats",
             "exit": 0,
-            "duration_ms": 1202,
-            "tail": "1..13\nok 1 the shipped plugin scans clean\nok 2 allow-listed read-only bang lines pass\nok 3 an inline line that runs a plugin script directly is flagged\nok 4 every command of a chained inline line must be allow-listed\nok 5 git --output is flagged as a file write\nok 6 a separator inside quotes, and a stderr redirect, do not split an inline line\nok 7 remote fetch piped to a shell is flagged\nok 8 an allow-listed command that writes or decodes is still flagged\nok 9 python bang lines may not import side-effecting modules\nok 10 hidden zero-width and bidi characters are flagged\nok 11 network commands in hooks are flagged unless opted out with a reason\nok 12 unpinned package launchers in hooks and scripts are flagged; local or pinned ones pass\nok 13 an inline line that runs a plugin script through bash passes; bash on any other path is flagged",
-            "recorded_at": "2026-11-28T23:53:46Z"
+            "duration_ms": 1574,
+            "tail": "1..14\nok 1 the shipped plugin scans clean\nok 2 allow-listed read-only bang lines pass\nok 3 an inline line that runs a plugin script directly is flagged\nok 4 every command of a chained inline line must be allow-listed\nok 5 file writes are flagged however the flag or redirect is spelled\nok 6 sort keys and stderr-to-null redirects pass\nok 7 a separator inside quotes, and a stderr redirect, do not split an inline line\nok 8 remote fetch piped to a shell is flagged\nok 9 an allow-listed command that writes or decodes is still flagged\nok 10 python bang lines may not import side-effecting modules\nok 11 hidden zero-width and bidi characters are flagged\nok 12 network commands in hooks are flagged unless opted out with a reason\nok 13 unpinned package launchers in hooks and scripts are flagged; local or pinned ones pass\nok 14 an inline line that runs a plugin script through bash passes; bash on any other path is flagged",
+            "recorded_at": "2026-11-29T00:02:50Z"
           },
           {
             "cmd": "grep -qE \"bash.+CLAUDE_PLUGIN_ROOT\" scripts/skill-scan.sh",
             "exit": 0,
-            "duration_ms": 4,
+            "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-11-28T23:53:46Z"
+            "recorded_at": "2026-11-29T00:02:50Z"
           },
           {
             "cmd": "grep -qE \"bash \\\\\\$\\{CLAUDE_PLUGIN_ROOT\\}/scripts/\" hooks/tests/skill-scan.bats",
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-11-28T23:53:46Z"
+            "recorded_at": "2026-11-29T00:02:50Z"
           },
           {
             "cmd": "bash scripts/skill-scan.sh </dev/null",
             "exit": 0,
-            "duration_ms": 131,
+            "duration_ms": 126,
             "tail": "skill-scan: OK: 0 finding(s) across 27 prompt files",
-            "recorded_at": "2026-11-28T23:53:46Z"
+            "recorded_at": "2026-11-29T00:02:50Z"
           }
         ]
       },
@@ -120,7 +120,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-11-28T23:53:47Z",
+        "ts": "2026-11-29T00:02:51Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -130,35 +130,35 @@
             "exit": 0,
             "duration_ms": 7,
             "tail": "",
-            "recorded_at": "2026-11-28T23:53:46Z"
+            "recorded_at": "2026-11-29T00:02:50Z"
           },
           {
             "cmd": "test \"$(git --no-pager grep -lF \"Bash(bash \\${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh *)\" -- \"skills/*/SKILL.md\" | wc -l)\" -eq 11",
             "exit": 0,
-            "duration_ms": 7,
+            "duration_ms": 8,
             "tail": "",
-            "recorded_at": "2026-11-28T23:53:46Z"
+            "recorded_at": "2026-11-29T00:02:50Z"
           },
           {
             "cmd": "test \"$(git --no-pager grep -lE \"^!.bash \\\\\\$\\{CLAUDE_PLUGIN_ROOT\\}/scripts/detect-stack\\.sh.\\$\" -- \"skills/*/SKILL.md\" | wc -l)\" -eq 11",
             "exit": 0,
-            "duration_ms": 7,
+            "duration_ms": 6,
             "tail": "",
-            "recorded_at": "2026-11-28T23:53:46Z"
+            "recorded_at": "2026-11-29T00:02:50Z"
           },
           {
             "cmd": "bash hooks/scripts/skill-frontmatter-validate.sh --all </dev/null",
             "exit": 0,
-            "duration_ms": 1159,
+            "duration_ms": 1036,
             "tail": "[skill-frontmatter-validate.sh] cumulative skill descriptions = 6152 chars (<= 8000 budget guard)\n[skill-frontmatter-validate.sh] OK: 21 SKILL.md files conform",
-            "recorded_at": "2026-11-28T23:53:47Z"
+            "recorded_at": "2026-11-29T00:02:51Z"
           },
           {
             "cmd": "bash scripts/skill-scan.sh </dev/null",
             "exit": 0,
-            "duration_ms": 137,
+            "duration_ms": 128,
             "tail": "skill-scan: OK: 0 finding(s) across 27 prompt files",
-            "recorded_at": "2026-11-28T23:53:47Z"
+            "recorded_at": "2026-11-29T00:02:51Z"
           }
         ]
       },
@@ -199,7 +199,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-11-28T23:53:52Z",
+        "ts": "2026-11-29T00:02:57Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -207,30 +207,30 @@
           {
             "cmd": "bats hooks/tests/skill-grants.bats",
             "exit": 0,
-            "duration_ms": 3682,
-            "tail": "1..6\nok 1 the shipped skills pass the grant rule\nok 2 scoped grants pass\nok 3 bare tools are refused\nok 4 a plugin script run directly is refused\nok 5 wildcards after a shell, interpreter, runner or network tool are refused\nok 6 a shell, interpreter or wrapper is granted only on one plugin script",
-            "recorded_at": "2026-11-28T23:53:51Z"
+            "duration_ms": 4362,
+            "tail": "1..7\nok 1 the shipped skills pass the grant rule\nok 2 scoped grants pass\nok 3 bare tools are refused\nok 4 a plugin script run directly is refused\nok 5 wildcards after a shell, interpreter, runner or network tool are refused\nok 6 a Bash grant outside the two accepted shapes is refused\nok 7 BLITZ_GRANT_COMMANDS extends the command list",
+            "recorded_at": "2026-11-29T00:02:56Z"
           },
           {
             "cmd": "grep -q \"runs a plugin script directly\" hooks/scripts/skill-frontmatter-validate.sh",
             "exit": 0,
-            "duration_ms": 5,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-11-28T23:53:51Z"
+            "recorded_at": "2026-11-29T00:02:56Z"
           },
           {
             "cmd": "grep -q \"runs a plugin script directly\\|directly\" hooks/tests/skill-grants.bats",
             "exit": 0,
-            "duration_ms": 5,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-11-28T23:53:51Z"
+            "recorded_at": "2026-11-29T00:02:56Z"
           },
           {
             "cmd": "bash hooks/scripts/skill-frontmatter-validate.sh --all </dev/null",
             "exit": 0,
-            "duration_ms": 1170,
+            "duration_ms": 1028,
             "tail": "[skill-frontmatter-validate.sh] cumulative skill descriptions = 6152 chars (<= 8000 budget guard)\n[skill-frontmatter-validate.sh] OK: 21 SKILL.md files conform",
-            "recorded_at": "2026-11-28T23:53:52Z"
+            "recorded_at": "2026-11-29T00:02:57Z"
           }
         ]
       },
@@ -267,7 +267,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-11-28T23:53:53Z",
+        "ts": "2026-11-29T00:02:59Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -275,23 +275,23 @@
           {
             "cmd": "bats hooks/tests/skill-scan.bats",
             "exit": 0,
-            "duration_ms": 1210,
-            "tail": "1..13\nok 1 the shipped plugin scans clean\nok 2 allow-listed read-only bang lines pass\nok 3 an inline line that runs a plugin script directly is flagged\nok 4 every command of a chained inline line must be allow-listed\nok 5 git --output is flagged as a file write\nok 6 a separator inside quotes, and a stderr redirect, do not split an inline line\nok 7 remote fetch piped to a shell is flagged\nok 8 an allow-listed command that writes or decodes is still flagged\nok 9 python bang lines may not import side-effecting modules\nok 10 hidden zero-width and bidi characters are flagged\nok 11 network commands in hooks are flagged unless opted out with a reason\nok 12 unpinned package launchers in hooks and scripts are flagged; local or pinned ones pass\nok 13 an inline line that runs a plugin script through bash passes; bash on any other path is flagged",
-            "recorded_at": "2026-11-28T23:53:53Z"
+            "duration_ms": 1543,
+            "tail": "1..14\nok 1 the shipped plugin scans clean\nok 2 allow-listed read-only bang lines pass\nok 3 an inline line that runs a plugin script directly is flagged\nok 4 every command of a chained inline line must be allow-listed\nok 5 file writes are flagged however the flag or redirect is spelled\nok 6 sort keys and stderr-to-null redirects pass\nok 7 a separator inside quotes, and a stderr redirect, do not split an inline line\nok 8 remote fetch piped to a shell is flagged\nok 9 an allow-listed command that writes or decodes is still flagged\nok 10 python bang lines may not import side-effecting modules\nok 11 hidden zero-width and bidi characters are flagged\nok 12 network commands in hooks are flagged unless opted out with a reason\nok 13 unpinned package launchers in hooks and scripts are flagged; local or pinned ones pass\nok 14 an inline line that runs a plugin script through bash passes; bash on any other path is flagged",
+            "recorded_at": "2026-11-29T00:02:58Z"
           },
           {
             "cmd": "bash scripts/skill-scan.sh </dev/null",
             "exit": 0,
-            "duration_ms": 130,
+            "duration_ms": 132,
             "tail": "skill-scan: OK: 0 finding(s) across 27 prompt files",
-            "recorded_at": "2026-11-28T23:53:53Z"
+            "recorded_at": "2026-11-29T00:02:59Z"
           },
           {
             "cmd": "! grep -nE \"^ +skill .!.\\\\\\$\\{CLAUDE_PLUGIN_ROOT\\}/scripts/detect-stack\" hooks/tests/skill-scan.bats",
             "exit": 0,
-            "duration_ms": 6,
+            "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-11-28T23:53:53Z"
+            "recorded_at": "2026-11-29T00:02:59Z"
           }
         ]
       },
@@ -329,7 +329,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-11-28T23:53:54Z",
+        "ts": "2026-11-29T00:02:59Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -339,21 +339,21 @@
             "exit": 0,
             "duration_ms": 9,
             "tail": "",
-            "recorded_at": "2026-11-28T23:53:54Z"
+            "recorded_at": "2026-11-29T00:02:59Z"
           },
           {
             "cmd": "grep -qF \"bash \\${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh\" .claude/rules/skills.md",
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-11-28T23:53:54Z"
+            "recorded_at": "2026-11-29T00:02:59Z"
           },
           {
             "cmd": "bash hooks/scripts/markdown-link-validate.sh </dev/null",
             "exit": 0,
-            "duration_ms": 48,
+            "duration_ms": 47,
             "tail": "markdown-link-validate: OK (488 link(s) checked)",
-            "recorded_at": "2026-11-28T23:53:54Z"
+            "recorded_at": "2026-11-29T00:02:59Z"
           }
         ]
       },
