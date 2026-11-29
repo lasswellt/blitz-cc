@@ -152,7 +152,7 @@ Collect `git --no-pager log ${LAST_TAG:+${LAST_TAG}..}HEAD --format='%h%x09%s%x0
 |---|---|---|
 | `feat:` / `feat(scope):` | minor | Added |
 | `fix:` / `fix(scope):` | patch | Fixed |
-| `BREAKING CHANGE:` in body, or `!` after the type | major | Breaking Changes |
+| `BREAKING CHANGE:` in body, or an exclamation mark after the type | major | Breaking Changes |
 | `refactor:`, `perf:` | none | Changed |
 | `docs:` | none | Documentation |
 | `chore:`, `ci:`, `build:` | none | Other |

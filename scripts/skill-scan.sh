@@ -43,11 +43,11 @@ findings = []
 def add(p, n, rule, text):
     findings.append(f"{p.relative_to(root)}:{n}: {rule}: {text.strip()[:140]}")
 
-# Two passes, because one non-overlapping pass can swallow the backtick that opens a real
-# command. PLATFORM is the pattern Claude Code itself applies (after whitespace or at a line
-# start, may span lines); LOOSE is every same-line `!`...`` wherever it sits.
-PLATFORM = re.compile(r'(?:(?<=\s)|^)!`([^`]+)`', re.M)
-LOOSE = re.compile(r'!`([^`\n]+)`')
+# Every "!`" in the file opens a candidate command that runs to the next backtick, on this
+# line or a later one. The lookahead makes matches overlap, so no pair of backticks can hide
+# a later command, and the scan does not depend on reproducing how the platform decides which
+# of them it runs: it checks a superset. Prose must not write a bare "!`".
+BANG = re.compile(r'(?=!`([^`]*)`)')
 FENCED = re.compile(r'```!')             # fenced form, anywhere on a line: not allow-listed at all
 CTRL = re.compile('[\\x00-\\x1f\\x7f\\x85\\u2028\\u2029]')
 ALLOW_FIRST = re.compile(r'''^\s*(
@@ -113,7 +113,7 @@ DANGER = [
     (re.compile(r'\bsudo\b'), 'sudo'),
     (re.compile(r'https?://'), 'URL'),
     (re.compile(r'(^|[;&|]\s*)rm\s'), 'rm'),
-    (re.compile(r'(^|\s)--output(=|\s|$)'), 'file write'),
+    (re.compile(r'(^|\s)--output(?![A-Za-z-])'), 'file write'),
     (re.compile(r'\b(import\s+(os|subprocess|socket|urllib|requests|http)|__import__|os\.system|subprocess\.)'), 'python side effects'),
 ]
 surfaces = list(root.glob('skills/*/SKILL.md')) + list(root.glob('agents/*.md')) + list(root.glob('output-styles/*.md'))
@@ -122,11 +122,7 @@ for p in surfaces:
     text = p.read_text(errors='replace')
     for m in FENCED.finditer(text):
         add(p, text.count('\n', 0, m.start()) + 1, 'bang-cmd', 'fenced ```! block: use one inline line per command')
-    seen = set()
-    for m in [*PLATFORM.finditer(text), *LOOSE.finditer(text)]:
-        if (m.start(), m.end()) in seen:
-            continue
-        seen.add((m.start(), m.end()))
+    for m in BANG.finditer(text):
         n, cmd = text.count('\n', 0, m.start()) + 1, m.group(1)
         shown = CTRL.sub(' ', cmd)
         if not bang_cmd_ok(cmd):

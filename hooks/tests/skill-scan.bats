@@ -78,6 +78,7 @@ git log -1 --output=x
 git log -1 "--output=x"
 git log -1 '--output'=x
 git log -1 --outpu\t=x
+git log -1 --output*
 echo hi &>out.txt
 echo hi 1>out.txt
 git log -1 2>err.txt
@@ -108,6 +109,13 @@ EOF
   [[ "$output" == *"fenced"* ]]
 }
 
+@test "a command after a byte-order mark that spans lines is flagged" {
+  printf -- '---\nname: demo\n---\n\xef\xbb\xbf!`echo a\nchmod 777 x`\n' > "$FIX/skills/demo/SKILL.md"
+  run bash "$SCAN" --root "$FIX"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"bang-cmd"* ]]
+}
+
 @test "a command hidden behind an earlier backtick pair is still scanned" {
   local l
   while IFS= read -r l; do
@@ -118,6 +126,7 @@ EOF
   done <<'EOF'
 x!`echo a !`chmod 777 x``
 (!`echo a !`chmod 777 x``)
+`q !`echo hi !`chmod 777 x`
 EOF
 }
 

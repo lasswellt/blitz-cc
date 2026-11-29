@@ -233,7 +233,7 @@ validate_one() {
       continue
     fi
     if printf '%s' "$rule" | grep -qE "^(${cmd_rx})( [A-Za-z0-9 _./:=*-]*)?\$" \
-       && ! printf '%s' "$rule" | grep -qE -e '--output(=| |\$)'; then
+       && ! printf '%s' "$rule" | grep -qE -e '--output([^A-Za-z-]|$)'; then
       continue
     fi
     case "$first" in
