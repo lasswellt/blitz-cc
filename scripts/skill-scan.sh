@@ -11,8 +11,8 @@
 #                (bash ${CLAUDE_PLUGIN_ROOT}/scripts/<name>.sh, git log|diff|status|show|
 #                rev-parse|ls-files, git branch --show-current, cat, grep, head, tail, echo,
 #                jq, ls, wc; sort with ordering flags only, reading stdin). Only '...', "..."
-#                and backslash quoting is modelled: an open quote, $'...', $"...", command
-#                substitution, process substitution, a line break or control character
+#                and backslash quoting is modelled: an open quote, brace expansion, any $
+#                expansion but the plugin root or a whole quoted "$VAR" argument, process substitution, a line break or control character
 #                inside the command, and the fenced ```! form are flagged
 #   bang-danger  no network tool, pipe-to-shell, base64 decode, eval, sudo, URL, rm,
 #                file write, or python import of os/subprocess/socket/urllib/requests
@@ -61,13 +61,16 @@ SEP = re.compile(r'\|\||&&|;|\|&?|(?<![>&])&(?![>&])')
 # The only redirects that are not file writes: to the null device, or a pure fd duplicate.
 SAFE_REDIR = re.compile(r'[0-9]*>>?\s*/dev/null(?=[\s|;&)]|$)|[0-9]*>&[0-9]+(?=[\s|;&)]|$)')
 WRITE_SEP = re.compile(r'>\|')
+ROOT_VAR = '${CLAUDE_PLUGIN_ROOT}'
+WHOLE_VAR = re.compile(r'"\$[A-Za-z_][A-Za-z0-9_]*"(?=\s|$)')
 def writes_file(cmd):
     masked = mask_quotes(cmd)
     return masked is not None and '>' in SAFE_REDIR.sub('', masked)
 def mask_quotes(cmd):
     """Walk the line as bash reads it. Returns the line with quoted and escaped characters
-    replaced by 'x' (same length), or None when a quote is left open or the line uses command
-    or process substitution, which still runs inside double quotes."""
+    replaced by 'x' (same length), or None when a quote is left open or the line uses brace
+    expansion or any `$` expansion other than the plugin root (parameter, command, arithmetic,
+    $'...'), which still runs inside double quotes, or process substitution."""
     out, state, i, n = [], None, 0, len(cmd)
     while i < n:
         c, nxt = cmd[i], cmd[i + 1] if i + 1 < n else ''
@@ -77,8 +80,13 @@ def mask_quotes(cmd):
             out.append('x')
         elif c == '\\' and nxt:
             out.append('xx'); i += 2; continue
-        elif c == '`' or (c == '$' and nxt and nxt in '(\'"') or (state is None and c in '<>' and nxt == '('):
-            return None
+        elif state is None and c == '"' and i and cmd[i - 1].isspace() and WHOLE_VAR.match(cmd, i):
+            # A whole argument that is one quoted variable ("$DOC_PATH") cannot splice into a flag.
+            m = WHOLE_VAR.match(cmd, i); out.append('x' * (m.end() - i)); i = m.end(); continue
+        elif c == '$' and cmd.startswith(ROOT_VAR, i):
+            out.append(ROOT_VAR if state is None else 'x' * len(ROOT_VAR)); i += len(ROOT_VAR); continue
+        elif c in '`$' or (state is None and (c in '{}' or (c in '<>' and nxt == '('))):
+            return None    # any other expansion: bash can build a flag or a path the scan never sees
         elif state == '"':
             if c == '"':
                 state = None

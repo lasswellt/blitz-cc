@@ -214,3 +214,31 @@ EOF
   [ "$status" -eq 1 ]
   [[ "$output" == *"bang-cmd"* ]]
 }
+
+@test "a flag or path built by shell expansion is flagged" {
+  local l
+  while IFS= read -r l; do
+    skill "!\`$l\`"
+    run bash "$SCAN" --root "$FIX"
+    [ "$status" -eq 1 ] || { echo "passed: $l"; false; }
+    [[ "$output" == *"bang-cmd"* ]]
+  done <<'EOF'
+git log -1 --outpu{t,t}=F
+git log -1 --outp${X}ut=F
+git log -1 "--outp${X}ut=F"
+git log -1 --outp$X=F
+git log -1 "--output=$F"
+cat $HOME/.ssh/id_rsa
+echo $((1+1))
+cat {a,b}.txt
+git log -1 -"$X"
+EOF
+}
+
+@test "a whole quoted variable argument and the plugin root pass" {
+  skill '!`grep -nE "^## " "$DOC_PATH" 2>/dev/null | head -20`
+!`echo "$DOC_PATH"`
+!`bash "${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh"`'
+  run bash "$SCAN" --root "$FIX"
+  [ "$status" -eq 0 ]
+}
