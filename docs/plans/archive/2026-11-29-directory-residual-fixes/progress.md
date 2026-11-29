@@ -23,3 +23,4 @@ Ruling: class=architectural tasks=6; scoped by the maintainer to the one residua
 ## 2026-11-28T23:25:36Z check FAIL check-report.md
 ## 2026-11-29T01:42:15Z check CONDITIONAL check-report.md
 ## 2026-11-29T04:58:12Z check PASS check-report.md
+## 2026-11-29T05:09:03Z ship v3.16.2 tag=v3.16.2 release=https://github.com/lasswellt/blitz-cc/releases/tag/v3.16.2

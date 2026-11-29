@@ -1,5 +1,5 @@
 ---
-status: active
+status: done
 priority: P2
 created: 2026-11-28
 ship: manual
