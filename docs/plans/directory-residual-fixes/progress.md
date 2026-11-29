@@ -21,3 +21,4 @@ Ruling: class=architectural tasks=6; scoped by the maintainer to the one residua
 
 ## 2026-11-28T21:26:43Z check PASS check-report.md
 ## 2026-11-28T23:25:36Z check FAIL check-report.md
+## 2026-11-29T01:42:15Z check CONDITIONAL check-report.md

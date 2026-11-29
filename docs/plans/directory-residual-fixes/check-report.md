@@ -1,13 +1,13 @@
 ---
-result: FAIL
-ts: 2026-11-28T23:25:36Z
-ref: 9e5973b26f64eb16ea55ae10ea74855735d1ca2d
+result: CONDITIONAL
+ts: 2026-11-29T01:42:15Z
+ref: b377336317b1040ee3f5e1475e601c562b094001
 scope: plan
 plan: directory-residual-fixes
 ---
 # Check report: directory-residual-fixes
 
-Verdict **FAIL**: the reject critic confirmed four findings in commit `9e5973b`, which closed the previous report's advisory findings. The six plan tasks still verify.
+Verdict **CONDITIONAL**: the reject critic returned LGTM on `b377336` with no reject-authority finding, and all six tasks verify. One confirmed P2 advisory finding remains open, which keeps the result below PASS.
 
 ## Gates
 
@@ -16,7 +16,7 @@ Verdict **FAIL**: the reject critic confirmed four findings in commit `9e5973b`,
 | typecheck | skipped | no language stack detected |
 | lint | skipped | no language stack detected |
 | build | skipped | no language stack detected |
-| tests | pass | `bash scripts/ci-local.sh` via T-006 verify; Cisco skill-scanner step skipped (not installed) |
+| tests | pass | `bash scripts/ci-local.sh`; Cisco skill-scanner step skipped (not installed) |
 
 ## Tasks
 
@@ -27,23 +27,29 @@ Verdict **FAIL**: the reject critic confirmed four findings in commit `9e5973b`,
 | T-003 | pass | ok |
 | T-004 | pass | ok |
 | T-005 | pass | ok |
-| T-006 | pass | ok |
+| T-006 | pass | ok (critic relied on the main-thread `ci-local.sh` pass) |
 
 ## Registry rows
 
-Deterministic, stack-agnostic: 13 ran, 13 pass. `check:anti-mock` and `o2-artifact-l1l2` carry a prose description, not a command, and were not evaluated.
+Deterministic, stack-agnostic: 14 ran, 14 pass. `check:anti-mock` and `o2-artifact-l1l2` carry a prose description, not a command, and were not evaluated.
+
+## Fix rounds in this run
+
+| Commit | Closed |
+|---|---|
+| `70b33b5` | both grant checks moved from deny-lists to allow-lists |
+| `5267e50` | every unquoted `>` is a file write unless to the null device or a descriptor duplicate; git subcommand allow-list; case-insensitive tool name |
+| `09cc7cd` | fenced form flagged anywhere; inline matching no longer swallows a later command |
+| `b377336` | inline scan checks a superset of what the platform runs; `--output` pattern regression from round 3 fixed |
 
 ## Findings
 
 | Id | Severity | Authority | Where | What |
 |---|---|---|---|---|
-| bang-cmd-quote-mask | P1 | reject | `scripts/skill-scan.sh:52` | Single quotes are masked before double quotes and backslash escapes are ignored, so an apostrophe inside double quotes hides separators and `$(...)`. `echo "don't" ; chmod 777 a.txt ; echo 'ok'` passes. |
-| rule12-quoted-shell | P1 | reject | `hooks/scripts/skill-frontmatter-validate.sh:221` | Only a leading quote is stripped from the first word, so `Bash("bash" -c *)`, `Bash('bash' -c *)`, `Bash(\\bash -c *)` and `Bash(b""ash -c *)` pass. |
-| rule12-path-traversal | P1 | reject | `hooks/scripts/skill-frontmatter-validate.sh:222` | The accepted path allows `..`, so `Bash(bash ${CLAUDE_PLUGIN_ROOT}/../../tmp/x.sh *)` passes. |
-| bang-cmd-sort-writes | P2 | reject | `scripts/skill-scan.sh:47` | `sort` joined the read-only allow-list but `sort -o out.txt` and `sort --compress-program=sh` pass. |
-| rule12-wrappers | P3 | advisory | `hooks/scripts/skill-frontmatter-validate.sh:207` | `Bash(ksh *)`, `Bash(command bash *)`, `Bash(timeout 60 bash *)`, `Bash(node -e *)`, `Bash(python3 -c *)` pass. Mostly predates the plan. |
-| rule12-unbalanced-quote | P3 | advisory | `hooks/scripts/skill-frontmatter-validate.sh:222` | An unclosed quote before the plugin root is accepted. |
-| registry-env-root | P3 | advisory, unconfirmed | `skills/_shared/check-registry.json:3112` | If `CLAUDE_PLUGIN_ROOT` is not in the Bash tool environment the row passes silently, as the old relative path did. |
+| output-via-expansion | P2 | advisory, confirmed | `scripts/skill-scan.sh:116` | `--output` built by brace or parameter expansion (`--outpu{t,t}=F`, `--outp${X}ut=F`) passes the scan and writes the file when run. The changelog claims only the quoted and escaped spellings. |
+| git-wildcard-output | P3 | advisory, confirmed | `hooks/scripts/skill-frontmatter-validate.sh:235` | `Bash(git log *)` is accepted and covers `git log --output=f` at run time. Predates the plan; the spec scopes git grants out. |
+| allowlist-arguments | P3 | advisory, confirmed | `scripts/skill-scan.sh:52` | Argument-level effects of allow-listed commands pass: `cat /etc/passwd`, `git diff --ext-diff`, `jq -n env`. Predates the plan. |
+| tilde-fence | P3 | advisory, unconfirmed | `scripts/skill-scan.sh:51` | A `~~~!` fence is not flagged. The platform's block pattern matches backtick fences only, so it is probably never run; not replayed. |
 
 ## Ratchet
 
@@ -51,7 +57,12 @@ Skipped: no `docs/sweeps/ratchet.json`.
 
 ## Critic
 
-`MODE: reject`, effort high: **REJECT** (4 confirmed reject-authority findings).
+`MODE: reject`, effort high: **LGTM** (0 confirmed reject-authority findings, 6 of 6 held-out checks ok). The critic stopped at its turn limit before replying and was resumed once to emit its report; the skill calls for a critic that is never resumed.
+
+## Deviations
+
+- Deterministic lane run inline, no survey lenses this run.
+- Four fix rounds ran; the fourth followed a statement that the third would be the last, because it fixed a regression the third introduced.
 
 ## Not auto-verified
 
@@ -59,6 +70,6 @@ Architectural fit, business intent, and the live no-prompt behaviour of the new 
 
 ## Before merge
 
-- Fix the four reject findings, then re-run this check.
+- Decide whether to close `output-via-expansion` (flag `{` and any `$` other than the plugin root in an inline command) or accept it.
 - Fresh-session no-prompt test of `Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh *)`.
 - Pushing 3.16.2 replaces `d9a5364` in the directory and ends the option to appeal it.
