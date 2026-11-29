@@ -102,9 +102,10 @@ Bash(git -c core.fsmonitor=id status *)
 Bash(git log --output=x *)
 Bash(git branch *)
 bash(bash -c *)
+Bash(git status
 EOF
   for r in 'Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/x.sh)' 'Bash(bash "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/x.sh" *)' \
-           'Bash(git --no-pager log *)' 'Bash(git status *)' 'Bash(git describe *)' 'Bash(date *)' 'Bash(date)'; do
+           'Bash(git --no-pager log *)' 'Bash(git status *)' 'Bash(git describe *)' 'Bash(git diff --output-indicator-new=x *)' 'Bash(date *)' 'Bash(date)'; do
     grants "Read, $r"
     BLITZ_ROOT="$FIX" run bash "$VALIDATE" --all </dev/null
     [ "$status" -eq 0 ]

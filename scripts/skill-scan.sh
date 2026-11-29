@@ -43,10 +43,12 @@ findings = []
 def add(p, n, rule, text):
     findings.append(f"{p.relative_to(root)}:{n}: {rule}: {text.strip()[:140]}")
 
-# After whitespace the command may span lines, as the platform's own pattern allows; anywhere
-# else on a line it must close on the same line (so prose like "`!` after" is not a command).
-BANG = re.compile(r'(?:(?<=\s)|^)!`([^`]+)`|!`([^`\n]+)`', re.M)
-FENCED = re.compile(r'^\s*```!', re.M)   # fenced form: not allow-listed at all
+# Two passes, because one non-overlapping pass can swallow the backtick that opens a real
+# command. PLATFORM is the pattern Claude Code itself applies (after whitespace or at a line
+# start, may span lines); LOOSE is every same-line `!`...`` wherever it sits.
+PLATFORM = re.compile(r'(?:(?<=\s)|^)!`([^`]+)`', re.M)
+LOOSE = re.compile(r'!`([^`\n]+)`')
+FENCED = re.compile(r'```!')             # fenced form, anywhere on a line: not allow-listed at all
 CTRL = re.compile('[\\x00-\\x1f\\x7f\\x85\\u2028\\u2029]')
 ALLOW_FIRST = re.compile(r'''^\s*(
     bash\s+("\$\{CLAUDE_PLUGIN_ROOT\}/scripts/[A-Za-z0-9_-]+\.sh"|\$\{CLAUDE_PLUGIN_ROOT\}/scripts/[A-Za-z0-9_-]+\.sh)(?=\s|$) |
@@ -111,7 +113,7 @@ DANGER = [
     (re.compile(r'\bsudo\b'), 'sudo'),
     (re.compile(r'https?://'), 'URL'),
     (re.compile(r'(^|[;&|]\s*)rm\s'), 'rm'),
-    (re.compile(r'(^|\s)--output\b'), 'file write'),
+    (re.compile(r'(^|\s)--output(=|\s|$)'), 'file write'),
     (re.compile(r'\b(import\s+(os|subprocess|socket|urllib|requests|http)|__import__|os\.system|subprocess\.)'), 'python side effects'),
 ]
 surfaces = list(root.glob('skills/*/SKILL.md')) + list(root.glob('agents/*.md')) + list(root.glob('output-styles/*.md'))
@@ -120,8 +122,12 @@ for p in surfaces:
     text = p.read_text(errors='replace')
     for m in FENCED.finditer(text):
         add(p, text.count('\n', 0, m.start()) + 1, 'bang-cmd', 'fenced ```! block: use one inline line per command')
-    for m in BANG.finditer(text):
-        n, cmd = text.count('\n', 0, m.start()) + 1, m.group(1) or m.group(2)
+    seen = set()
+    for m in [*PLATFORM.finditer(text), *LOOSE.finditer(text)]:
+        if (m.start(), m.end()) in seen:
+            continue
+        seen.add((m.start(), m.end()))
+        n, cmd = text.count('\n', 0, m.start()) + 1, m.group(1)
         shown = CTRL.sub(' ', cmd)
         if not bang_cmd_ok(cmd):
             add(p, n, 'bang-cmd', shown)

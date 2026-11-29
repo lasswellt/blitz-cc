@@ -102,6 +102,23 @@ EOF
   run bash "$SCAN" --root "$FIX"
   [ "$status" -eq 1 ]
   [[ "$output" == *"fenced"* ]]
+  printf -- '---\nname: demo\n---\ntext```!chmod 777 x```\n' > "$FIX/skills/demo/SKILL.md"
+  run bash "$SCAN" --root "$FIX"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"fenced"* ]]
+}
+
+@test "a command hidden behind an earlier backtick pair is still scanned" {
+  local l
+  while IFS= read -r l; do
+    printf -- '---\nname: demo\n---\n%s\n' "$l" > "$FIX/skills/demo/SKILL.md"
+    run bash "$SCAN" --root "$FIX"
+    [ "$status" -eq 1 ] || { echo "passed: $l"; false; }
+    [[ "$output" == *"chmod 777 x"* ]]
+  done <<'EOF'
+x!`echo a !`chmod 777 x``
+(!`echo a !`chmod 777 x``)
+EOF
 }
 
 @test "a redirect character inside quotes is not a file write" {

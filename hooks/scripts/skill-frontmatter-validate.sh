@@ -219,6 +219,9 @@ validate_one() {
   #      optionally after --no-pager) or date, followed by plain arguments (letters, digits,
   #      space and _ . / : = * -); no quotes, backslashes, expansions or --output
   local rule first root_rx path_rx cmd_rx
+  if [ "$(printf '%s\n' "$allowed" | grep -oiE 'bash\(' | wc -l)" -ne "$(printf '%s\n' "$allowed" | grep -oiE 'bash\([^)]*\)' | wc -l)" ]; then
+    fail "$rel" "allowed-tools has a Bash rule outside the two accepted shapes: a Bash( with no closing parenthesis"
+  fi
   root_rx='\$\{CLAUDE_PLUGIN_ROOT\}'; path_rx='[A-Za-z0-9_./-]+\.sh'
   cmd_rx='git( --no-pager)? (status|log|diff|show|rev-parse|ls-files|describe)|date'
   while IFS= read -r rule; do
@@ -230,7 +233,7 @@ validate_one() {
       continue
     fi
     if printf '%s' "$rule" | grep -qE "^(${cmd_rx})( [A-Za-z0-9 _./:=*-]*)?\$" \
-       && ! printf '%s' "$rule" | grep -qe '--output'; then
+       && ! printf '%s' "$rule" | grep -qE -e '--output(=| |\$)'; then
       continue
     fi
     case "$first" in
