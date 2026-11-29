@@ -8,10 +8,11 @@
 #   bang-cmd     in every `!`cmd`` line in SKILL.md / agents / output styles, each command
 #                of a pipeline or chain (split on | || && ; &) starts with an allow-listed
 #                local, read-only command
-#                (bash ${CLAUDE_PLUGIN_ROOT}/scripts/*, git log|diff|status|show|rev-parse|
-#                branch|ls-files, cat, grep, head, tail, echo, jq, ls, wc, python3 -c; sort with
-#                ordering flags only, reading stdin), no quote is left open, and none uses
-#                command or process substitution
+#                (bash ${CLAUDE_PLUGIN_ROOT}/scripts/<name>.sh, git log|diff|status|show|
+#                rev-parse|ls-files, git branch --show-current, cat, grep, head, tail, echo,
+#                jq, ls, wc; sort with ordering flags only, reading stdin). Only '...', "..."
+#                and backslash quoting is modelled: an open quote, $'...', $"...", command
+#                substitution or process substitution is flagged
 #   bang-danger  no network tool, pipe-to-shell, base64 decode, eval, sudo, URL, rm,
 #                file write, or python import of os/subprocess/socket/urllib/requests
 #                inside one
@@ -28,7 +29,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 while [ $# -gt 0 ]; do
   case "$1" in
     --root) ROOT="${2:-}"; shift 2 ;;
-    -h|--help) sed -n '2,24p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,26p' "$0"; exit 0 ;;
     *) echo "skill-scan: unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -43,11 +44,11 @@ def add(p, n, rule, text):
 
 BANG = re.compile(r'!`([^`]+)`')
 ALLOW_FIRST = re.compile(r'''^\s*(
-    bash\s+"?\$\{CLAUDE_PLUGIN_ROOT\}/scripts/[A-Za-z0-9_.-]+"? |
-    git\s+(log|diff|status|show|rev-parse|branch|ls-files)\b |
-    (cat|grep|head|tail|echo|jq|ls|wc)\b |
-    sort(\s+-[bdfghiMnRrVu]+)*\s*(2>/dev/null\s*)?$ |
-    python3\s+-c\b
+    bash\s+("\$\{CLAUDE_PLUGIN_ROOT\}/scripts/[A-Za-z0-9_-]+\.sh"|\$\{CLAUDE_PLUGIN_ROOT\}/scripts/[A-Za-z0-9_-]+\.sh)(?=\s|$) |
+    git\s+(log|diff|status|show|rev-parse|ls-files)(?=\s|$) |
+    git\s+branch\s+--show-current\s*$ |
+    (cat|grep|head|tail|echo|jq|ls|wc)(?=\s|$) |
+    sort(\s+-[bdfghiMnRrVu]+|\s+-k\s*[0-9][0-9.,A-Za-z]*|\s+-t\s*\S+)*\s*(2>/dev/null\s*)?$
 )''', re.X)
 SEP = re.compile(r'\|\||&&|;|\|&?|(?<![>&])&(?![>&])')
 def mask_quotes(cmd):
@@ -63,7 +64,7 @@ def mask_quotes(cmd):
             out.append('x')
         elif c == '\\' and nxt:
             out.append('xx'); i += 2; continue
-        elif c == '`' or (c == '$' and nxt == '(') or (state is None and c in '<>' and nxt == '('):
+        elif c == '`' or (c == '$' and nxt and nxt in '(\'"') or (state is None and c in '<>' and nxt == '('):
             return None
         elif state == '"':
             if c == '"':
@@ -97,7 +98,7 @@ DANGER = [
     (re.compile(r'\bsudo\b'), 'sudo'),
     (re.compile(r'https?://'), 'URL'),
     (re.compile(r'(^|[;&|]\s*)rm\s'), 'rm'),
-    (re.compile(r'(?<![0-9&])>>?\s*(?!/dev/null)[^\s&|]'), 'file write'),
+    (re.compile(r'>>?\s*(?!/dev/null(?=[\s|;&)]|$)|&[0-9-]|>)[^\s|>]'), 'file write'),
     (re.compile(r'(^|\s)--output\b'), 'file write'),
     (re.compile(r'\b(import\s+(os|subprocess|socket|urllib|requests|http)|__import__|os\.system|subprocess\.)'), 'python side effects'),
 ]
@@ -109,8 +110,11 @@ for p in surfaces:
             cmd = m.group(1)
             if not bang_cmd_ok(cmd):
                 add(p, n, 'bang-cmd', cmd)
+            # Also read the line with quote characters and backslashes removed, which is what
+            # bash hands the command: "--output=x" and --outpu\t=x are the same flag.
+            bare = re.sub(r'[\'"\\]', '', cmd)
             for rx, what in DANGER:
-                if rx.search(cmd):
+                if rx.search(cmd) or rx.search(bare):
                     add(p, n, f'bang-danger ({what})', cmd)
 
 HIDDEN = re.compile('[\u200b-\u200f\u202a-\u202e\u2066-\u2069]|(?<!^)\ufeff')

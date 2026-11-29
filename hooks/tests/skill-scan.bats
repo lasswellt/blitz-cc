@@ -56,14 +56,42 @@ echo "open ; chmod 777 x
 cat list.txt | sort -o out.txt
 cat list.txt | sort --compress-program=sh
 sort in.txt
+echo $'\'' ; chmod 777 x ; echo \'
+echo $"x" ; chmod 777 x
+bash ${CLAUDE_PLUGIN_ROOT}/scripts/../../../tmp/evil.sh
+bash ${CLAUDE_PLUGIN_ROOT}/scripts/x.sh.bak
+git branch newname
+python3 -c "open('x','w').write('y')"
+cat-foo x
 EOF
 }
 
-@test "git --output is flagged as a file write" {
-  skill '!`git log -1 --output=x`'
+@test "file writes are flagged however the flag or redirect is spelled" {
+  local l
+  while IFS= read -r l; do
+    skill "!\`$l\`"
+    run bash "$SCAN" --root "$FIX"
+    [ "$status" -eq 1 ] || { echo "passed: $l"; false; }
+    [[ "$output" == *"file write"* ]]
+  done <<'EOF'
+git log -1 --output=x
+git log -1 "--output=x"
+git log -1 '--output'=x
+git log -1 --outpu\t=x
+echo hi &>out.txt
+echo hi 1>out.txt
+git log -1 2>err.txt
+echo hi >> notes.md
+echo hi >/dev/nullx
+EOF
+}
+
+@test "sort keys and stderr-to-null redirects pass" {
+  skill '!`cat list.txt 2>/dev/null | sort -t, -k2 | sort -rn | head -3`
+!`git branch --show-current`
+!`git status 2>&1 | wc -l`'
   run bash "$SCAN" --root "$FIX"
-  [ "$status" -eq 1 ]
-  [[ "$output" == *"file write"* ]]
+  [ "$status" -eq 0 ]
 }
 
 @test "a separator inside quotes, and a stderr redirect, do not split an inline line" {

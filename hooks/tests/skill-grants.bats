@@ -57,13 +57,13 @@ grants() {
   done
 }
 
-@test "a shell, interpreter or wrapper is granted only on one plugin script" {
+@test "a Bash grant outside the two accepted shapes is refused" {
   local r
   while IFS= read -r r; do
     grants "Read, $r"
     BLITZ_ROOT="$FIX" run bash "$VALIDATE" --all </dev/null
     [ "$status" -eq 1 ] || { echo "passed: $r"; false; }
-    [[ "$output" == *"runs a shell, interpreter or wrapper on anything but one plugin script"* ]]
+    [[ "$output" == *"outside the two accepted shapes"* ]]
   done <<'EOF'
 Bash(bash -c *)
 Bash(bash scripts/x.sh *)
@@ -84,10 +84,31 @@ Bash(exec bash *)
 Bash(timeout 60 bash -c *)
 Bash(node -e *)
 Bash(python3 -c *)
+Bash(python3.12 -c *)
+Bash(rbash -c *)
+Bash(nodejs -e *)
+Bash(pwsh -c *)
+Bash(busybox sh -c *)
+Bash(stdbuf -oL bash -c *)
+Bash(setsid bash -c *)
+Bash(bash${IFS}-c *)
+Bash(git log "$(id)" *)
+Bash(git log; id *)
+Bash(gitx status *)
+Bash(make *)
 EOF
-  for r in 'Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/x.sh)' 'Bash(bash "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/x.sh" *)'; do
+  for r in 'Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/x.sh)' 'Bash(bash "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/x.sh" *)' \
+           'Bash(git --no-pager log *)' 'Bash(git status *)' 'Bash(date *)' 'Bash(date)'; do
     grants "Read, $r"
     BLITZ_ROOT="$FIX" run bash "$VALIDATE" --all </dev/null
     [ "$status" -eq 0 ]
   done
+}
+
+@test "BLITZ_GRANT_COMMANDS extends the command list" {
+  grants 'Read, Bash(gh pr view *)'
+  BLITZ_ROOT="$FIX" run bash "$VALIDATE" --all </dev/null
+  [ "$status" -eq 1 ]
+  BLITZ_ROOT="$FIX" BLITZ_GRANT_COMMANDS="git date gh" run bash "$VALIDATE" --all </dev/null
+  [ "$status" -eq 0 ]
 }

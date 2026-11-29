@@ -23,10 +23,10 @@
 #  11. a pinned model: discloses its cache cost in the body
 #  12. allowed-tools pre-approves no unscoped Bash, Write, Edit, Monitor,
 #      WebSearch or WebFetch, and no Bash rule that wildcards a shell,
-#      interpreter, package runner or network tool, and no Bash rule that runs
-#      a script in any shape but Bash(bash ${CLAUDE_PLUGIN_ROOT}/<path>.sh *)
-#      (direct, unbraced root, relative, absolute or ".." path, a shell,
-#      interpreter or wrapper on anything else) (plugin directory holds ALLOWED_TOOLS_BROAD,
+#      interpreter, package runner or network tool, and no Bash rule outside
+#      two shapes: Bash(bash ${CLAUDE_PLUGIN_ROOT}/<path>.sh *) for one plugin
+#      script, or a listed command (git, date) with plain arguments
+#      (plugin directory holds ALLOWED_TOOLS_BROAD,
 #      _UNSCOPED_WRITE, _UNSCOPED_FETCH)
 #  13. no "$" followed by a digit in the body (the frontmatter is exempt;
 #      $ARGUMENTS is allowed: skills use its substitution deliberately in prose)
@@ -211,32 +211,31 @@ validate_one() {
   if printf '%s\n' "$allowed" | grep -qE "Bash\\((\\*|(${runners})( \\*|:\\*|\\*))\\)"; then
     fail "$rel" "allowed-tools has a Bash rule that wildcards a shell, interpreter, package runner or network tool; name the exact script or command"
   fi
-  # A script is granted in one shape only: bash, the braced plugin root, a path, an optional " *".
-  # Any other spelling (unbraced root, leading space, relative or absolute path, a path with
-  # "..", a shell, interpreter or command wrapper on anything else) is refused, so a script
-  # never runs directly or from elsewhere. The first word is compared with quotes and
-  # backslashes removed and in lower case: "bash", \bash and b""ash are all bash to the shell.
-  local rule first root_rx path_rx
+  # A Bash grant is one of two shapes, and everything else is refused. Naming what is allowed,
+  # not what is refused, is the point: a list of shells and wrappers is never complete.
+  #   1. one plugin script through bash: bash, the braced plugin root, a path without "..",
+  #      an optional " *"
+  #   2. a command from BLITZ_GRANT_COMMANDS (default: git date) followed by plain arguments
+  #      (letters, digits, space and _ . / : = * -); no quotes, backslashes or expansions
+  local rule first root_rx path_rx cmd_rx
   root_rx='\$\{CLAUDE_PLUGIN_ROOT\}'; path_rx='[A-Za-z0-9_./-]+\.sh'
+  cmd_rx=$(printf '%s' "${BLITZ_GRANT_COMMANDS:-git date}" | tr -s ' ' '|')
   while IFS= read -r rule; do
     [ -n "$rule" ] || continue
     rule="${rule#Bash(}"; rule="${rule%)}"
-    rule="${rule#"${rule%%[![:space:]]*}"}"
     first="${rule%%[[:space:]]*}"
-    first=$(printf '%s' "$first" | tr -d "\"'\\\\" | tr '[:upper:]' '[:lower:]')
     if printf '%s' "$rule" | grep -qE "^bash (\"${root_rx}/${path_rx}\"|${root_rx}/${path_rx})( \\*)?\$" \
        && ! printf '%s' "$rule" | grep -qF '..'; then
       continue
     fi
+    if printf '%s' "$rule" | grep -qE "^(${cmd_rx})( [A-Za-z0-9 _./:=*-]*)?\$"; then
+      continue
+    fi
     case "$first" in
-      sh|bash|zsh|dash|ksh|fish|csh|tcsh|python|python[23]|node|deno|bun|perl|ruby|php|command|exec|nohup|timeout|nice|time|env|xargs|sudo|eval|builtin)
-        fail "$rel" "allowed-tools has a Bash rule that runs a shell, interpreter or wrapper on anything but one plugin script; use Bash(bash \${CLAUDE_PLUGIN_ROOT}/scripts/x.sh *)" ;;
-      */*|*.sh|\$*)
+      */*|*.sh|\$*|\"\$*|"")
         fail "$rel" "allowed-tools has a Bash rule that runs a plugin script directly; run it through bash: Bash(bash \${CLAUDE_PLUGIN_ROOT}/scripts/x.sh *)" ;;
       *)
-        if printf '%s' "$rule" | grep -q 'CLAUDE_PLUGIN_ROOT'; then
-          fail "$rel" "allowed-tools has a Bash rule that names the plugin root outside the bash form; use Bash(bash \${CLAUDE_PLUGIN_ROOT}/scripts/x.sh *)"
-        fi ;;
+        fail "$rel" "allowed-tools has a Bash rule outside the two accepted shapes: Bash(bash \${CLAUDE_PLUGIN_ROOT}/scripts/x.sh *) for one plugin script, or a command from the grant list (${BLITZ_GRANT_COMMANDS:-git date}) with plain arguments" ;;
     esac
   done < <(printf '%s\n' "$allowed" | grep -oE 'Bash\([^)]*\)' || true)
 
