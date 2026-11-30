@@ -8,7 +8,21 @@ Bump `.claude-plugin/plugin.json` (`version`, `description`) and `.claude-plugin
 
 ## [Unreleased]
 
-_Nothing yet._
+A findings ledger and per-file drift tracking, so audits, checks, page audits and TODO scans stop starting from zero on every run. Research: [docs/research/2026-11-29_audit-drift-tracker.md](docs/research/2026-11-29_audit-drift-tracker.md); plan: `docs/plans/audit-drift-tracker/`.
+
+### Added
+- **`scripts/findings.sh`, the only writer of the tracked findings ledger `docs/sweeps/findings.jsonl`.** Subcommands `add`, `import`, `reconcile`, `status`, `rule` and `merge`. A finding's id is a content fingerprint (check, path, whitespace-collapsed snippet, occurrence), not a line number, so it survives code moving. `reconcile` labels each finding `new`, `recurring`, `regression` or `fixed`; `rule` marks an accepted exception that never flips back. `import` reads generic jsonl, a design-drift inventory and an earlier audit's `findings.jsonl` (duplicate and refuted rows skipped). `merge` unions two ledgers by id and works as a git merge driver.
+- **`scripts/drift-scan.sh` counts drift per category and per file** over `git ls-files` only: raw hex colours, undefined colour tokens, raw controls where a design-system component exists, hand-rolled cards and modals, inline SVG icons, banned terminology, and untracked or expired TODOs. Patterns come from the registry's `drift_category` rows and are read, never executed; Vue files are split into template, script and style regions; sanctioned `var(--token, #fallback)` hex, token definition files, comments and the design-system package's own source are excluded.
+- **`.blitz-drift.json`, a data-only project config** (`templates/drift.default.json`, documented in `skills/_shared/quality.reference.md` §Drift) naming the design-system package and components, token files, allow rules, terminology and a mode per category. Every category defaults to `advisory`.
+- **New registry rows** for each drift category, with a `drift_category` field that `hooks/scripts/check-registry-validate.sh` holds to an enum and to deterministic, advisory rows.
+
+### Changed
+- **`docs/sweeps/ratchet.json` moves to `blitz-ratchet/1.1`** with a `drift` section of per-file counts; `check` migrates a 1.0 file in place. A file whose count rises fails `/blitz:check` only for categories a project set to `ratchet` or `block`; otherwise it is a P3 note.
+- **`/blitz:check`, `/blitz:audit`, `/blitz:todo`, `/blitz:ui-audit` and `/blitz:browse` write to the ledger.** Full runs reconcile; scoped runs only add, so findings outside the scope are never marked fixed. `todo check` now runs through `drift-scan.sh`, and a TODO written `TODO(#n)`, `TODO(B-n)` or `TODO(YYYY-MM-DD)` counts as tracked.
+- **`hooks/scripts/tasks-guard.sh` also guards `docs/sweeps/findings.jsonl`**: direct writes, redirects, `sed -i`, `tee` and `mv`/`cp` onto it are refused, including when the same command also calls `scripts/findings.sh`.
+
+### Fixed
+- **The CI "Workflow JS syntax" gate failed on every commit since mid-October with no workflow change.** Newer Node detects ES-module syntax from `export const meta` and then rejects the top-level `return` each workflow script ends with. `scripts/check-workflow-syntax.sh` now parses each script as the Workflow runtime runs it (an async function body), and both `ci.yml` and `scripts/ci-local.sh` call it; a real syntax error still fails.
 
 ## [3.16.2] · 2026-11-28 · stack detection runs through bash in grants and injections
 
