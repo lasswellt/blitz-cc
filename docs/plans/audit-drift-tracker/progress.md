@@ -23,3 +23,6 @@ Ruling: defer; hand-rolled-card 274 vs inventory 1048: registry pattern needs cl
 ## 2026-11-30T05:06:08Z verify T-007 ok=true
 Ruling: evidence; documented ratchet:drift verify-cmd exercised on membrik SocialPreview.vue (hex=12): max 12 rc0, max 11 rc1 (T-007)
 Ruling: constraint; skills/check/SKILL.md body now at the 15000B cap; further check edits go to references/main.md only (T-007)
+## 2026-11-30T05:08:17Z build T-008 start (attempt 1)
+## 2026-11-30T05:09:45Z verify T-008 ok=true
+Ruling: evidence; todo flow dry-run on blitz-cc: drift-scan todo 75 hits in 36 files, reconcile new=75 into a scratch ledger; most hits are docs/tests describing the TODO pattern, advisory noise for this repo (T-008)
