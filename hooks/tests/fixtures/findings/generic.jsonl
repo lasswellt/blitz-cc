@@ -1,0 +1,3 @@
+{"check":"c1","category":"cat","path":"apps/web/src/views/Example.vue","line":1,"snippet":"alpha","severity":"low"}
+{"check":"c1","path":"apps/web/src/views/Example.vue","line":2,"snippet":"beta"}
+{"check":"c2","path":"apps/web/src/views/Other.vue","snippet":"gamma","region":"header"}

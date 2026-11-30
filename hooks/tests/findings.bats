@@ -104,3 +104,93 @@ ids()  { jq -r '.id' "$BLITZ_FINDINGS_FILE"; }
   run bash "$F" status --help
   [ "$status" -eq 0 ]
 }
+
+FX() { printf '%s/hooks/tests/fixtures/findings/%s' "$(cd "$HOOKS_DIR/../.." && pwd)" "$1"; }
+field() { jq -r --arg c "$1" --arg f "$2" 'select(.check==$c) | .[$f]' "$BLITZ_FINDINGS_FILE"; }
+
+@test "reconcile: new, recurring, regression, fixed transitions" {
+  rows '{"check":"a","path":"p","line":1,"snippet":"1"}' '{"check":"b","path":"p","snippet":"2"}' '{"check":"c","path":"p","snippet":"3"}'
+  bash "$F" add --source s --rows "$FAKE_REPO/rows.jsonl"
+  # c becomes fixed first
+  rows '{"check":"a","path":"p","snippet":"1"}' '{"check":"b","path":"p","snippet":"2"}'
+  BLITZ_TODAY=2026-02-01 run bash "$F" reconcile --source s --seen "$FAKE_REPO/rows.jsonl"
+  [ "$status" -eq 0 ]
+  [ "$output" = "reconcile s: new=0 recurring=2 regression=0 fixed=1" ]
+  [ "$(field c status)" = "fixed" ]
+  [ "$(field c reconcile)" = "fixed" ]
+  [ "$(field c last_seen)" = "2026-01-01" ]
+  [ "$(field a reconcile)" = "recurring" ]
+  [ "$(field a last_seen)" = "2026-02-01" ]
+  # c reappears (regression), d is new, a/b gone
+  rows '{"check":"c","path":"p","snippet":"3"}' '{"check":"d","path":"p","line":9,"snippet":"4"}'
+  BLITZ_TODAY=2026-03-01 run bash "$F" reconcile --source s --seen "$FAKE_REPO/rows.jsonl"
+  [ "$output" = "reconcile s: new=1 recurring=0 regression=1 fixed=2" ]
+  [ "$(field c status)" = "open" ]
+  [ "$(field c reconcile)" = "regression" ]
+  [ "$(field d reconcile)" = "new" ]
+  [ "$(field d first_seen)" = "2026-03-01" ]
+  [ "$(field a status)" = "fixed" ]
+}
+
+@test "reconcile: ruled rows never flip; other sources untouched" {
+  rows '{"check":"a","path":"p","snippet":"1"}' '{"check":"b","path":"p","snippet":"2"}'
+  bash "$F" add --source s --rows "$FAKE_REPO/rows.jsonl"
+  rows '{"check":"o","path":"p","snippet":"9"}'
+  bash "$F" add --source other --rows "$FAKE_REPO/rows.jsonl"
+  id=$(jq -r 'select(.check=="a").id' "$BLITZ_FINDINGS_FILE")
+  bash "$F" rule --id "$id" --note ok
+  # a is ruled and absent; b present; o is another source and absent
+  rows '{"check":"b","path":"p","snippet":"2"}'
+  BLITZ_TODAY=2026-02-01 bash "$F" reconcile --source s --seen "$FAKE_REPO/rows.jsonl"
+  [ "$(field a status)" = "ruled" ]
+  [ "$(field o status)" = "open" ]
+  [ "$(field o reconcile)" = "new" ]
+  [ "$(field o last_seen)" = "2026-01-01" ]
+  # ruled and present: stays ruled, last_seen bumped
+  rows '{"check":"a","path":"p","snippet":"1"}'
+  BLITZ_TODAY=2026-03-01 bash "$F" reconcile --source s --seen "$FAKE_REPO/rows.jsonl"
+  [ "$(field a status)" = "ruled" ]
+  [ "$(field a last_seen)" = "2026-03-01" ]
+}
+
+@test "import drift-inventory skips sanctioned and non-colour categories" {
+  run bash "$F" import --format drift-inventory "$(FX drift-inventory.json)"
+  [ "$status" -eq 0 ]
+  [ "$(wc -l < "$BLITZ_FINDINGS_FILE")" -eq 3 ]
+  [ "$(jq -r '.source' "$BLITZ_FINDINGS_FILE" | sort -u)" = "drift-inventory" ]
+  [ "$(jq -rs '[.[]|select(.check=="drift:hex-literal")]|length' "$BLITZ_FINDINGS_FILE")" -eq 2 ]
+  [ "$(jq -r 'select(.check=="drift:terminology-label")|.severity' "$BLITZ_FINDINGS_FILE")" = "low" ]
+  [ "$(jq -rs '[.[]|select(.check|test("sanctioned|email"))]|length' "$BLITZ_FINDINGS_FILE")" -eq 0 ]
+}
+
+@test "import audit-findings skips Duplicate, keeps origin id" {
+  run bash "$F" import --format audit-findings "$(FX audit-findings.jsonl)"
+  [ "$status" -eq 0 ]
+  [ "$(wc -l < "$BLITZ_FINDINGS_FILE")" -eq 3 ]
+  [ "$(jq -r '.source' "$BLITZ_FINDINGS_FILE" | sort -u)" = "audit" ]
+  [ "$(jq -r 'select(.origin_id=="AUD-001")|.line' "$BLITZ_FINDINGS_FILE")" = "12" ]
+  [ "$(jq -r 'select(.origin_id=="AUD-001")|.severity' "$BLITZ_FINDINGS_FILE")" = "high" ]
+  [ "$(jq -r 'select(.origin_id=="AUD-001")|.category' "$BLITZ_FINDINGS_FILE")" = "security" ]
+  [ "$(jq -r 'select(.origin_id=="AUD-004")|.origin_status' "$BLITZ_FINDINGS_FILE")" = "Fixed" ]
+  [ "$(jq -rs '[.[]|select(.origin_id=="AUD-003")]|length' "$BLITZ_FINDINGS_FILE")" -eq 0 ]
+}
+
+@test "import generic uses source import" {
+  run bash "$F" import --format generic "$(FX generic.jsonl)"
+  [ "$status" -eq 0 ]
+  [ "$(wc -l < "$BLITZ_FINDINGS_FILE")" -eq 3 ]
+  [ "$(jq -r '.source' "$BLITZ_FINDINGS_FILE" | sort -u)" = "import" ]
+}
+
+@test "import unknown format exits 2" {
+  run bash "$F" import --format nope "$(FX generic.jsonl)"
+  [ "$status" -eq 2 ]
+}
+
+@test "import is idempotent" {
+  bash "$F" import --format drift-inventory "$(FX drift-inventory.json)"
+  a=$(cat "$BLITZ_FINDINGS_FILE")
+  bash "$F" import --format drift-inventory "$(FX drift-inventory.json)"
+  [ "$(wc -l < "$BLITZ_FINDINGS_FILE")" -eq 3 ]
+  [ "$a" = "$(cat "$BLITZ_FINDINGS_FILE")" ]
+}

@@ -1,0 +1,7 @@
+[
+  {"category":"hex-literal","surface":"web","file":"apps/web/src/views/Example.vue","line":12,"snippet":"color: #ff0000;","suggestion":"use token"},
+  {"category":"hex-literal","surface":"web","file":"apps/web/src/views/Example.vue","line":40,"snippet":"background: #00ff00;","suggestion":"use token"},
+  {"category":"terminology-label","surface":"web","file":"apps/web/src/views/Other.vue","line":7,"snippet":"Sign-in button","suggestion":"Log in"},
+  {"category":"hex-var-fallback-sanctioned","surface":"web","file":"apps/web/src/views/Example.vue","line":55,"snippet":"var(--x, #fff)","suggestion":"none"},
+  {"category":"hex-email-inline","surface":"email","file":"apps/web/src/emails/Welcome.html","line":3,"snippet":"color:#123456","suggestion":"none"}
+]

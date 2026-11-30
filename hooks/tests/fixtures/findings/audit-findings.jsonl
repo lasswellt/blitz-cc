@@ -1,0 +1,4 @@
+{"id":"AUD-001","severity":"HIGH","pillar":"security","category":"missing-auth","file":"apps/web/src/api/example.ts","lines":"12-19","title":"Handler lacks auth check","status":"Open"}
+{"id":"AUD-002","severity":"Medium","pillar":"quality","category":"dead-code","file":"apps/web/src/views/Example.vue","lines":"30","title":"Unused helper","status":"Open"}
+{"id":"AUD-003","severity":"low","pillar":"quality","category":"dead-code","file":"apps/web/src/views/Example.vue","lines":"31","title":"Unused helper copy","status":"Duplicate"}
+{"id":"AUD-004","severity":"low","pillar":"docs","category":"stale-doc","file":"docs/example.md","lines":"5-6","title":"Stale heading","status":"Fixed"}
