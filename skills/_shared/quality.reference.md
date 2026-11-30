@@ -261,6 +261,45 @@ jq -n --arg ref "$(git rev-parse HEAD)" '{"$schema":"blitz-ratchet/1.0", ref:$re
 
 The first real `check` run computes baselines from the codebase and tightens. `auto_revert.enabled: false` switches to advisory mode (regressions still append a blocked task, nothing is reverted) for projects fighting flakiness. The `type_errors` absolute floor has no override.
 
+## Drift
+
+Per-file, per-category drift counts the ratchet tracks. Ledger: `docs/sweeps/findings.jsonl`, written only by `scripts/findings.sh`.
+
+Config: `.blitz-drift.json` at repo root; absent file falls back to `templates/drift.default.json`.
+
+| Key | Type | Meaning | Default |
+|---|---|---|---|
+| `$schema` | string | schema tag | `blitz-drift/1.0` |
+| `ds_package` | string\|null | design-system package name | `null` |
+| `components` | object | native control (`button`,`input`,`select`,`textarea`,`table`,`dialog`,`card`) to DS component name | all `null` |
+| `token_files` | string[] | files defining design tokens | `[]` |
+| `allow` | object[] | exemptions `{category?, path?, pattern?}`; `path` is a glob, `pattern` a regex | var-fallback hex, email-template hex, `data:image/` |
+| `exclude_paths` | string[] | globs never scanned | node_modules, dist, worktrees, `*.min.*` |
+| `terminology` | object | banned term to preferred term | `{}` |
+| `linters` | object | category to `eslint`\|`stylelint`; reserved, delegation not implemented | `{}` |
+| `modes` | object | category to `advisory`\|`ratchet`\|`block` | all `advisory` |
+
+### Categories
+
+- `hex`: raw color literal where a token exists.
+- `undefined-token`: `--color-*` var not defined in `token_files`.
+- `raw-control`: native button/input/select/textarea/table where `components` names a DS component.
+- `hand-rolled-card`: bespoke card markup where a DS card exists.
+- `hand-rolled-modal`: bespoke modal/dialog markup where a DS dialog exists.
+- `inline-svg-icon`: inline `<svg>` used as an icon.
+- `terminology`: banned term from `terminology` keys.
+- `todo`: TODO/FIXME without `(#n|B-n|YYYY-MM-DD)` or past its date.
+
+### Modes
+
+- `advisory`: reported only.
+- `ratchet`: check fails when any file's count for the category rises.
+- `block`: ratchet, plus refused by a future edit-time hook.
+
+### Trust
+
+Data-only. blitz never executes or evaluates values from this file; it has no command fields. Detection patterns live in `skills/_shared/check-registry.json`, not in project config.
+
 ## Definition of Done
 
 Checklist every code-producing skill and agent verifies before `tasks.sh verify` is even worth running. Registry ids in parentheses are what `check` runs against the diff.
