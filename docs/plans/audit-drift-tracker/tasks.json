@@ -1,0 +1,361 @@
+{
+  "$schema": "blitz-tasks/1.0",
+  "plan": "audit-drift-tracker",
+  "updated": "2026-11-30T04:27:58Z",
+  "tasks": [
+    {
+      "id": "T-001",
+      "title": "findings.sh core: fingerprinted ledger with add, status, rule, merge",
+      "role": "infra",
+      "files": [
+        "scripts/findings.sh",
+        "hooks/tests/findings.bats"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "bats hooks/tests/findings.bats",
+          "timeout": 120
+        },
+        {
+          "cmd": "bash scripts/findings.sh status --help >/dev/null",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'sha256sum' scripts/findings.sh",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'TODO|FIXME' scripts/findings.sh",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research §Implementation Sketch Step 1. Row shape {id,check,category,path,line,region,snippet,severity,source,status,reconcile,first_seen,last_seen,ruling}. id=F-<8 hex of sha256(check\\0path\\0ws-collapsed snippet\\0occurrence)>, never line number. Ledger docs/sweeps/findings.jsonl sorted by id, atomic write via blitz_atomic_write. merge = union by id, later last_seen wins (usable as git merge driver). Mirror scripts/tasks.sh arg style."
+    },
+    {
+      "id": "T-002",
+      "title": "findings.sh reconcile + import (generic, drift-inventory, audit-findings)",
+      "role": "infra",
+      "files": [
+        "scripts/findings.sh",
+        "hooks/tests/findings.bats",
+        "hooks/tests/fixtures/findings"
+      ],
+      "depends_on": [
+        "T-001"
+      ],
+      "verify": [
+        {
+          "cmd": "bats hooks/tests/findings.bats",
+          "timeout": 120
+        },
+        {
+          "cmd": "grep -qE 'drift-inventory' scripts/findings.sh",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'audit-findings' scripts/findings.sh",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'regression' scripts/findings.sh",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "reconcile --source S --seen hits.jsonl: open+absent->fixed, fixed+present->regression(reconcile=regression), new->reconcile=new, open+present->recurring. ruled rows never flip. import --format generic|drift-inventory|audit-findings. drift-inventory: membrik design-drift-inventory.json array {category,surface,file,line,snippet,...}; skip categories ending -sanctioned/-fine and hex-email-inline/hex-brand-asset/hex-data-uri/hex-not-colour (research §Findings). audit-findings: membrik findings.jsonl {id AUD-*,severity,pillar,category,file,lines,title,status}; keep AUD id in .origin_id, map status Duplicate/Refuted -> skip. Fixtures: 3-5 row samples, no project data beyond paths."
+    },
+    {
+      "id": "T-003",
+      "title": "Guard docs/sweeps/findings.jsonl: writable only through findings.sh",
+      "role": "infra",
+      "files": [
+        "hooks/scripts/tasks-guard.sh",
+        "hooks/tests/tasks-guard.bats",
+        "hooks/scripts/README.md"
+      ],
+      "depends_on": [
+        "T-001"
+      ],
+      "verify": [
+        {
+          "cmd": "bats hooks/tests/tasks-guard.bats",
+          "timeout": 120
+        },
+        {
+          "cmd": "grep -qE 'findings\\\\.jsonl' hooks/scripts/tasks-guard.sh",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'findings' hooks/scripts/README.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'docs/sweeps/findings.jsonl' hooks/scripts/README.md",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Extend tasks-guard.sh (fewest new files) with FINDINGS_RX '(^|[/ \"=])docs/sweeps/findings\\.jsonl'; deny Write/Edit and shell writes not via scripts/findings.sh; same BLITZ_TASKS_GUARD_OFF switch. docs/solutions/directory-residual-fixes.md: allow-list the writer, don't deny-list spellings; one bats case per write route."
+    },
+    {
+      "id": "T-004",
+      "title": "Data-only .blitz-drift.json schema + templates/drift.default.json",
+      "role": "infra",
+      "files": [
+        "templates/drift.default.json",
+        "skills/_shared/quality.reference.md"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "jq -e '.modes and .allow and .components' templates/drift.default.json",
+          "timeout": 10
+        },
+        {
+          "cmd": "! jq -e '[..|objects|keys[]]|map(select(test(\"cmd|command|exec\")))|length>0' templates/drift.default.json",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE '^## Drift|^### Drift' skills/_shared/quality.reference.md",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Keys: ds_package, components{button,input,select,textarea,table,dialog,card}, token_files[], allow[{category?,path?,pattern?}], terminology{from:to}, linters{category:eslint|stylelint}, modes{category: advisory|ratchet|block} default advisory (user ruling). No command fields (security.reference.md: never parse-execute project config). Document under quality.reference.md new §Drift."
+    },
+    {
+      "id": "T-005",
+      "title": "Registry drift rows with drift_category field",
+      "role": "infra",
+      "files": [
+        "skills/_shared/check-registry.json",
+        "hooks/scripts/check-registry-validate.sh",
+        "hooks/tests/check-registry-validate.bats"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "bash hooks/scripts/check-registry-validate.sh </dev/null",
+          "timeout": 60
+        },
+        {
+          "cmd": "test $(jq '[.checks[]|select(.drift_category)]|length' skills/_shared/check-registry.json) -ge 9",
+          "timeout": 10
+        },
+        {
+          "cmd": "jq -e '.checks[]|select(.id==\"todo-untracked\")' skills/_shared/check-registry.json >/dev/null",
+          "timeout": 10
+        },
+        {
+          "cmd": "bats hooks/tests/check-registry-validate.bats",
+          "timeout": 120
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "New field drift_category in field_contract. Tag design-raw-color-literal as hex. New deterministic advisory rows: design-raw-control (raw <button>/<input>/<select>/<textarea>/<table> in template), design-hand-rolled-card, design-hand-rolled-modal, design-inline-svg-icon, design-undefined-token, copy-terminology-drift, todo-untracked (TODO|FIXME without (#n|B-n|YYYY-MM-DD)), todo-expired. Recompute detector_count; validator checks drift_category in an allowed enum."
+    },
+    {
+      "id": "T-006",
+      "title": "drift-scan.sh: region-aware scan emitting generic hits + per-file counts",
+      "role": "infra",
+      "files": [
+        "scripts/drift-scan.sh",
+        "hooks/tests/drift-scan.bats",
+        "hooks/tests/fixtures/drift"
+      ],
+      "depends_on": [
+        "T-004",
+        "T-005"
+      ],
+      "verify": [
+        {
+          "cmd": "bats hooks/tests/drift-scan.bats",
+          "timeout": 180
+        },
+        {
+          "cmd": "grep -q 'git ls-files' scripts/drift-scan.sh",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE '\\bfind \\.' scripts/drift-scan.sh",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Inputs: registry rows with drift_category, .blitz-drift.json (else templates default), targets from git ls-files (never find: worktree copies, membrik prompt ground rule 2). SFC split into template/script/style with awk; strip comments; apply design.exclude + allow (var(--x,#hex) fallbacks excluded, membrik inventory §1.2). Output generic jsonl (findings.sh import --format generic) and {category:{total,by_file}} JSON. Patterns come only from blitz's registry, never from project config."
+    },
+    {
+      "id": "T-007",
+      "title": "Ratchet blitz-ratchet/1.1 drift section + check §4.1 per-file drift gate",
+      "role": "infra",
+      "files": [
+        "skills/_shared/quality.reference.md",
+        "skills/check/references/main.md",
+        "skills/check/SKILL.md"
+      ],
+      "depends_on": [
+        "T-002",
+        "T-006"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'blitz-ratchet/1.1' skills/_shared/quality.reference.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'scripts/drift-scan.sh' skills/check/references/main.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'scripts/findings.sh' skills/check/SKILL.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "bash hooks/scripts/skill-frontmatter-validate.sh --all </dev/null",
+          "timeout": 120
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "ratchet.json drift.<category>.{total,by_file,max_allowed,mode}; 1.0 migrates in place. check §4.1: run drift-scan, findings.sh reconcile --source registry; any by_file increase -> FAIL only when mode ratchet|block, else P3 advisory in check-report (user ruling: advisory default). Grants: Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/findings.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/drift-scan.sh *)."
+    },
+    {
+      "id": "T-008",
+      "title": "Wire audit + todo into the ledger; loop.md artifact row",
+      "role": "infra",
+      "files": [
+        "skills/audit/SKILL.md",
+        "skills/todo/SKILL.md",
+        "skills/_shared/loop.md"
+      ],
+      "depends_on": [
+        "T-002"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'scripts/findings.sh' skills/audit/SKILL.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'scripts/findings.sh' skills/todo/SKILL.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'docs/sweeps/findings.jsonl' skills/_shared/loop.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "bash hooks/scripts/skill-frontmatter-validate.sh --all </dev/null",
+          "timeout": 120
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "audit Phase 2 aggregation -> findings.sh add --source audit; Phase 0 prior-audit lookup replaced by findings.sh status/reconcile. todo check -> findings.sh add --source todo, require TODO(#n|B-n|YYYY-MM-DD). loop.md artifact table: docs/sweeps/findings.jsonl tracked, writer findings.sh. Keep SKILL bodies under 500 lines/15KB; overflow to references."
+    },
+    {
+      "id": "T-009",
+      "title": "ui-audit and browse emit page findings to the ledger",
+      "role": "infra",
+      "files": [
+        "skills/ui-audit/SKILL.md",
+        "skills/browse/SKILL.md"
+      ],
+      "depends_on": [
+        "T-002"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'scripts/findings.sh' skills/ui-audit/SKILL.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'scripts/findings.sh' skills/browse/SKILL.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "bash hooks/scripts/skill-frontmatter-validate.sh --all </dev/null",
+          "timeout": 120
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "findings.sh add --source page; check=<invariant|classification id>, path=route, snippet=selector-or-label (research Q6). Grants as T-007."
+    },
+    {
+      "id": "T-010",
+      "title": "CHANGELOG + full local CI pass",
+      "role": "test",
+      "files": [
+        "CHANGELOG.md"
+      ],
+      "depends_on": [
+        "T-003",
+        "T-007",
+        "T-008",
+        "T-009"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qiE 'findings ledger|findings.sh' CHANGELOG.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "bash scripts/ci-local.sh </dev/null",
+          "timeout": 600
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Unreleased entry: findings ledger, drift rows, drift-scan, ratchet 1.1. No numeric component counts in prose. ci-local.sh runs every CI gate (CLAUDE.md)."
+    }
+  ]
+}

@@ -48,3 +48,4 @@ Ruling: defer; mailbox line-count cap is hardening outside the six outcomes, car
 Ruling: scope; maintainer instructed removal of the two base-level launchers, spec outcome added (T-019)
 ## 2026-11-28T17:50:49Z check PASS check-report.md
 Ruling: cannot-verify; ui-audit live cookie restore, directory scanner verdict and BSD portability are manual steps under spec.md Verification, not blockers
+Ruling: escalate; T-005 blocked hard_spec with no verify history after descope ruling; a human must close it (spec status done, or an explicit tasks.sh resolution) before the loop can reach audit-drift-tracker
