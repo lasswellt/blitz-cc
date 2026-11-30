@@ -1,2 +1,6 @@
 ## 2026-11-30T04:28:41Z plan created
 Ruling: class=architectural tasks=10; new ledger subsystem across scripts, guard hook, registry and five skills; scope = research steps 1–2, advisory default, import generic + drift-inventory + audit-findings (user interview).
+## 2026-11-30T04:35:23Z build T-001 start (attempt 1)
+## 2026-11-30T04:37:49Z verify T-001 ok=true
+Ruling: defer; F-<8 hex> ids are 32-bit, fine at ~5k rows (membrik scale), widen before ledgers near 10^4-10^5 rows (T-001, round 0)
+Ruling: environment; bare bats (mise shim) fails under node@26, verify ran with node@24 bin first on PATH; same bats 1.13.0 (T-001)
