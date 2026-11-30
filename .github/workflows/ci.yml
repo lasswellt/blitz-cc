@@ -17,6 +17,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          # Full history: hooks/tests/block-destructive-git-parity.bats reads the guard
+          # at a pinned older commit (git show <ref>:path), absent from a shallow clone.
+          fetch-depth: 0
 
       - name: Tooling versions
         run: jq --version && python3 --version && node --version && bash --version | head -1
