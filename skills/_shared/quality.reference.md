@@ -311,9 +311,11 @@ Config: `.blitz-drift.json` at repo root; absent file falls back to `templates/d
 
 - `hex`: raw color literal where a token exists.
 - `undefined-token`: `--color-*` var not defined in `token_files`.
-- `raw-control`: native button/input/select/textarea/table where `components` names a DS component.
-- `hand-rolled-card`: bespoke card markup where a DS card exists.
-- `hand-rolled-modal`: bespoke modal/dialog markup where a DS dialog exists.
+- `raw-control`: native button/input/select/textarea/table, counted per tag only when `components.<tag>` names a DS component.
+- `hand-rolled-card`: bespoke card markup, counted only when `components.card` is set.
+- `hand-rolled-modal`: bespoke modal/dialog markup, counted only when `components.dialog` is set.
+
+A gated category with nothing configured reports `"skipped": "no components configured"` in its counts entry, as `undefined-token` reports `"no token_files"`; skipped is not zero drift.
 - `inline-svg-icon`: inline `<svg>` used as an icon.
 - `terminology`: banned term from `terminology` keys.
 - `todo`: TODO/FIXME without `(#n|B-n|YYYY-MM-DD)` or past its date.

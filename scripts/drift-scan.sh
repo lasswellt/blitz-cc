@@ -261,6 +261,13 @@ jq -n -R "$G2R"'
   | map(select(.check != "todo-untracked" or (.text | test($todoex) | not)))
   | map(select(.check != "todo-expired" or
         ([.text | match("\\b(TODO|FIXME)\\(([0-9]{4}-[0-9]{2}-[0-9]{2})\\)"; "g").captures[1].string] | any(.[]; . < $today))))
+  | (($cfg.components // {}) | if type == "object" then . else {} end) as $comp
+  | ($comp | map_values(select(type == "string" and length > 0))) as $set
+  | map(select((.category != "hand-rolled-card" or ($set.card != null)) and (.category != "hand-rolled-modal" or ($set.dialog != null))))
+  | map(if .category == "raw-control" then
+        . as $h | [($h.stripped // $h.text) | match("<(button|input|select|textarea|table)\\b"; "g").captures[0].string]
+        | map(select($set[.] != null)) | .[] | $h
+      else . end)
   | map(if .category == "terminology" then
         . as $h | $terms[] | select(. as $k | $h.text | test("(?<![A-Za-z0-9_])" + ($k | esc) + "(?![A-Za-z0-9_])")) | $h
       else . end)
@@ -295,6 +302,9 @@ jq -S -n --slurpfile h "$TMP/hits.json" --argjson cfg "$CFG" --arg root "$ROOT" 
         | ($hits | map(select(.category == $c))) as $r
         | {key: $c, value: ({total: ($r | length),
                              by_file: ($r | group_by(.path) | map({key: .[0].path, value: length}) | from_entries)}
-             + (if $c == "undefined-token" and $ntok == 0 then {skipped: "no token_files"} else {} end))})
+             + (if $c == "undefined-token" and $ntok == 0 then {skipped: "no token_files"} else {} end)
+             + (if ({"raw-control": ["button","input","select","textarea","table"], "hand-rolled-card": ["card"], "hand-rolled-modal": ["dialog"]}[$c]) as $need
+                   | $need != null and (($need | map(. as $k | (($cfg.components // {}) | if type == "object" then .[$k] else null end) | type == "string" and length > 0) | any) | not)
+                then {skipped: "no components configured"} else {} end))})
         | from_entries) }' > "$TMP/counts.json"
 if [ -n "$COUNTS_OUT" ]; then write_out "$COUNTS_OUT" < "$TMP/counts.json"; else cat "$TMP/counts.json"; fi

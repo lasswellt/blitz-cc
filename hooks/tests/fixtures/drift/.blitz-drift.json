@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-drift/1.0",
   "ds_package": "@acme/ui",
-  "components": {},
+  "components": { "button": "AcmeButton", "card": "AcmeCard", "dialog": "AcmeDialog" },
   "token_files": ["tokens.css"],
   "allow": [
     { "category": "hex", "pattern": "var\\(--[A-Za-z0-9_-]+,\\s*#" },

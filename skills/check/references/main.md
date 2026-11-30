@@ -501,7 +501,10 @@ Drift (per-file, advisory unless `.blitz-drift.json` sets `ratchet|block`):
 
 ```bash
 # repo/plan scope: whole tree. Diff scope: append "-- <changed paths>" to the scan.
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/drift-scan.sh" --hits "${SESSION_TMP_DIR}/drift-hits.jsonl" > "${SESSION_TMP_DIR}/drift-counts.json"
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/drift-scan.sh" --hits "${SESSION_TMP_DIR}/drift-hits.jsonl" > "${SESSION_TMP_DIR}/drift-counts.json" \
+  || { echo "[check] drift-scan failed (exit $?): drift lane error, no reconcile"; DRIFT_OK=0; }
+# A failed scan leaves no hits file; reconciling an empty seen set would mark every open row fixed.
+# Run the block below only when DRIFT_OK is unset, and record the drift lane as `error` (never pass) otherwise.
 # repo/plan scope ONLY: a diff-scope (or --category) scan fed to reconcile marks every unscanned row fixed.
 # todo hits reconcile under the todo skill's source; ids ignore source, so one TODO has one owner.
 jq -c 'select(.category == "todo")' "${SESSION_TMP_DIR}/drift-hits.jsonl" > "${SESSION_TMP_DIR}/drift-hits-todo.jsonl"

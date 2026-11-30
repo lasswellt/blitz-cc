@@ -149,3 +149,21 @@ total() { jq -r --arg c "$1" '.categories[$c].total' <<<"$output"; }
   run bash "$SCAN" --category raw-control
   [ "$(jq -r '.categories["raw-control"].by_file["Cmt2.vue"] // 0' <<<"$output")" = 0 ]
 }
+
+@test "default config (no components) skips raw-control, card and modal with a marker" {
+  run bash "$SCAN" --config "$HOOKS_DIR/../../templates/drift.default.json"
+  [ "$status" -eq 0 ]
+  [ "$(total raw-control)" = 0 ]
+  [ "$(jq -r '.categories["raw-control"].skipped' <<<"$output")" = "no components configured" ]
+  [ "$(total hand-rolled-card)" = 0 ]
+  [ "$(jq -r '.categories["hand-rolled-modal"].skipped' <<<"$output")" = "no components configured" ]
+  [ "$(jq -r '.categories["inline-svg-icon"].skipped // "none"' <<<"$output")" = none ]
+}
+
+@test "raw-control counts only tags whose component is configured" {
+  printf '<template>\n  <button>a</button>\n  <input>\n</template>\n' > "$FAKE_REPO/Two.vue"
+  (cd "$FAKE_REPO" && git add -A)
+  run bash "$SCAN" --category raw-control
+  [ "$(jq -r '.categories["raw-control"].by_file["Two.vue"]' <<<"$output")" = 1 ]
+  [ "$(jq -r '.categories["raw-control"] | has("skipped")' <<<"$output")" = false ]
+}

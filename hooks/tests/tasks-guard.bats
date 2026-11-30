@@ -156,3 +156,25 @@ sub_tool_input() {  # sub_tool_input <command>: a Bash payload from a blitz:dev 
 @test "findings: BLITZ_TASKS_GUARD_OFF=1 allows a Write" {
   BLITZ_TASKS_GUARD_OFF=1 assert_allows "tasks-guard.sh" "$(fake_edit_input "docs/sweeps/findings.jsonl" Write)"
 }
+
+@test "findings: allows commands naming only look-alike files or read-only ledger checks" {
+  assert_allows "tasks-guard.sh" "$(fake_tool_input 'WORKER_OUT="${SESSION_TMP_DIR}/heuristic-color-findings.jsonl"')"
+  assert_allows "tasks-guard.sh" "$(fake_tool_input 'cat > /tmp/s/heuristic-color-findings.jsonl <<EOF')"
+  assert_allows "tasks-guard.sh" "$(fake_tool_input 'jq -c . /tmp/run/heuristic-a11y-findings.jsonl > /tmp/merged.jsonl')"
+  assert_allows "tasks-guard.sh" "$(fake_tool_input 'ls docs/sweeps/findings.jsonl')"
+  assert_allows "tasks-guard.sh" "$(fake_tool_input 'test -f docs/sweeps/findings.jsonl')"
+}
+
+@test "findings: blocks obfuscated names and directory-level git or write routes" {
+  assert_blocks "tasks-guard.sh" "$(fake_tool_input 'mv /tmp/x docs/sweeps/findings.json""l')"
+  assert_blocks "tasks-guard.sh" "$(fake_tool_input 'echo x >> docs/sweeps/findings\.jsonl')"
+  assert_blocks "tasks-guard.sh" "$(fake_tool_input 'git checkout HEAD~1 -- docs/sweeps/')"
+  assert_blocks "tasks-guard.sh" "$(fake_tool_input 'git restore docs/sweeps')"
+}
+
+@test "findings: other docs/sweeps files (ratchet.json) keep tmp + mv and git restore" {
+  assert_allows "tasks-guard.sh" "$(fake_tool_input 'jq . docs/sweeps/ratchet.json > /tmp/r && mv /tmp/r docs/sweeps/ratchet.json')"
+  assert_allows "tasks-guard.sh" "$(fake_tool_input 'git restore docs/sweeps/ratchet.json')"
+  assert_blocks "tasks-guard.sh" "$(fake_tool_input 'git restore docs/sweeps/findings.jsonl')"
+  assert_blocks "tasks-guard.sh" "$(fake_tool_input 'rm docs/sweeps/findings.jsonl')"
+}

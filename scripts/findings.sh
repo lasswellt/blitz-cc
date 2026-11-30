@@ -81,7 +81,7 @@ compute_ids() {
                 | .c[$k] = $n + 1
                 | .o += [$r + {occ: $n}]) | .o[]' > "$prep" 2>"$err" \
     || die "bad input rows ($(head -n1 "$err"))"
-  if command -v perl >/dev/null 2>&1 && perl -MDigest::SHA=sha256_hex -e1 2>/dev/null; then
+  if [ -z "${BLITZ_FINDINGS_NO_PERL:-}" ] && command -v perl >/dev/null 2>&1 && perl -MDigest::SHA=sha256_hex -e1 2>/dev/null; then
     # one jq + one perl process; hash input stays check NUL path NUL norm NUL occ
     jq -j '[.check,.path,.norm,(.occ|tostring)] | map(. + "\u0000") | join("")' "$prep" \
       | perl -MDigest::SHA=sha256_hex -e '
@@ -92,12 +92,13 @@ compute_ids() {
             print "\"F-", substr(sha256_hex(join("\0", @f)), 0, 8), "\"\n";
           }' > "$ids"
   else
-    local check path norm occ hex
+    # fallback: one jq per row emits the raw bytes (no TSV escaping), same bytes as the perl path
+    local hex line
     : > "$ids"
-    while IFS=$'\t' read -r check path norm occ; do
-      hex=$(printf '%s\0%s\0%s\0%s' "$check" "$path" "$norm" "$occ" | sha256 | cut -c1-8)
-      jq -n --arg id "F-$hex" '$id' >> "$ids"
-    done < <(jq -r '[.check,.path,.norm,.occ] | @tsv' "$prep")
+    while IFS= read -r line; do
+      hex=$(printf '%s' "$line" | jq -j '.check, "\u0000", .path, "\u0000", .norm, "\u0000", (.occ|tostring)' | sha256 | cut -c1-8)
+      printf '"F-%s"\n' "$hex" >> "$ids"
+    done < <(jq -c '.' "$prep")
   fi
 }
 

@@ -89,17 +89,29 @@ norm_path() {
 findings_cmd_blocked() {
   local cmd seg cdsweeps=0 wr rd gt
   local writer_rx='^((bash|sh)[[:space:]]+)?[^[:space:]]*scripts/findings\.sh([[:space:]]|$)'
-  local read_rx='^(cat|head|tail|wc|less|grep|rg|jq)[[:space:]]'
+  local read_rx='^(cat|head|tail|wc|less|grep|rg|jq|ls|test|\[|stat|file|diff|cmp)[[:space:]]'
+  # The ledger is named only when findings.jsonl is a whole path component.
+  local ledger_rx='(^|[/[:space:]"'"'"'=(])findings\.jsonl'
+  local gitdestr_rx='^git([[:space:]]+-[^[:space:]]+)*[[:space:]]+(checkout|restore|stash|reset|clean|rm|mv)([[:space:]]|$)'
+  local dirname_rx='docs/sweeps/?([[:space:]]|$)'
+  local dirwr_rx='(^|[^[:alnum:]_])tee([^[:alnum:]_]|$)|(^|[[:space:]])(mv|cp|dd|install|rsync|ln)[[:space:]]|(perl|sed)[[:space:]].*(-[a-zA-Z]*i|--in-place)'
   local git_rx='^git([[:space:]]+-[^[:space:]]+)*[[:space:]]+(add|diff|log|show|status|blame|commit|ls-files)([[:space:]]|$)'
   local cd_rx='^(cd|pushd)[[:space:]].*docs/sweeps'
   local wr_rx='>|(^|[^[:alnum:]_])tee([^[:alnum:]_]|$)|(^|[[:space:]])(mv|cp|dd|install|rsync)[[:space:]]|(perl|sed)[[:space:]].*(-[a-zA-Z]*i|--in-place)'
-  cmd=$(printf '%s' "$1" | sed -E 's/[0-9]*>&[0-9-]+//g; s/&>[[:space:]]*\/dev\/null([[:space:]]|$)/ /g; s/[0-9]*>[[:space:]]*\/dev\/null([[:space:]]|$)/ /g' | tr ';&|' '\n\n\n')
+  # Normalized copy: quote characters and backslashes removed (superset match on spellings
+  # such as findings.json""l or findings\.jsonl).
+  cmd=$(printf '%s' "$1" | tr -d "\"'\\\\" | sed -E 's/[0-9]*>&[0-9-]+//g; s/&>[[:space:]]*\/dev\/null([[:space:]]|$)/ /g; s/[0-9]*>[[:space:]]*\/dev\/null([[:space:]]|$)/ /g' | tr ';&|' '\n\n\n')
   while IFS= read -r seg || [ -n "$seg" ]; do
     seg="${seg#"${seg%%[![:space:]]*}"}"
     [ -z "$seg" ] && continue
     if [[ "$seg" =~ $cd_rx ]]; then cdsweeps=1; continue; fi
     if [ "$cdsweeps" = 1 ] && [[ "$seg" =~ $wr_rx ]]; then return 0; fi
-    [[ "$seg" == *findings.jsonl* ]] || continue
+    # Destructive git / rm / mv on the sweeps directory itself or on the ledger. Other files
+    # in docs/sweeps (ratchet.json, written by tmp + mv) are not the ledger and stay allowed.
+    if [[ "$seg" =~ $gitdestr_rx || "$seg" =~ ^(rm|mv)[[:space:]] ]] && [[ "$seg" =~ $dirname_rx || "$seg" =~ $ledger_rx ]]; then return 0; fi
+    if [ "$cdsweeps" = 1 ] && [[ "$seg" =~ $gitdestr_rx ]]; then return 0; fi
+    if [[ ! "$seg" =~ $writer_rx ]] && [[ "$seg" =~ $dirname_rx ]] && [[ "$seg" =~ $dirwr_rx ]]; then return 0; fi
+    [[ "$seg" =~ $ledger_rx ]] || continue
     gt=0; [[ "$seg" == *'>'* || "$seg" == *'$('* || "$seg" == *'`'* ]] && gt=1
     if [[ "$seg" =~ $writer_rx ]]; then
       [ "$gt" = 0 ] && continue

@@ -202,12 +202,33 @@ field() { jq -r --arg c "$1" --arg f "$2" 'select(.check==$c) | .[$f]' "$BLITZ_F
   [ "$(jq -r 'select(.snippet=="dup")|.id' "$BLITZ_FINDINGS_FILE" | paste -sd,)" = "F-de3ac32e,F-f593e470" ]
 }
 
+@test "no-perl fallback yields the same ids as the perl path" {
+  jq -nc '{check:"c",path:"p\\q.sh",snippet:"a\\nb \\\\ c"},
+          {check:"c",path:"p\tq",snippet:"x\ty\\tz"},
+          {check:"c",path:"u.sh",snippet:"caf\u00e9 \u2603 \ud83d\ude00"},
+          {check:"c",path:"e.sh",snippet:""},
+          {check:"c",path:"e.sh",snippet:""}' > "$FAKE_REPO/rows.jsonl"
+  bash "$F" add --source s --rows "$FAKE_REPO/rows.jsonl"
+  a=$(ids | paste -sd,)
+  rm "$BLITZ_FINDINGS_FILE"
+  BLITZ_FINDINGS_NO_PERL=1 bash "$F" add --source s --rows "$FAKE_REPO/rows.jsonl"
+  b=$(ids | paste -sd,)
+  [ -n "$a" ] && [ "$a" = "$b" ]
+  [ "$(printf '%s' "$a" | tr ',' '\n' | wc -l)" -eq 4 ]
+}
+
 @test "add of 2000 rows finishes in under 5s" {
   jq -nc 'range(0;2000) | {check:"c1", path:"p\(. % 50).sh", snippet:"snippet number \(.)"}' > "$FAKE_REPO/rows.jsonl"
   start=$SECONDS
   bash "$F" add --source s --rows "$FAKE_REPO/rows.jsonl"
   [ $((SECONDS - start)) -lt 5 ]
   [ "$(wc -l < "$BLITZ_FINDINGS_FILE")" -eq 2000 ]
+}
+
+@test "no-perl fallback handles 300 rows" {
+  jq -nc 'range(0;300) | {check:"c1", path:"p\(. % 20).sh", snippet:"snippet number \(.)"}' > "$FAKE_REPO/rows.jsonl"
+  BLITZ_FINDINGS_NO_PERL=1 bash "$F" add --source s --rows "$FAKE_REPO/rows.jsonl"
+  [ "$(wc -l < "$BLITZ_FINDINGS_FILE")" -eq 300 ]
 }
 
 merge_pair() {  # merge_pair <a-file> <b-file>
