@@ -84,3 +84,45 @@ sub_tool_input() {  # sub_tool_input <command>: a Bash payload from a blitz:dev 
   assert_allows "tasks-guard.sh" "$(sub_tool_input "bash scripts/tasks.sh verify demo T-001")"
   assert_allows "tasks-guard.sh" "$(sub_edit_input "docs/plans/demo/spec.md" Edit)"
 }
+
+# ---------------------------------------------------------------------------
+# docs/sweeps/findings.jsonl is written only by scripts/findings.sh: one case per write route.
+# ---------------------------------------------------------------------------
+
+@test "findings: blocks Write and Edit" {
+  assert_blocks "tasks-guard.sh" "$(fake_edit_input "$FAKE_REPO/docs/sweeps/findings.jsonl" Write)"
+  assert_blocks "tasks-guard.sh" "$(fake_edit_input "docs/sweeps/findings.jsonl" Edit)"
+}
+
+@test "findings: blocks redirect >" {
+  assert_blocks "tasks-guard.sh" "$(fake_tool_input "echo x > docs/sweeps/findings.jsonl")"
+}
+
+@test "findings: blocks append >>" {
+  assert_blocks "tasks-guard.sh" "$(fake_tool_input "echo x >> docs/sweeps/findings.jsonl")"
+}
+
+@test "findings: blocks sed -i" {
+  assert_blocks "tasks-guard.sh" "$(fake_tool_input "sed -i 's/a/b/' docs/sweeps/findings.jsonl")"
+}
+
+@test "findings: blocks tee" {
+  assert_blocks "tasks-guard.sh" "$(fake_tool_input "echo x | tee docs/sweeps/findings.jsonl")"
+}
+
+@test "findings: blocks mv over the ledger" {
+  assert_blocks "tasks-guard.sh" "$(fake_tool_input "mv tmp docs/sweeps/findings.jsonl")"
+}
+
+@test "findings: blocks a redirect paired with a findings.sh call" {
+  assert_blocks "tasks-guard.sh" "$(fake_tool_input "bash scripts/findings.sh status; echo x > docs/sweeps/findings.jsonl")"
+}
+
+@test "findings: allows the writer and reads" {
+  assert_allows "tasks-guard.sh" "$(fake_tool_input "bash scripts/findings.sh add --source s --rows r.jsonl")"
+  assert_allows "tasks-guard.sh" "$(fake_tool_input "jq . docs/sweeps/findings.jsonl")"
+}
+
+@test "findings: BLITZ_TASKS_GUARD_OFF=1 allows a Write" {
+  BLITZ_TASKS_GUARD_OFF=1 assert_allows "tasks-guard.sh" "$(fake_edit_input "docs/sweeps/findings.jsonl" Write)"
+}
