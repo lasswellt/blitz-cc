@@ -19,3 +19,7 @@ Ruling: defer; carried to T-006: raw-control/card/modal rows also hit the design
 ## 2026-11-30T05:02:14Z verify T-006 ok=true (fix round 1 dedeec0)
 Ruling: evidence; membrik apps/web+packages/ui scan 1.7s: inline-svg 885 (lint:ui 872), raw-control 1864 (inventory ~1806), modal 37 (inventory 40 incl sanctioned), undefined-token 0 (= lint-color-tokens --strict green), hex 583 after token_files exclusion (T-006)
 Ruling: defer; hand-rolled-card 274 vs inventory 1048: registry pattern needs class= on the tag line, misses multi-line attrs and :class bindings; advisory, tune in the follow-up hook plan (T-006)
+## 2026-11-30T05:04:12Z build T-007 start (attempt 1)
+## 2026-11-30T05:06:08Z verify T-007 ok=true
+Ruling: evidence; documented ratchet:drift verify-cmd exercised on membrik SocialPreview.vue (hex=12): max 12 rc0, max 11 rc1 (T-007)
+Ruling: constraint; skills/check/SKILL.md body now at the 15000B cap; further check edits go to references/main.md only (T-007)
