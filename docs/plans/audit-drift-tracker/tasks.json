@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "audit-drift-tracker",
-  "updated": "2026-11-30T06:15:23Z",
+  "updated": "2026-11-30T06:20:37Z",
   "tasks": [
     {
       "id": "T-001",
@@ -35,7 +35,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-11-30T05:59:06Z",
+        "ts": "2026-11-30T06:17:09Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -43,30 +43,30 @@
           {
             "cmd": "bats hooks/tests/findings.bats",
             "exit": 0,
-            "duration_ms": 2842,
+            "duration_ms": 2858,
             "tail": "1..21\nok 1 same snippet at a different line keeps the id\nok 2 whitespace-collapse equivalence\nok 3 occurrence index distinguishes duplicate snippets in one file\nok 4 add upserts: keeps first_seen, bumps last_seen, no duplicate\nok 5 ledger stays sorted by id\nok 6 rule sets status=ruled and ruling; unknown id exits 3; ruled survives re-add\nok 7 merge unions by id, later last_seen wins (3-arg driver and 2-arg stdout)\nok 8 status --by category prints counts\nok 9 status --help exits 0\nok 10 reconcile: new, recurring, regression, fixed transitions\nok 11 reconcile: ruled rows never flip; other sources untouched\nok 12 import drift-inventory skips sanctioned and non-colour categories\nok 13 import audit-findings skips Duplicate, keeps origin id\nok 14 import generic uses source import\nok 15 import unknown format exits 2\nok 16 import is idempotent\nok 17 ids are unchanged versus the documented fingerprint contract\nok 18 no-perl fallback yields the same ids as the perl path\nok 19 add of 2000 rows finishes in under 5s\nok 20 no-perl fallback handles 300 rows\nok 21 merge keeps a ruled row over a newer open row, both directions",
-            "recorded_at": "2026-11-30T05:59:06Z"
+            "recorded_at": "2026-11-30T06:17:09Z"
           },
           {
             "cmd": "bash scripts/findings.sh status --help >/dev/null",
             "exit": 0,
             "duration_ms": 11,
             "tail": "",
-            "recorded_at": "2026-11-30T05:59:06Z"
+            "recorded_at": "2026-11-30T06:17:09Z"
           },
           {
             "cmd": "grep -qE 'sha256sum' scripts/findings.sh",
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-11-30T05:59:06Z"
+            "recorded_at": "2026-11-30T06:17:09Z"
           },
           {
             "cmd": "! grep -nE 'TODO|FIXME' scripts/findings.sh",
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-11-30T05:59:06Z"
+            "recorded_at": "2026-11-30T06:17:09Z"
           }
         ]
       },
@@ -108,7 +108,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-11-30T05:59:09Z",
+        "ts": "2026-11-30T06:17:12Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -116,30 +116,30 @@
           {
             "cmd": "bats hooks/tests/findings.bats",
             "exit": 0,
-            "duration_ms": 2829,
+            "duration_ms": 2855,
             "tail": "1..21\nok 1 same snippet at a different line keeps the id\nok 2 whitespace-collapse equivalence\nok 3 occurrence index distinguishes duplicate snippets in one file\nok 4 add upserts: keeps first_seen, bumps last_seen, no duplicate\nok 5 ledger stays sorted by id\nok 6 rule sets status=ruled and ruling; unknown id exits 3; ruled survives re-add\nok 7 merge unions by id, later last_seen wins (3-arg driver and 2-arg stdout)\nok 8 status --by category prints counts\nok 9 status --help exits 0\nok 10 reconcile: new, recurring, regression, fixed transitions\nok 11 reconcile: ruled rows never flip; other sources untouched\nok 12 import drift-inventory skips sanctioned and non-colour categories\nok 13 import audit-findings skips Duplicate, keeps origin id\nok 14 import generic uses source import\nok 15 import unknown format exits 2\nok 16 import is idempotent\nok 17 ids are unchanged versus the documented fingerprint contract\nok 18 no-perl fallback yields the same ids as the perl path\nok 19 add of 2000 rows finishes in under 5s\nok 20 no-perl fallback handles 300 rows\nok 21 merge keeps a ruled row over a newer open row, both directions",
-            "recorded_at": "2026-11-30T05:59:09Z"
+            "recorded_at": "2026-11-30T06:17:12Z"
           },
           {
             "cmd": "grep -qE 'drift-inventory' scripts/findings.sh",
             "exit": 0,
-            "duration_ms": 6,
+            "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-11-30T05:59:09Z"
+            "recorded_at": "2026-11-30T06:17:12Z"
           },
           {
             "cmd": "grep -qE 'audit-findings' scripts/findings.sh",
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-11-30T05:59:09Z"
+            "recorded_at": "2026-11-30T06:17:12Z"
           },
           {
             "cmd": "grep -qE 'regression' scripts/findings.sh",
             "exit": 0,
             "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-11-30T05:59:09Z"
+            "recorded_at": "2026-11-30T06:17:12Z"
           }
         ]
       },
@@ -181,7 +181,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-11-30T05:59:12Z",
+        "ts": "2026-11-30T06:17:15Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -189,30 +189,30 @@
           {
             "cmd": "bats hooks/tests/tasks-guard.bats",
             "exit": 0,
-            "duration_ms": 2807,
+            "duration_ms": 2831,
             "tail": "1..26\nok 1 blocks Write to a plan's tasks.json\nok 2 blocks Edit to a plan's tasks.json\nok 3 allows edits to spec.md and progress.md\nok 4 blocks shell redirection and sed -i into tasks.json\nok 5 allows reads and the canonical writer\nok 6 BLITZ_TASKS_GUARD_OFF=1 disables the guard\nok 7 still blocks in a consumer project without .claude-plugin/ (no fail-open)\nok 8 subagent: blocks Write, Edit and NotebookEdit to progress.md and logs the agent type\nok 9 subagent: blocks shell writes to progress.md, allows reads and git add\nok 10 main conversation (no agent_type) keeps editing progress.md\nok 11 subagent: tasks.json behaviour is unchanged (writes blocked, reads and tasks.sh allowed)\nok 12 findings: blocks Write and Edit\nok 13 findings: blocks redirect >\nok 14 findings: blocks append >>\nok 15 findings: blocks sed -i\nok 16 findings: blocks tee\nok 17 findings: blocks mv over the ledger\nok 18 findings: blocks a redirect paired with a findings.sh call\nok 19 findings: allows the writer and reads\nok 20 findings: blocks bypass spellings (cd, dd, install, rsync, perl, .., //, variable, ln, git checkout)\nok 21 findings: blocks Write with a non-canonical path\nok 22 findings: allows git add/commit and a read piped to a redirect elsewhere\nok 23 findings: BLITZ_TASKS_GUARD_OFF=1 allows a Write\nok 24 findings: allows commands naming only look-alike files or read-only ledger checks\nok 25 findings: blocks obfuscated names and directory-level git or write routes\nok 26 findings: other docs/sweeps files (ratchet.json) keep tmp + mv and git restore",
-            "recorded_at": "2026-11-30T05:59:12Z"
+            "recorded_at": "2026-11-30T06:17:15Z"
           },
           {
             "cmd": "grep -qE 'findings\\\\.jsonl' hooks/scripts/tasks-guard.sh",
             "exit": 0,
-            "duration_ms": 4,
+            "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-11-30T05:59:12Z"
+            "recorded_at": "2026-11-30T06:17:15Z"
           },
           {
             "cmd": "grep -q 'findings' hooks/scripts/README.md",
             "exit": 0,
-            "duration_ms": 5,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-11-30T05:59:12Z"
+            "recorded_at": "2026-11-30T06:17:15Z"
           },
           {
             "cmd": "grep -q 'docs/sweeps/findings.jsonl' hooks/scripts/README.md",
             "exit": 0,
-            "duration_ms": 3,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-11-30T05:59:12Z"
+            "recorded_at": "2026-11-30T06:17:15Z"
           }
         ]
       },
@@ -247,7 +247,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-11-30T05:59:12Z",
+        "ts": "2026-11-30T06:17:15Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -255,23 +255,23 @@
           {
             "cmd": "jq -e '.modes and .allow and .components' templates/drift.default.json",
             "exit": 0,
-            "duration_ms": 5,
+            "duration_ms": 6,
             "tail": "true",
-            "recorded_at": "2026-11-30T05:59:12Z"
+            "recorded_at": "2026-11-30T06:17:15Z"
           },
           {
             "cmd": "! jq -e '[..|objects|keys[]]|map(select(test(\"cmd|command|exec\")))|length>0' templates/drift.default.json",
             "exit": 0,
             "duration_ms": 6,
             "tail": "false",
-            "recorded_at": "2026-11-30T05:59:12Z"
+            "recorded_at": "2026-11-30T06:17:15Z"
           },
           {
             "cmd": "grep -qE '^## Drift|^### Drift' skills/_shared/quality.reference.md",
             "exit": 0,
-            "duration_ms": 4,
+            "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-11-30T05:59:12Z"
+            "recorded_at": "2026-11-30T06:17:15Z"
           }
         ]
       },
@@ -311,7 +311,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-11-30T05:59:14Z",
+        "ts": "2026-11-30T06:17:17Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -319,30 +319,30 @@
           {
             "cmd": "bash hooks/scripts/check-registry-validate.sh </dev/null",
             "exit": 0,
-            "duration_ms": 23,
+            "duration_ms": 25,
             "tail": "check-registry-validate: OK: 105 checks, derivation clean, enums clean, detector_count matches the rows, 41 vendored rows carry the impeccable source tag, 7 advisory detectors ['det-05', 'det-08', 'det-09', 'det-10', 'det-16', 'det-17', 'det-20']",
-            "recorded_at": "2026-11-30T05:59:12Z"
+            "recorded_at": "2026-11-30T06:17:15Z"
           },
           {
             "cmd": "test $(jq '[.checks[]|select(.drift_category)]|length' skills/_shared/check-registry.json) -ge 9",
             "exit": 0,
-            "duration_ms": 8,
+            "duration_ms": 9,
             "tail": "",
-            "recorded_at": "2026-11-30T05:59:12Z"
+            "recorded_at": "2026-11-30T06:17:15Z"
           },
           {
             "cmd": "jq -e '.checks[]|select(.id==\"todo-untracked\")' skills/_shared/check-registry.json >/dev/null",
             "exit": 0,
             "duration_ms": 8,
             "tail": "",
-            "recorded_at": "2026-11-30T05:59:12Z"
+            "recorded_at": "2026-11-30T06:17:15Z"
           },
           {
             "cmd": "bats hooks/tests/check-registry-validate.bats",
             "exit": 0,
-            "duration_ms": 1768,
+            "duration_ms": 1794,
             "tail": "1..27\nok 1 the live registry passes and the summary names the row count\nok 2 the default registry path resolves from the script location, not the cwd\nok 3 a stale whole_registry row count fails and names the field\nok 4 a stale whole_registry reject count fails\nok 5 a stale design row or vendored count fails\nok 6 a det-NN advisory id list that disagrees with the rows fails\nok 7 a missing detector_count block fails\nok 8 adding a row without updating detector_count fails on the count, not only the floor\nok 9 an out-of-enum pillar fails (perf is spelled performance)\nok 10 an out-of-enum severity fails\nok 11 an out-of-enum consolidated_target fails\nok 12 an out-of-enum lane fails\nok 13 a stack id the toolchain table does not know fails; an empty stacks list fails\nok 14 the stacks enum follows templates/toolchain.default.json\nok 15 a design row without layer or adapter fails\nok 16 a vendored row whose source tag drops the license pointer fails\nok 17 a vendored row with no source fails\nok 18 a row is vendored by its detection command even when owner is changed\nok 19 a vendored row pinned to a different impeccable version than the notice fails\nok 20 a non-vendored row keeps a free-text source citation\nok 21 a non-vendored row without a source fails\nok 22 a missing attribution block fails\nok 23 an attribution notice that no longer names the license fails\nok 24 every vendored row carries the tag the CI grep counts\nok 25 every drift_category row in the live registry is valid\nok 26 an out-of-enum drift_category fails\nok 27 a drift_category row in the semantic lane fails",
-            "recorded_at": "2026-11-30T05:59:14Z"
+            "recorded_at": "2026-11-30T06:17:17Z"
           }
         ]
       },
@@ -381,7 +381,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-11-30T05:59:17Z",
+        "ts": "2026-11-30T06:17:20Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -389,23 +389,23 @@
           {
             "cmd": "bats hooks/tests/drift-scan.bats",
             "exit": 0,
-            "duration_ms": 3166,
+            "duration_ms": 3198,
             "tail": "1..20\nok 1 per-category counts on the fixture\nok 2 ds package source is not counted for raw-control\nok 3 var() fallback not counted, bare hex on the same line is\nok 4 worktree copy and dist are excluded\nok 5 html comment containing <button> is not counted\nok 6 todo: tracked not counted, expired counted, future not counted\nok 7 undefined-token flags only the undefined name\nok 8 empty token_files skips undefined-token with a marker\nok 9 hits jsonl imports cleanly through findings.sh generic\nok 10 paths intersect with git ls-files\nok 11 bad config JSON exits 2\nok 12 script never evals and never walks the filesystem\nok 13 token_files (globs) are definitions: not counted for hex, feed undefined-token\nok 14 svg with fill still counts for inline-svg-icon\nok 15 modal class matches whole class tokens only\nok 16 tracked path containing a newline is scanned and reported with its real path\nok 17 line starting with an html comment still counts a control after the comment\nok 18 control inside an html comment followed by plain text is not counted\nok 19 default config (no components) skips raw-control, card and modal with a marker\nok 20 raw-control counts only tags whose component is configured",
-            "recorded_at": "2026-11-30T05:59:17Z"
+            "recorded_at": "2026-11-30T06:17:20Z"
           },
           {
             "cmd": "grep -q 'git ls-files' scripts/drift-scan.sh",
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-11-30T05:59:17Z"
+            "recorded_at": "2026-11-30T06:17:20Z"
           },
           {
             "cmd": "! grep -nE '\\bfind \\.' scripts/drift-scan.sh",
             "exit": 0,
-            "duration_ms": 5,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-11-30T05:59:17Z"
+            "recorded_at": "2026-11-30T06:17:20Z"
           }
         ]
       },
@@ -448,7 +448,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-11-30T05:59:18Z",
+        "ts": "2026-11-30T06:17:21Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -456,30 +456,30 @@
           {
             "cmd": "grep -q 'blitz-ratchet/1.1' skills/_shared/quality.reference.md",
             "exit": 0,
-            "duration_ms": 4,
+            "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-11-30T05:59:17Z"
+            "recorded_at": "2026-11-30T06:17:20Z"
           },
           {
             "cmd": "grep -q 'scripts/drift-scan.sh' skills/check/references/main.md",
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-11-30T05:59:17Z"
+            "recorded_at": "2026-11-30T06:17:20Z"
           },
           {
             "cmd": "grep -q 'scripts/findings.sh' skills/check/SKILL.md",
             "exit": 0,
-            "duration_ms": 5,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-11-30T05:59:17Z"
+            "recorded_at": "2026-11-30T06:17:20Z"
           },
           {
             "cmd": "bash hooks/scripts/skill-frontmatter-validate.sh --all </dev/null",
             "exit": 0,
-            "duration_ms": 1124,
+            "duration_ms": 1131,
             "tail": "[skill-frontmatter-validate.sh] cumulative skill descriptions = 6152 chars (<= 8000 budget guard)\n[skill-frontmatter-validate.sh] OK: 21 SKILL.md files conform",
-            "recorded_at": "2026-11-30T05:59:18Z"
+            "recorded_at": "2026-11-30T06:17:21Z"
           }
         ]
       },
@@ -521,7 +521,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-11-30T05:59:19Z",
+        "ts": "2026-11-30T06:17:23Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -531,28 +531,28 @@
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-11-30T05:59:18Z"
+            "recorded_at": "2026-11-30T06:17:21Z"
           },
           {
             "cmd": "grep -q 'scripts/findings.sh' skills/todo/SKILL.md",
             "exit": 0,
-            "duration_ms": 5,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-11-30T05:59:18Z"
+            "recorded_at": "2026-11-30T06:17:21Z"
           },
           {
             "cmd": "grep -q 'docs/sweeps/findings.jsonl' skills/_shared/loop.md",
             "exit": 0,
-            "duration_ms": 4,
+            "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-11-30T05:59:18Z"
+            "recorded_at": "2026-11-30T06:17:21Z"
           },
           {
             "cmd": "bash hooks/scripts/skill-frontmatter-validate.sh --all </dev/null",
             "exit": 0,
-            "duration_ms": 1130,
+            "duration_ms": 1137,
             "tail": "[skill-frontmatter-validate.sh] cumulative skill descriptions = 6152 chars (<= 8000 budget guard)\n[skill-frontmatter-validate.sh] OK: 21 SKILL.md files conform",
-            "recorded_at": "2026-11-30T05:59:19Z"
+            "recorded_at": "2026-11-30T06:17:23Z"
           }
         ]
       },
@@ -589,7 +589,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-11-30T05:59:21Z",
+        "ts": "2026-11-30T06:17:24Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -599,21 +599,21 @@
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-11-30T05:59:19Z"
+            "recorded_at": "2026-11-30T06:17:23Z"
           },
           {
             "cmd": "grep -q 'scripts/findings.sh' skills/browse/SKILL.md",
             "exit": 0,
             "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-11-30T05:59:19Z"
+            "recorded_at": "2026-11-30T06:17:23Z"
           },
           {
             "cmd": "bash hooks/scripts/skill-frontmatter-validate.sh --all </dev/null",
             "exit": 0,
             "duration_ms": 1132,
             "tail": "[skill-frontmatter-validate.sh] cumulative skill descriptions = 6152 chars (<= 8000 budget guard)\n[skill-frontmatter-validate.sh] OK: 21 SKILL.md files conform",
-            "recorded_at": "2026-11-30T05:59:21Z"
+            "recorded_at": "2026-11-30T06:17:24Z"
           }
         ]
       },
@@ -648,7 +648,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-11-30T06:09:50Z",
+        "ts": "2026-11-30T06:20:34Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -656,16 +656,16 @@
           {
             "cmd": "grep -qiE 'findings ledger|findings.sh' CHANGELOG.md",
             "exit": 0,
-            "duration_ms": 8,
+            "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-11-30T06:06:12Z"
+            "recorded_at": "2026-11-30T06:17:24Z"
           },
           {
             "cmd": "bash scripts/ci-local.sh </dev/null",
             "exit": 0,
-            "duration_ms": 217880,
+            "duration_ms": 190319,
             "tail": "ok    SKILL.md frontmatter\nok    Agent frontmatter\nok    Check-registry schema\nok    impeccable attribution\nok    Markdown links + anchors\nok    Section references resolve\nok    .claude/CLAUDE.md size (<=200)\nok    Version-reference sync\nok    Plugin structure\nok    Workflow JS syntax\nok    Catalog, dead refs, inventory\nok    Skill/script supply-chain scan\nskip  Cisco skill-scanner 2.2.2 not installed (see its own install instructions to run this gate)\nok    blitz-guard mod: validate\nok    blitz-guard mod: tests\nok    Hook tests (bats, CI=true)\nok    Link resolver tests\nci-local: all gates passed",
-            "recorded_at": "2026-11-30T06:09:50Z"
+            "recorded_at": "2026-11-30T06:20:34Z"
           }
         ]
       },
@@ -695,7 +695,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-11-30T06:13:16Z",
+        "ts": "2026-11-30T06:20:34Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -703,16 +703,16 @@
           {
             "cmd": "grep -qE '^if bash \"\\$\\{CLAUDE_PLUGIN_ROOT\\}/scripts/drift-scan.sh\"' skills/check/references/main.md",
             "exit": 0,
-            "duration_ms": 4,
+            "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-11-30T06:13:15Z"
+            "recorded_at": "2026-11-30T06:20:34Z"
           },
           {
             "cmd": "bash hooks/scripts/markdown-link-validate.sh </dev/null",
             "exit": 0,
-            "duration_ms": 46,
+            "duration_ms": 48,
             "tail": "markdown-link-validate: OK (491 link(s) checked)",
-            "recorded_at": "2026-11-30T06:13:16Z"
+            "recorded_at": "2026-11-30T06:20:34Z"
           }
         ]
       },
@@ -743,7 +743,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-11-30T06:15:23Z",
+        "ts": "2026-11-30T06:20:37Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -751,16 +751,16 @@
           {
             "cmd": "bats hooks/tests/findings.bats",
             "exit": 0,
-            "duration_ms": 2825,
+            "duration_ms": 2819,
             "tail": "1..21\nok 1 same snippet at a different line keeps the id\nok 2 whitespace-collapse equivalence\nok 3 occurrence index distinguishes duplicate snippets in one file\nok 4 add upserts: keeps first_seen, bumps last_seen, no duplicate\nok 5 ledger stays sorted by id\nok 6 rule sets status=ruled and ruling; unknown id exits 3; ruled survives re-add\nok 7 merge unions by id, later last_seen wins (3-arg driver and 2-arg stdout)\nok 8 status --by category prints counts\nok 9 status --help exits 0\nok 10 reconcile: new, recurring, regression, fixed transitions\nok 11 reconcile: ruled rows never flip; other sources untouched\nok 12 import drift-inventory skips sanctioned and non-colour categories\nok 13 import audit-findings skips Duplicate, keeps origin id\nok 14 import generic uses source import\nok 15 import unknown format exits 2\nok 16 import is idempotent\nok 17 ids are unchanged versus the documented fingerprint contract\nok 18 no-perl fallback yields the same ids as the perl path\nok 19 add of 2000 rows finishes in under 5s\nok 20 no-perl fallback handles 300 rows\nok 21 merge keeps a ruled row over a newer open row, both directions",
-            "recorded_at": "2026-11-30T06:15:23Z"
+            "recorded_at": "2026-11-30T06:20:37Z"
           },
           {
             "cmd": "D=$(mktemp -d) && printf '%s\\n' '{\"id\":\"AUD-x-01\",\"severity\":\"Low\",\"pillar\":\"p\",\"category\":\"c\",\"file\":\"a.ts\",\"lines\":\"1\",\"title\":\"t\",\"status\":\"Fixed\"}' > $D/f.jsonl && BLITZ_FINDINGS_FILE=$D/l.jsonl bash scripts/findings.sh import --format audit-findings $D/f.jsonl >/dev/null && jq -e 'select(.origin_status==\"Fixed\")|.status==\"fixed\"' $D/l.jsonl >/dev/null",
             "exit": 0,
-            "duration_ms": 41,
+            "duration_ms": 38,
             "tail": "",
-            "recorded_at": "2026-11-30T06:15:23Z"
+            "recorded_at": "2026-11-30T06:20:37Z"
           }
         ]
       },
