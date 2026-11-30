@@ -497,6 +497,17 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh" set "$SLUG" "T-$NEXT" status=block
 
 Deterministic metrics also `git revert --no-edit HEAD` when the regressing commit is a `--fix` commit and the tree is clean (det-19); `test_count` never auto-reverts. Diff scope without a plan appends nothing and reports the regression as P2. `auto_revert.enabled: false` → advisory: task appended, nothing reverted.
 
+Drift (per-file, advisory unless `.blitz-drift.json` sets `ratchet|block`):
+
+```bash
+# repo/plan scope: whole tree. Diff scope: append "-- <changed paths>" to the scan.
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/drift-scan.sh" --hits "${SESSION_TMP_DIR}/drift-hits.jsonl" > "${SESSION_TMP_DIR}/drift-counts.json"
+# repo/plan scope ONLY: a diff-scope reconcile would mark every unscanned file fixed.
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/findings.sh" reconcile --source registry --seen "${SESSION_TMP_DIR}/drift-hits.jsonl"
+```
+
+Compare `drift-counts.json` to `ratchet.json` `drift` per [quality.reference.md](/_shared/quality.reference.md) §Drift gate. Report per-category totals and regressions in check-report.md under a `## Drift` heading, and write the new `drift` object back with the ratchet update. Only `ratchet|block` categories FAIL; advisory regressions are P3.
+
 ### 4.2 Security posture gate (every run)
 
 ```bash

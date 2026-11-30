@@ -186,7 +186,7 @@ Advisory (collected, not ratcheted): `tia_escaped_failures` (`jq '.escaped_failu
 
 ```json
 {
-  "$schema": "blitz-ratchet/1.0",
+  "$schema": "blitz-ratchet/1.1",
   "ref": "<commit sha of the last check run>",
   "plan": "<slug>",
   "updated_at": "2026-09-19T00:00:00Z",
@@ -199,6 +199,9 @@ Advisory (collected, not ratcheted): `tia_escaped_failures` (`jq '.escaped_failu
     "mocks_in_src":       {"baseline": 0, "current": 0, "max_allowed": 0, "direction": "down"},
     "todo_count":         {"baseline": 0, "current": 0, "max_allowed": 0, "direction": "down"},
     "stale_worktree_branch_count": {"baseline": 0, "current": 0, "max_allowed": 0, "direction": "down"}
+  },
+  "drift": {
+    "<category>": {"total": 0, "by_file": {"<path>": 0}, "max_allowed": 0, "mode": "advisory"}
   },
   "auto_revert": {"enabled": true, "needs_human_label": "ratchet-regression"},
   "history": [
@@ -214,6 +217,31 @@ Advisory (collected, not ratcheted): `tia_escaped_failures` (`jq '.escaped_failu
 | `current` | value at the last `check` run |
 | `min_allowed` / `max_allowed` | enforcement threshold; = baseline by default, tightens when `current` beats it |
 | `history[]` | append-only snapshots per PASS; never rewritten |
+| `drift.<category>.total` | sum of per-file counts at the last `check` run |
+| `drift.<category>.by_file` | path to count, only files with count > 0; each value is that file's threshold, taken from the last PASS |
+| `drift.<category>.max_allowed` | `total` at the last PASS; tightens, never loosens |
+| `drift.<category>.mode` | `advisory`\|`ratchet`\|`block`, copied from `.blitz-drift.json` `modes` (default `advisory`) |
+
+### Migration 1.0 → 1.1
+
+`check` reads a 1.0 file as-is. On its next write it adds `"drift": {}` and sets `$schema` to `blitz-ratchet/1.1` in place; nothing else changes.
+
+### Drift gate
+
+Per category, compare the new `by_file` to the stored `by_file`. A file whose count rose, or a new file with count > 0, is a regression for that category.
+
+- `advisory`: P3 finding in check-report; no FAIL, no task.
+- `ratchet`: FAIL, plus a blocked task `ratchet:drift-<category>`, same shape as the auto-revert tasks:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh" add "$SLUG" --id "T-$NEXT" --title "ratchet regression: drift-$CAT $FILE $OLD->$NEW" \
+  --origin check --verify-cmd "bash \"\${CLAUDE_PLUGIN_ROOT}/scripts/drift-scan.sh\" --category $CAT -- $FILE | jq -e '.categories[\"$CAT\"].by_file[\"$FILE\"] // 0 | . <= $MAX'::30"
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh" set "$SLUG" "T-$NEXT" status=blocked "blocked_reason=ratchet:drift-$CAT"
+```
+
+- `block`: same as `ratchet`; edit-time refusal is a later plan.
+
+Improvement (count fell) tightens the stored `by_file` value and `max_allowed`; a file reaching 0 drops out of `by_file`. Drift never auto-reverts a commit: advisory-first, and regex rows are false-positive prone.
 
 ### Tighten on improvement
 
@@ -247,7 +275,7 @@ Run once per project (`onboard` does it):
 
 ```bash
 mkdir -p docs/sweeps
-jq -n --arg ref "$(git rev-parse HEAD)" '{"$schema":"blitz-ratchet/1.0", ref:$ref, plan:null, updated_at:(now|todate),
+jq -n --arg ref "$(git rev-parse HEAD)" '{"$schema":"blitz-ratchet/1.1", ref:$ref, plan:null, updated_at:(now|todate),
   metrics:{test_count:{baseline:0,current:0,min_allowed:0,direction:"up"},
            type_errors:{baseline:0,current:0,max_allowed:0,direction:"down",absolute_floor:0},
            as_any_count:{baseline:0,current:0,max_allowed:0,direction:"down"},
@@ -256,7 +284,7 @@ jq -n --arg ref "$(git rev-parse HEAD)" '{"$schema":"blitz-ratchet/1.0", ref:$re
            mocks_in_src:{baseline:0,current:0,max_allowed:0,direction:"down"},
            todo_count:{baseline:0,current:0,max_allowed:0,direction:"down"},
            stale_worktree_branch_count:{baseline:0,current:0,max_allowed:0,direction:"down"}},
-  auto_revert:{enabled:true,needs_human_label:"ratchet-regression"}, history:[]}' > docs/sweeps/ratchet.json
+  drift:{}, auto_revert:{enabled:true,needs_human_label:"ratchet-regression"}, history:[]}' > docs/sweeps/ratchet.json
 ```
 
 The first real `check` run computes baselines from the codebase and tightens. `auto_revert.enabled: false` switches to advisory mode (regressions still append a blocked task, nothing is reverted) for projects fighting flakiness. The `type_errors` absolute floor has no override.
