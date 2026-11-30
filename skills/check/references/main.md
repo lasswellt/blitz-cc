@@ -501,16 +501,17 @@ Drift (per-file, advisory unless `.blitz-drift.json` sets `ratchet|block`):
 
 ```bash
 # repo/plan scope: whole tree. Diff scope: append "-- <changed paths>" to the scan.
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/drift-scan.sh" --hits "${SESSION_TMP_DIR}/drift-hits.jsonl" > "${SESSION_TMP_DIR}/drift-counts.json" \
-  || { echo "[check] drift-scan failed (exit $?): drift lane error, no reconcile"; DRIFT_OK=0; }
-# A failed scan leaves no hits file; reconciling an empty seen set would mark every open row fixed.
-# Run the block below only when DRIFT_OK is unset, and record the drift lane as `error` (never pass) otherwise.
-# repo/plan scope ONLY: a diff-scope (or --category) scan fed to reconcile marks every unscanned row fixed.
-# todo hits reconcile under the todo skill's source; ids ignore source, so one TODO has one owner.
-jq -c 'select(.category == "todo")' "${SESSION_TMP_DIR}/drift-hits.jsonl" > "${SESSION_TMP_DIR}/drift-hits-todo.jsonl"
-jq -c 'select(.category != "todo")' "${SESSION_TMP_DIR}/drift-hits.jsonl" > "${SESSION_TMP_DIR}/drift-hits-registry.jsonl"
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/findings.sh" reconcile --source registry --seen "${SESSION_TMP_DIR}/drift-hits-registry.jsonl"
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/findings.sh" reconcile --source todo --seen "${SESSION_TMP_DIR}/drift-hits-todo.jsonl"
+if bash "${CLAUDE_PLUGIN_ROOT}/scripts/drift-scan.sh" --hits "${SESSION_TMP_DIR}/drift-hits.jsonl" > "${SESSION_TMP_DIR}/drift-counts.json"; then
+  # repo/plan scope ONLY: a diff-scope (or --category) scan fed to reconcile marks every unscanned row fixed.
+  # todo hits reconcile under the todo skill's source; ids ignore source, so one TODO has one owner.
+  jq -c 'select(.category == "todo")' "${SESSION_TMP_DIR}/drift-hits.jsonl" > "${SESSION_TMP_DIR}/drift-hits-todo.jsonl"
+  jq -c 'select(.category != "todo")' "${SESSION_TMP_DIR}/drift-hits.jsonl" > "${SESSION_TMP_DIR}/drift-hits-registry.jsonl"
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/findings.sh" reconcile --source registry --seen "${SESSION_TMP_DIR}/drift-hits-registry.jsonl"
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/findings.sh" reconcile --source todo --seen "${SESSION_TMP_DIR}/drift-hits-todo.jsonl"
+else
+  # A failed scan leaves no hits file; reconciling an empty seen set would mark every open row fixed.
+  echo "[check] drift-scan failed: drift lane error, no reconcile"   # record the drift lane as error, never pass
+fi
 ```
 
 Compare `drift-counts.json` to `ratchet.json` `drift` per [quality.reference.md](/_shared/quality.reference.md) §Drift gate. Report per-category totals and regressions in check-report.md under a `## Drift` heading, and write the new `drift` object back with the ratchet update. Only `ratchet|block` categories FAIL; advisory regressions are P3.

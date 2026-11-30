@@ -35,3 +35,5 @@ Ruling: scope; CI validate job had failed on every main push since 2026-10-13 (W
 Ruling: defer; audit ledger ids hash an LLM-written slug/title, rewording churns new/fixed; revisit in audit --deep (critic round 2)
 Ruling: accept; guard blocks a ledger read redirected into another file, fails closed, no skill uses it (critic round 2)
 Ruling: environment; det-17/det-18/o2-artifact-l1l2 have no runnable command at check time (runtime or placeholder rows), recorded as error not pass (check)
+## 2026-11-30T06:13:15Z build T-011 start (attempt 1, main thread: single doc block)
+## 2026-11-30T06:13:21Z verify T-011 ok=true

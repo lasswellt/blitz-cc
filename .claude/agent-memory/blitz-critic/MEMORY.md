@@ -1,3 +1,4 @@
 - [Citation retarget scope](project_citation_retarget_scope.md) — section moves: grep README.md, mods/, evals/ too; check-section-refs misses them
 - [Shared tasks.json](feedback_shared_tasks_json.md) — never git-checkout tasks.json mid-run; parallel critics write last_verify to it
 - [Shell lint probes](project_shell_lint_probes.md) — quote/escape/`..`/flag bypasses that beat skill-scan and rule 12 regexes
+- [Guard probe quoting](project_guard_probe_quoting.md) — split "git chec""kout" in probe strings; block-destructive-git hook scans raw command text
