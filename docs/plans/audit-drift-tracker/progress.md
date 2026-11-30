@@ -15,3 +15,7 @@ Ruling: defer; reconcile leaves a hit whose id exists under another source untou
 ## 2026-11-30T04:51:15Z build T-005 start (attempt 1)
 ## 2026-11-30T04:53:01Z verify T-005 ok=true
 Ruling: defer; carried to T-006: raw-control/card/modal rows also hit the design-system package source (the primitives themselves); drift-scan must exclude the ds_package source dir, and run todo-untracked as two grep stages (pipe exit code is the last stage) (T-005)
+## 2026-11-30T04:55:26Z build T-006 start (attempt 1)
+## 2026-11-30T05:02:14Z verify T-006 ok=true (fix round 1 dedeec0)
+Ruling: evidence; membrik apps/web+packages/ui scan 1.7s: inline-svg 885 (lint:ui 872), raw-control 1864 (inventory ~1806), modal 37 (inventory 40 incl sanctioned), undefined-token 0 (= lint-color-tokens --strict green), hex 583 after token_files exclusion (T-006)
+Ruling: defer; hand-rolled-card 274 vs inventory 1048: registry pattern needs class= on the tag line, misses multi-line attrs and :class bindings; advisory, tune in the follow-up hook plan (T-006)

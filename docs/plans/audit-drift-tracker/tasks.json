@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "audit-drift-tracker",
-  "updated": "2026-11-30T04:52:49Z",
+  "updated": "2026-11-30T05:01:46Z",
   "tasks": [
     {
       "id": "T-001",
@@ -376,11 +376,39 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-30T05:01:46Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "bats hooks/tests/drift-scan.bats",
+            "exit": 0,
+            "duration_ms": 2479,
+            "tail": "1..15\nok 1 per-category counts on the fixture\nok 2 ds package source is not counted for raw-control\nok 3 var() fallback not counted, bare hex on the same line is\nok 4 worktree copy and dist are excluded\nok 5 html comment containing <button> is not counted\nok 6 todo: tracked not counted, expired counted, future not counted\nok 7 undefined-token flags only the undefined name\nok 8 empty token_files skips undefined-token with a marker\nok 9 hits jsonl imports cleanly through findings.sh generic\nok 10 paths intersect with git ls-files\nok 11 bad config JSON exits 2\nok 12 script never evals and never walks the filesystem\nok 13 token_files (globs) are definitions: not counted for hex, feed undefined-token\nok 14 svg with fill still counts for inline-svg-icon\nok 15 modal class matches whole class tokens only",
+            "recorded_at": "2026-11-30T05:01:46Z"
+          },
+          {
+            "cmd": "grep -q 'git ls-files' scripts/drift-scan.sh",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-30T05:01:46Z"
+          },
+          {
+            "cmd": "! grep -nE '\\bfind \\.' scripts/drift-scan.sh",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-30T05:01:46Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Inputs: registry rows with drift_category, .blitz-drift.json (else templates default), targets from git ls-files (never find: worktree copies, membrik prompt ground rule 2). SFC split into template/script/style with awk; strip comments; apply design.exclude + allow (var(--x,#hex) fallbacks excluded, membrik inventory §1.2). Output generic jsonl (findings.sh import --format generic) and {category:{total,by_file}} JSON. Patterns come only from blitz's registry, never from project config."
     },
