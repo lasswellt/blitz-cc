@@ -202,3 +202,25 @@ mutate() { jq "$1" "$REGISTRY" > "$TMPDIR/bad.json"; }
   [ "$tagged" -eq "$owned" ]
   [ "$(jq '.detector_count.design.vendored' "$REGISTRY")" -eq "$owned" ]
 }
+
+# --- drift_category -------------------------------------------------------------
+
+@test "every drift_category row in the live registry is valid" {
+  [ "$(jq '[.checks[] | select(.drift_category)] | length' "$REGISTRY")" -ge 9 ]
+  run bash "$VALIDATOR" "$REGISTRY"
+  [ "$status" -eq 0 ]
+}
+
+@test "an out-of-enum drift_category fails" {
+  mutate '(.checks[] | select(.id=="design-raw-color-literal") | .drift_category) = "bogus"'
+  run bash "$VALIDATOR" "$TMPDIR/bad.json"
+  [ "$status" -eq 1 ]
+  echo "$output" | grep -q "design-raw-color-literal: drift_category='bogus' not in"
+}
+
+@test "a drift_category row in the semantic lane fails" {
+  mutate '(.checks[] | select(.id=="sem-perf")) += {drift_category:"hex"}'
+  run bash "$VALIDATOR" "$TMPDIR/bad.json"
+  [ "$status" -eq 1 ]
+  echo "$output" | grep -q 'sem-perf: drift_category rows must be lane deterministic'
+}

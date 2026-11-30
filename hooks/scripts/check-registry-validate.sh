@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Schema lint for skills/_shared/check-registry.json (blitz-check-registry/2.0).
 # Asserts the verdict_authority derivation invariant, detection presence + type,
-# the axis enums (lane, pillar, severity, consolidated_target, stacks, and layer /
+# drift_category (enum, deterministic advisory only), the axis enums (lane, pillar, severity, consolidated_target, stacks, and layer /
 # adapter on design rows), the detector_count metadata (every stored number is
 # recomputed from the rows), the Apache-2.0 attribution block and the source tag on
 # every vendored impeccable row, and a row-count floor. Mitigates risks.md R2
@@ -55,6 +55,8 @@ SEVERITIES = {"P0", "P1", "P2", "P3"}
 TARGETS = {"check", "audit", "both", "orthogonal"}
 LAYERS = {0, 1, 2}
 ADAPTERS = {"universal", "tailwind", "tailwind-md3", "vuetify", "quasar"}
+DRIFT_CATEGORIES = {"hex", "undefined-token", "raw-control", "hand-rolled-card", "hand-rolled-modal",
+                    "inline-svg-icon", "terminology", "todo"}
 ALLOWED_TYPES = {"git", "regex", "tsc", "ast", "import-graph", "counter", "command", "semantic"}
 DET_TYPES = ALLOWED_TYPES - {"semantic"}
 
@@ -133,6 +135,14 @@ for c in checks:
             errors.append(f"{cid}: design row layer={c.get('layer')!r} not in {sorted(LAYERS)}")
         if c.get("adapter") not in ADAPTERS:
             errors.append(f"{cid}: design row adapter={c.get('adapter')!r} not in {sorted(ADAPTERS)}")
+
+    # 2b. drift_category (optional): scripts/drift-scan.sh runs these rows, so the value
+    #     must be a known category and the row a deterministic advisory.
+    if "drift_category" in c:
+        if c["drift_category"] not in DRIFT_CATEGORIES:
+            errors.append(f"{cid}: drift_category={c['drift_category']!r} not in {sorted(DRIFT_CATEGORIES)}")
+        if lane != "deterministic" or va != "advisory":
+            errors.append(f"{cid}: drift_category rows must be lane deterministic and verdict_authority advisory (lane={lane}, verdict_authority={va})")
 
     # 2a. source: required on every row; the vendored shape on impeccable rows
     src = c.get("source")
