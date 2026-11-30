@@ -42,3 +42,4 @@ Ruling: environment; det-17/det-18/o2-artifact-l1l2 have no runnable command at 
 ## 2026-11-30T06:20:58Z check PASS check-report.md
 Ruling: defer; re-import does not refresh status/origin_status of an existing row (upsert contract); follow-up plan (critic round 3)
 Ruling: accept; §4.1 else-branch echoes and the compare step is prose-gated; newrow Fixed clause without origin_id unreachable today (critic round 3)
+## 2026-11-30T06:23:04Z next row 4 audit-drift-tracker verified PASS; status done, learn, archive
