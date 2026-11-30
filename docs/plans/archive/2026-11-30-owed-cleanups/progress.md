@@ -16,3 +16,5 @@ Ruling: T-002 dev BLOCKED scope-expansion-needed on scripts/check-section-refs.s
 ## 2026-10-12T21:38:30-04:00 check REJECT (critic held-out T-002: stale agents.md §1.3/§1.5 cites in README, mods/blitz-guard, evals); fixed in b07d244 under --fix
 ## 2026-10-12T21:44:55-04:00 check REJECT round 2 (research/references/main.md:514 short-form §1.5); fixed in 030d69c
 ## 2026-10-12T21:52:08-04:00 check CONDITIONAL check-report.md
+## 2026-11-30T12:33:27Z plan closed by owner ruling; last check CONDITIONAL at 030d69c (2026-10-12); learn, archive
+Ruling: close; its advisories became the fixes plan (closed 2026-11-30); learn found nothing beyond docs/solutions/fixes.md and docs/solutions/audit-drift-tracker.md (tasks.sh edges fixed by fixes T-006; bats mise shim recorded), so no solution note (owner ruling 2026-11-30)
