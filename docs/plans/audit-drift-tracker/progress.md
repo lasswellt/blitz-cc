@@ -12,3 +12,6 @@ Ruling: defer; reconcile leaves a hit whose id exists under another source untou
 ## 2026-11-30T04:46:47Z verify T-003 ok=true
 ## 2026-11-30T04:48:11Z build T-004 start (attempt 1)
 ## 2026-11-30T04:49:17Z verify T-004 ok=true
+## 2026-11-30T04:51:15Z build T-005 start (attempt 1)
+## 2026-11-30T04:53:01Z verify T-005 ok=true
+Ruling: defer; carried to T-006: raw-control/card/modal rows also hit the design-system package source (the primitives themselves); drift-scan must exclude the ds_package source dir, and run todo-untracked as two grep stages (pipe exit code is the last stage) (T-005)

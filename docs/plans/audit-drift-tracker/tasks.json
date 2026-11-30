@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "audit-drift-tracker",
-  "updated": "2026-11-30T04:49:11Z",
+  "updated": "2026-11-30T04:52:49Z",
   "tasks": [
     {
       "id": "T-001",
@@ -306,11 +306,46 @@
           "timeout": 120
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-30T04:52:49Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "bash hooks/scripts/check-registry-validate.sh </dev/null",
+            "exit": 0,
+            "duration_ms": 23,
+            "tail": "check-registry-validate: OK: 105 checks, derivation clean, enums clean, detector_count matches the rows, 41 vendored rows carry the impeccable source tag, 7 advisory detectors ['det-05', 'det-08', 'det-09', 'det-10', 'det-16', 'det-17', 'det-20']",
+            "recorded_at": "2026-11-30T04:52:47Z"
+          },
+          {
+            "cmd": "test $(jq '[.checks[]|select(.drift_category)]|length' skills/_shared/check-registry.json) -ge 9",
+            "exit": 0,
+            "duration_ms": 8,
+            "tail": "",
+            "recorded_at": "2026-11-30T04:52:47Z"
+          },
+          {
+            "cmd": "jq -e '.checks[]|select(.id==\"todo-untracked\")' skills/_shared/check-registry.json >/dev/null",
+            "exit": 0,
+            "duration_ms": 7,
+            "tail": "",
+            "recorded_at": "2026-11-30T04:52:47Z"
+          },
+          {
+            "cmd": "bats hooks/tests/check-registry-validate.bats",
+            "exit": 0,
+            "duration_ms": 1818,
+            "tail": "1..27\nok 1 the live registry passes and the summary names the row count\nok 2 the default registry path resolves from the script location, not the cwd\nok 3 a stale whole_registry row count fails and names the field\nok 4 a stale whole_registry reject count fails\nok 5 a stale design row or vendored count fails\nok 6 a det-NN advisory id list that disagrees with the rows fails\nok 7 a missing detector_count block fails\nok 8 adding a row without updating detector_count fails on the count, not only the floor\nok 9 an out-of-enum pillar fails (perf is spelled performance)\nok 10 an out-of-enum severity fails\nok 11 an out-of-enum consolidated_target fails\nok 12 an out-of-enum lane fails\nok 13 a stack id the toolchain table does not know fails; an empty stacks list fails\nok 14 the stacks enum follows templates/toolchain.default.json\nok 15 a design row without layer or adapter fails\nok 16 a vendored row whose source tag drops the license pointer fails\nok 17 a vendored row with no source fails\nok 18 a row is vendored by its detection command even when owner is changed\nok 19 a vendored row pinned to a different impeccable version than the notice fails\nok 20 a non-vendored row keeps a free-text source citation\nok 21 a non-vendored row without a source fails\nok 22 a missing attribution block fails\nok 23 an attribution notice that no longer names the license fails\nok 24 every vendored row carries the tag the CI grep counts\nok 25 every drift_category row in the live registry is valid\nok 26 an out-of-enum drift_category fails\nok 27 a drift_category row in the semantic lane fails",
+            "recorded_at": "2026-11-30T04:52:49Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "New field drift_category in field_contract. Tag design-raw-color-literal as hex. New deterministic advisory rows: design-raw-control (raw <button>/<input>/<select>/<textarea>/<table> in template), design-hand-rolled-card, design-hand-rolled-modal, design-inline-svg-icon, design-undefined-token, copy-terminology-drift, todo-untracked (TODO|FIXME without (#n|B-n|YYYY-MM-DD)), todo-expired. Recompute detector_count; validator checks drift_category in an allowed enum."
     },
