@@ -53,10 +53,9 @@ jobs:
         run: bash scripts/validate-plugin-structure.sh
 
       - name: Workflow JS syntax
-        run: |
-          for f in workflows/*.js; do
-            node --check "$f"
-          done
+        # Parses each script as the Workflow runtime runs it (async function body);
+        # `node --check` rejects the scripts' top-level return once Node detects ESM.
+        run: bash scripts/check-workflow-syntax.sh
 
       - name: Catalog, dead references, numeric inventory
         run: bash scripts/gen-catalog.sh --check

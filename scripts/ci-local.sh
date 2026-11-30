@@ -41,7 +41,7 @@ step "Section references resolve"        bash scripts/check-section-refs.sh
 step ".claude/CLAUDE.md size (<=200)"    test "$(wc -l < .claude/CLAUDE.md)" -le 200
 step "Version-reference sync"            bash scripts/check-version-sync.sh
 step "Plugin structure"                  bash scripts/validate-plugin-structure.sh
-step "Workflow JS syntax"                bash -c 'for f in workflows/*.js; do node --check "$f" || exit 1; done'
+step "Workflow JS syntax"                bash scripts/check-workflow-syntax.sh
 step "Catalog, dead refs, inventory"     bash scripts/gen-catalog.sh --check
 step "Skill/script supply-chain scan"    bash scripts/skill-scan.sh
 if command -v skill-scanner >/dev/null 2>&1; then
