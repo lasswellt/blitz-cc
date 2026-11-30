@@ -1,7 +1,7 @@
 ---
 name: todo
 description: "Use when the user says 'todo: X', 'remember to X', 'add a todo', 'what's on my todo list', or when Claude surfaces a follow-up that should not become a stale TODO comment. Tracks ideas, follow-ups, and tech debt in docs/plans/BACKLOG.md (markdown checklist). Modes: add, list, check, resolve."
-allowed-tools: Read, Glob, Grep, Edit(docs/plans/BACKLOG.md), Write(docs/plans/BACKLOG.md), Bash(date *)
+allowed-tools: Read, Glob, Grep, Edit(docs/plans/BACKLOG.md), Write(docs/plans/BACKLOG.md), Bash(date *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/findings.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/drift-scan.sh *)
 model: inherit
 compatibility: ">=2.1.296"
 argument-hint: "<add <text> [#tag] | list [#tag] | check | resolve <n|substring>>"
@@ -31,7 +31,7 @@ First argument: `add`, `list` (default), `check`, `resolve`.
 
 ### add `<text> [#tag]`
 
-1. Take the text verbatim; infer the tag from keywords when none is given (API/server/store → `#backend`; component/page/UI/style → `#frontend`; test/coverage/mock → `#testing`; deploy/CI/config → `#infra`; README/changelog → `#docs`; else `#general`). Append `(file:line)` when the item came from a specific location.
+1. Take the text verbatim; infer the tag from keywords when none is given (API/server/store → `#backend`; component/page/UI/style → `#frontend`; test/coverage/mock → `#testing`; deploy/CI/config → `#infra`; README/changelog → `#docs`; else `#general`). Append `(file:line)` when the item came from a specific location. When the text names a code location, suggest the tracked comment form `TODO(B-<n>)` for the source line (the user edits it).
 2. Duplicate guard: if an open line shares >60 % of its words, print `similar: <line>` and still add unless the user declines.
 3. Append `- [ ] $(date -u +%F) <text> #tag` and confirm: `Added #<n>: <text> #tag` (`n` = 1-based position among open lines).
 
@@ -49,14 +49,16 @@ Done: 5 (git log docs/plans/BACKLOG.md for history)
 
 ### check
 
-Cross-reference code comments with the backlog:
+Scan code comments for untracked and expired TODOs via the drift ledger. `<tmp>` is a scratch directory (`mktemp -d`).
 
 ```bash
-grep -rnE "\b(TODO|FIXME|HACK|XXX)\b" --include='*.ts' --include='*.tsx' --include='*.vue' --include='*.js' --include='*.py' . \
-  | grep -vE "node_modules|\.cc-sessions|docs/plans/BACKLOG\.md"
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/drift-scan.sh" --category todo --hits "<tmp>/todo-hits.jsonl" >/dev/null
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/findings.sh" reconcile --source todo --seen "<tmp>/todo-hits.jsonl"
 ```
 
-Match each hit against open lines by keyword overlap or a matching `(file:line)`. Report `Code TODOs: N (tracked M, untracked K)`, list the untracked ones as `path:line: comment`, and list open backlog lines with no code counterpart (ideas / follow-ups). Offer to `add` the untracked ones (one line each, `(file:line)` context filled in); never edit the source comments.
+Report the untracked and expired counts (checks `todo-untracked`, `todo-expired`) and list each hit as `path:line: comment`. Also list open backlog lines with no code counterpart (ideas / follow-ups). Offer to `add` the untracked ones (one line each, `(file:line)` filled in); never edit the source comments.
+
+Tracked forms, which are not drift: `TODO(#<issue>)`, `TODO(B-<n>)` (a BACKLOG id), `TODO(YYYY-MM-DD)` (a date; it becomes `todo-expired` once past). A bare `TODO` or `FIXME` is untracked.
 
 ### resolve `<n|substring>`
 

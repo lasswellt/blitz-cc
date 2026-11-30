@@ -22,6 +22,8 @@ Siblings: [sessions.md](/_shared/sessions.md), [agents.md](/_shared/agents.md), 
 | `docs/plans/<slug>/check-report.json` | `check` | CI, evals, `next` | tracked; schema `blitz-check-report/1.0` |
 | `docs/plans/archive/<date>-<slug>/` | `ship` or `learn` (move on done) | `learn`, humans | tracked |
 | `docs/plans/BACKLOG.md` | `todo` | `plan` | tracked |
+| `docs/sweeps/findings.jsonl` | **scripts/findings.sh only** (called by check, audit, todo, ui-audit, browse) | check, audit, next, plan, humans | tracked; one JSON row per finding, id = content fingerprint |
+| `docs/sweeps/ratchet.json` | check, audit | check, next | tracked; schema blitz-ratchet/1.1 |
 | `docs/solutions/<slug>.md` | `learn` (idempotent); frontmatter `{tags, stack, files, symptoms}` | `plan` (cap 5), `startup-validate.sh` | tracked |
 | `.cc-sessions/sessions/<sid>/gate.json` | the arming skill (`build`, `check --fix`, `next --loop`) | `stop-gate.sh` | runtime |
 | `.cc-sessions/HANDOFF.json` | `pre-compact-snapshot.sh` (plan, task, gate path, never-edit list) | the session after compaction | runtime |
@@ -110,5 +112,6 @@ Hook- or script-enforced; prose alone is not a control.
 | `tasks.json` and `docs/solutions/*.md` are scanned at startup (shape, ids, injection, quarantine) | `startup-validate.sh` |
 | Parallel builds are opt-in: sequential `dev` per task by default; `--parallel` only when ≥3 open tasks have disjoint `files`, cap 4, worktree isolation, sequential merge behind `git merge-tree` | `build`; see [agents.md](/_shared/agents.md) |
 | `next --loop` never dispatches `ship` (`disable-model-invocation: true`) | platform |
+| `docs/sweeps/findings.jsonl` is written only through `scripts/findings.sh` | `tasks-guard.sh` denies other writes |
 
 ---

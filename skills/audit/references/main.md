@@ -483,6 +483,42 @@ A clean PASS with a large boundary is labeled "passed what we checked," never "p
 
 Write `${AUDIT_RUN}/reports/audit-report.md` with the single template under [§Report Template](#report-template) above (it carries the Agent Status column, the comparison with the previous audit and the plan section the SKILL.md requires).
 
+## Ledger
+
+Findings persist in `docs/sweeps/findings.jsonl`, written only by `scripts/findings.sh` (`tasks-guard.sh` denies other writes).
+
+**Phase 0 (prior-run context).** Run:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/findings.sh" status --by source --json
+```
+
+Use it instead of a date lookup for earlier audit reports. Closed-book: the ledger gives counts and ids, not prior conclusions. Pillar agents are never shown prior findings; only the aggregator reconciles.
+
+**After §2.2 aggregation.** Convert each aggregated finding to a generic row in `${AUDIT_RUN}/ledger-rows.jsonl`, one JSON object per line:
+
+| Field | Value |
+|---|---|
+| `check` | `audit:<pillar>:<short-claim-slug>` |
+| `category` | the pillar |
+| `path` | the finding's file |
+| `line` | first line of its range |
+| `snippet` | the claim title |
+| `severity` | lowercase severity |
+
+Then:
+
+```bash
+# full-scope audit: findings absent from the seen set are marked fixed
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/findings.sh" reconcile --source audit --seen "${AUDIT_RUN}/ledger-rows.jsonl"
+# scoped audit (path or --pillar): never reconcile, unscanned findings must not be marked fixed
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/findings.sh" add --source audit --rows "${AUDIT_RUN}/ledger-rows.jsonl"
+```
+
+Report the `new/recurring/regression/fixed` counts in the audit report (§Comparison with Previous Audit). Paused plan tasks may cite ledger ids in `--notes`.
+
+---
+
 ## Plan Emission (Phase 3)
 
 No JSON index. The machine-readable output is `docs/plans/audit-<date>/tasks.json`, written only by `scripts/tasks.sh` (see §Task Emission above); `next-state.sh` reads it once `spec.md` says `status: active`. Rerun on the same day appends tasks for new themes (title match skips duplicates) and never rewrites the `spec.md` frontmatter.

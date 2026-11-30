@@ -2,7 +2,7 @@
 name: audit
 description: "Runs a 5-pillar recall audit (architecture, performance, security, maintainability, robustness) with paired agents plus registry checks, then writes docs/plans/audit-<date>/ as a paused task plan. Use for 'audit codebase', 'find tech debt', 'security audit', 'full code review', or before a release."
 argument-hint: "[scope] [--pillar architecture|performance|security|maintainability|robustness|design] [--min-confidence low|high] [--dual] [--plan]"
-allowed-tools: Read, Glob, Grep, ToolSearch, Agent, Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh *), Bash(git status *), Bash(git diff *), Bash(git --no-pager diff *), Bash(git log *), Bash(git --no-pager log *), Edit(docs/plans/**), Edit(docs/audits/**), Edit(.cc-sessions/**)
+allowed-tools: Read, Glob, Grep, ToolSearch, Agent, Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/findings.sh *), Bash(git status *), Bash(git diff *), Bash(git --no-pager diff *), Bash(git log *), Bash(git --no-pager log *), Edit(docs/plans/**), Edit(docs/audits/**), Edit(.cc-sessions/**)
 model: inherit
 compatibility: ">=2.1.296"
 ---
@@ -55,11 +55,7 @@ Writes the file/dir inventory every pillar agent reads instead of re-globbing. C
 
 ### 0.3 Check for Previous Audits
 
-Search the repo for existing audit reports:
-```
-Glob: **/audit-report*.md, **/audit/**/*.md
-```
-If found, note the date and key findings for comparison.
+Prior-run context comes from the findings ledger (`scripts/findings.sh status`), not a date lookup: [references/main.md](references/main.md) §Ledger.
 
 **Gate:** Inventory must contain at least 5 source files to audit. If the project is too small, inform user and suggest a manual review instead.
 
@@ -123,7 +119,7 @@ Read every file in `${AUDIT_RUN}/findings/`. For each file:
 
 ### 2.2 Multi-Review aggregation
 
-Group semantic findings by (file, line-range, claim). A finding flagged by **≥2 independent same-scope passes → `confidence: high` (base 0.85)**; flagged once → `low` (0.50). This is the agreement signal the §1.1 roster (2 independent passes/pillar) exists to produce (SWRBench 2509.01494, +43.67% F1: consistency across independent runs separates real issues from sporadic hallucinations). Deterministic-lane findings (`00-deterministic.md`) keep their own base_confidence (mechanism = verification). Detail: [references/main.md](references/main.md) §Recall hardening.
+Group semantic findings by (file, line-range, claim). A finding flagged by **≥2 independent same-scope passes → `confidence: high` (base 0.85)**; flagged once → `low` (0.50). This is the agreement signal the §1.1 roster (2 independent passes/pillar) exists to produce (SWRBench 2509.01494, +43.67% F1: consistency across independent runs separates real issues from sporadic hallucinations). Deterministic-lane findings (`00-deterministic.md`) keep their own base_confidence (mechanism = verification). Detail: [references/main.md](references/main.md) §Recall hardening. Then record to the ledger: §Ledger.
 
 ### 2.3 Confidence Threshold Filter
 
