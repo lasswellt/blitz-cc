@@ -1,7 +1,7 @@
 ---
 name: browse
 description: "Tests and crawls a running app through Playwright MCP: visits pages, captures console errors, failed requests and screenshots, classifies Critical/Error/Warning, optionally fixes sources; loop-safe, one page per tick. Use for 'test pages', 'smoke test', 'crawl site', 'click through the app'."
-allowed-tools: Read, Glob, Grep, ToolSearch, Bash(git status *), Bash(git --no-pager log *), Edit(docs/crawls/**)
+allowed-tools: Read, Glob, Grep, ToolSearch, Bash(git status *), Bash(git --no-pager log *), Edit(docs/crawls/**), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/findings.sh *)
 model: inherit
 compatibility: ">=2.1.296"
 argument-hint: "[full|smoke|page <path>|fix|--loop] [target]"
@@ -308,6 +308,7 @@ Use the template in [references/main.md](references/main.md) §Report Template S
 - Include the specific console message or network request details
 - For fix mode, include before/after for each fix
 - If the run was interrupted, note which routes were not visited
+- Findings persist via `scripts/findings.sh` (references/main.md §Ledger)
 
 ---
 

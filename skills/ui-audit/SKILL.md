@@ -1,7 +1,7 @@
 ---
 name: ui-audit
 description: "Audits a running app across pages and roles: builds a labeled value registry, asserts cross-page invariants (same field, same value; no role leaks), flags placeholders and flapping values, runs UI/UX heuristics. Read-only on the target app, loop-safe. Use for 'audit consistency', 'role leak', 'placeholder text'."
-allowed-tools: Read, Glob, Grep, ToolSearch, Edit(docs/crawls/**), Write(docs/crawls/**)
+allowed-tools: Read, Glob, Grep, ToolSearch, Edit(docs/crawls/**), Write(docs/crawls/**), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/findings.sh *)
 model: inherit
 compatibility: ">=2.1.296"
 argument-hint: "[full|smoke|data|buttons|events|consistency|heuristics|role <name>|--loop] [--yes|--ci] [--verbose]"
@@ -140,7 +140,7 @@ The a11y heuristics (contrast, `prefers-reduced-motion`) share the registry `des
 
 ## Phase 6: REPORT
 
-See `references/main.md` § **"Phase 6: REPORT"** for full procedure. Writes `docs/crawls/ui-audit-report.md`, prints a stdout severity summary + top 3 invariant failures, appends `skill_end` event to the activity feed with a detail block containing finding counts.
+See `references/main.md` § **"Phase 6: REPORT"** for full procedure. Writes `docs/crawls/ui-audit-report.md`, prints a stdout severity summary + top 3 invariant failures, appends `skill_end` event to the activity feed with a detail block containing finding counts. Findings persist via `scripts/findings.sh` (references/main.md §Ledger).
 
 ---
 
