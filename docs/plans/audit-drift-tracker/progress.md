@@ -31,3 +31,7 @@ Ruling: evidence; todo flow dry-run on blitz-cc: drift-scan todo 75 hits in 36 f
 ## 2026-11-30T05:14:08Z build T-010 start (attempt 1)
 ## 2026-11-30T05:25:59Z verify T-010 ok=true
 Ruling: scope; CI validate job had failed on every main push since 2026-10-13 (Workflow JS syntax: node --check rejects top-level return after ESM detection); fixed in b7ae68c via scripts/check-workflow-syntax.sh, required for T-010 verify (T-010)
+## 2026-11-30T06:11:17Z check CONDITIONAL check-report.md
+Ruling: defer; audit ledger ids hash an LLM-written slug/title, rewording churns new/fixed; revisit in audit --deep (critic round 2)
+Ruling: accept; guard blocks a ledger read redirected into another file, fails closed, no skill uses it (critic round 2)
+Ruling: environment; det-17/det-18/o2-artifact-l1l2 have no runnable command at check time (runtime or placeholder rows), recorded as error not pass (check)
