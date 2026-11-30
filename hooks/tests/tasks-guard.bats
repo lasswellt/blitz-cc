@@ -123,6 +123,36 @@ sub_tool_input() {  # sub_tool_input <command>: a Bash payload from a blitz:dev 
   assert_allows "tasks-guard.sh" "$(fake_tool_input "jq . docs/sweeps/findings.jsonl")"
 }
 
+@test "findings: blocks bypass spellings (cd, dd, install, rsync, perl, .., //, variable, ln, git checkout)" {
+  local c
+  for c in \
+    'cd docs/sweeps && echo x > findings.jsonl' \
+    'cd docs/sweeps; echo x >> findings.jsonl' \
+    'dd of=docs/sweeps/findings.jsonl if=/tmp/x' \
+    'install /tmp/x docs/sweeps/findings.jsonl' \
+    'rsync /tmp/x docs/sweeps/findings.jsonl' \
+    'perl -i -pe s/a/b/ docs/sweeps/findings.jsonl' \
+    'jq . a > docs/sweeps/../sweeps/findings.jsonl' \
+    'echo x > docs//sweeps/findings.jsonl' \
+    'F=findings.jsonl; echo x > docs/sweeps/$F' \
+    'ln -s docs/sweeps/findings.jsonl /tmp/l; echo x > /tmp/l' \
+    'git checkout docs/sweeps/findings.jsonl'; do
+    assert_blocks "tasks-guard.sh" "$(fake_tool_input "$c")"
+  done
+}
+
+@test "findings: blocks Write with a non-canonical path" {
+  assert_blocks "tasks-guard.sh" "$(fake_edit_input "docs//sweeps/findings.jsonl" Write)"
+  assert_blocks "tasks-guard.sh" "$(fake_edit_input "docs/x/../sweeps/./findings.jsonl" Edit)"
+}
+
+@test "findings: allows git add/commit and a read piped to a redirect elsewhere" {
+  assert_allows "tasks-guard.sh" "$(fake_tool_input "jq -c . docs/sweeps/findings.jsonl")"
+  assert_allows "tasks-guard.sh" "$(fake_tool_input "git add docs/sweeps/findings.jsonl")"
+  assert_allows "tasks-guard.sh" "$(fake_tool_input "git commit -m x docs/sweeps/findings.jsonl")"
+  assert_allows "tasks-guard.sh" "$(fake_tool_input "cat docs/sweeps/findings.jsonl | jq -c . > /tmp/out")"
+}
+
 @test "findings: BLITZ_TASKS_GUARD_OFF=1 allows a Write" {
   BLITZ_TASKS_GUARD_OFF=1 assert_allows "tasks-guard.sh" "$(fake_edit_input "docs/sweeps/findings.jsonl" Write)"
 }

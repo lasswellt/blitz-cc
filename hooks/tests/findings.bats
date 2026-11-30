@@ -194,3 +194,36 @@ field() { jq -r --arg c "$1" --arg f "$2" 'select(.check==$c) | .[$f]' "$BLITZ_F
   [ "$(wc -l < "$BLITZ_FINDINGS_FILE")" -eq 3 ]
   [ "$a" = "$(cat "$BLITZ_FINDINGS_FILE")" ]
 }
+
+@test "ids are unchanged versus the documented fingerprint contract" {
+  rows '{"check":"c1","path":"a.sh","snippet":"  foo\tbar  "}' '{"check":"c1","path":"a.sh","snippet":"dup"}' '{"check":"c1","path":"a.sh","snippet":"dup"}'
+  bash "$F" add --source s --rows "$FAKE_REPO/rows.jsonl"
+  [ "$(jq -r 'select(.snippet|test("foo"))|.id' "$BLITZ_FINDINGS_FILE")" = "F-2a84d550" ]
+  [ "$(jq -r 'select(.snippet=="dup")|.id' "$BLITZ_FINDINGS_FILE" | paste -sd,)" = "F-de3ac32e,F-f593e470" ]
+}
+
+@test "add of 2000 rows finishes in under 5s" {
+  jq -nc 'range(0;2000) | {check:"c1", path:"p\(. % 50).sh", snippet:"snippet number \(.)"}' > "$FAKE_REPO/rows.jsonl"
+  start=$SECONDS
+  bash "$F" add --source s --rows "$FAKE_REPO/rows.jsonl"
+  [ $((SECONDS - start)) -lt 5 ]
+  [ "$(wc -l < "$BLITZ_FINDINGS_FILE")" -eq 2000 ]
+}
+
+merge_pair() {  # merge_pair <a-file> <b-file>
+  bash "$F" merge "$1" "$2"
+}
+
+@test "merge keeps a ruled row over a newer open row, both directions" {
+  R='{"id":"F-aaaaaaaa","check":"c","path":"p","snippet":"s","status":"ruled","ruling":"ok","first_seen":"2026-01-05","last_seen":"2026-01-10"}'
+  O='{"id":"F-aaaaaaaa","check":"c","path":"p","snippet":"s","status":"open","ruling":null,"first_seen":"2026-01-02","last_seen":"2026-02-01"}'
+  echo "$R" > "$FAKE_REPO/r.jsonl"; echo "$O" > "$FAKE_REPO/o.jsonl"
+  for pair in "r o" "o r"; do
+    set -- $pair
+    out=$(merge_pair "$FAKE_REPO/$1.jsonl" "$FAKE_REPO/$2.jsonl")
+    [ "$(jq -r .status <<<"$out")" = "ruled" ]
+    [ "$(jq -r .ruling <<<"$out")" = "ok" ]
+    [ "$(jq -r .last_seen <<<"$out")" = "2026-02-01" ]
+    [ "$(jq -r .first_seen <<<"$out")" = "2026-01-02" ]
+  done
+}

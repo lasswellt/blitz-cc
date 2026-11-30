@@ -14,7 +14,8 @@
 #   - id = F-<8 hex of sha256(check NUL path NUL whitespace-collapsed snippet NUL occurrence)>; never the line number.
 #   - Ledger: ${BLITZ_FINDINGS_FILE:-<repo root>/docs/sweeps/findings.jsonl}; one compact JSON object per line,
 #     sorted by id, written atomically.
-#   - merge = union by id; the row with the later last_seen wins (ties: the later argument).
+#   - merge = union by id; a ruled row wins over non-ruled (ruling kept), else the later last_seen wins (ties: the later
+#     argument); first_seen = min, last_seen = max of both sides.
 #   - BLITZ_TODAY overrides the UTC date stamp (tests).
 # Exit: 0 ok · 1 check failed · 2 usage/contract error · 3 not found
 set -euo pipefail
@@ -46,9 +47,17 @@ write_rows() {
   if [ -n "$out" ]; then blitz_atomic_write "$f" "$out"$'\n'; else blitz_atomic_write "$f" ""; fi
 }
 
-# union_files <file>...: later last_seen wins; stable sort so ties go to the later file.
+# union_files <file>...: a ruled row beats an open one (ruling kept); else later last_seen wins (ties: later file).
+# first_seen = min, last_seen = max across sides.
 union_files() {
-  jq -cs 'group_by(.id) | map(sort_by(.last_seen // "") | last) | sort_by(.id) | .[]' "$@"
+  jq -cs 'group_by(.id)
+    | map(sort_by(.last_seen // "") as $s
+        | ($s | last) as $w
+        | ([$s[] | select(.status == "ruled")] | last) as $r
+        | ($r // $w)
+          + (([$s[].first_seen // empty] | min) as $f | if $f != null then {first_seen: $f} else {} end)
+          + (([$s[].last_seen // empty] | max) as $l | if $l != null then {last_seen: $l} else {} end))
+    | sort_by(.id) | .[]' "$@"
 }
 
 # New-row constructor shared by add and reconcile (jq source). origin_* are kept when an importer sets them.
@@ -72,12 +81,24 @@ compute_ids() {
                 | .c[$k] = $n + 1
                 | .o += [$r + {occ: $n}]) | .o[]' > "$prep" 2>"$err" \
     || die "bad input rows ($(head -n1 "$err"))"
-  : > "$ids"
-  local check path norm occ hex
-  while IFS=$'\t' read -r check path norm occ; do
-    hex=$(printf '%s\0%s\0%s\0%s' "$check" "$path" "$norm" "$occ" | sha256 | cut -c1-8)
-    jq -n --arg id "F-$hex" '$id' >> "$ids"
-  done < <(jq -r '[.check,.path,.norm,.occ] | @tsv' "$prep")
+  if command -v perl >/dev/null 2>&1 && perl -MDigest::SHA=sha256_hex -e1 2>/dev/null; then
+    # one jq + one perl process; hash input stays check NUL path NUL norm NUL occ
+    jq -j '[.check,.path,.norm,(.occ|tostring)] | map(. + "\u0000") | join("")' "$prep" \
+      | perl -MDigest::SHA=sha256_hex -e '
+          $/ = "\0";
+          while (defined(my $c = <STDIN>)) {
+            my @f = ($c); for (1..3) { my $x = <STDIN>; $x = "" unless defined $x; push @f, $x }
+            chomp @f;
+            print "\"F-", substr(sha256_hex(join("\0", @f)), 0, 8), "\"\n";
+          }' > "$ids"
+  else
+    local check path norm occ hex
+    : > "$ids"
+    while IFS=$'\t' read -r check path norm occ; do
+      hex=$(printf '%s\0%s\0%s\0%s' "$check" "$path" "$norm" "$occ" | sha256 | cut -c1-8)
+      jq -n --arg id "F-$hex" '$id' >> "$ids"
+    done < <(jq -r '[.check,.path,.norm,.occ] | @tsv' "$prep")
+  fi
 }
 
 cmd_add() {

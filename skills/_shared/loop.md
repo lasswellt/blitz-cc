@@ -23,7 +23,7 @@ Siblings: [sessions.md](/_shared/sessions.md), [agents.md](/_shared/agents.md), 
 | `docs/plans/archive/<date>-<slug>/` | `ship` or `learn` (move on done) | `learn`, humans | tracked |
 | `docs/plans/BACKLOG.md` | `todo` | `plan` | tracked |
 | `docs/sweeps/findings.jsonl` | **scripts/findings.sh only** (called by check, audit, todo, ui-audit, browse) | check, audit, next, plan, humans | tracked; one JSON row per finding, id = content fingerprint |
-| `docs/sweeps/ratchet.json` | check, audit | check, next | tracked; schema blitz-ratchet/1.1 |
+| `docs/sweeps/ratchet.json` | check (`drift` section included) | check, next | tracked; schema blitz-ratchet/1.1 |
 | `docs/solutions/<slug>.md` | `learn` (idempotent); frontmatter `{tags, stack, files, symptoms}` | `plan` (cap 5), `startup-validate.sh` | tracked |
 | `.cc-sessions/sessions/<sid>/gate.json` | the arming skill (`build`, `check --fix`, `next --loop`) | `stop-gate.sh` | runtime |
 | `.cc-sessions/HANDOFF.json` | `pre-compact-snapshot.sh` (plan, task, gate path, never-edit list) | the session after compaction | runtime |

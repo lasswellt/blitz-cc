@@ -66,12 +66,67 @@ block_findings() {  # block_findings <what>: findings.jsonl written other than t
   exit 2
 }
 
+# norm_path <path>: collapse //, /./ and resolve .. lexically.
+norm_path() {
+  local -a parts=() out=()
+  local p
+  IFS=/ read -ra parts <<<"$1" || true
+  for p in ${parts[@]+"${parts[@]}"}; do
+    case "$p" in
+      ''|.) ;;
+      ..) if [ "${#out[@]}" -gt 0 ]; then unset 'out[${#out[@]}-1]'; fi ;;
+      *) out+=("$p") ;;
+    esac
+  done
+  local IFS=/
+  printf '%s' "${out[*]-}"
+}
+
+# findings_cmd_blocked <command>: allow-list over every shell segment that mentions the
+# basename findings.jsonl (any path form). Allowed: the canonical writer (no redirect), or
+# an allow-listed read command with no redirect / in-place / of= / tee / substitution.
+# Also: after a cd into docs/sweeps, any later writing segment is refused.
+findings_cmd_blocked() {
+  local cmd seg cdsweeps=0 wr rd gt
+  local writer_rx='^((bash|sh)[[:space:]]+)?[^[:space:]]*scripts/findings\.sh([[:space:]]|$)'
+  local read_rx='^(cat|head|tail|wc|less|grep|rg|jq)[[:space:]]'
+  local git_rx='^git([[:space:]]+-[^[:space:]]+)*[[:space:]]+(add|diff|log|show|status|blame|commit|ls-files)([[:space:]]|$)'
+  local cd_rx='^(cd|pushd)[[:space:]].*docs/sweeps'
+  local wr_rx='>|(^|[^[:alnum:]_])tee([^[:alnum:]_]|$)|(^|[[:space:]])(mv|cp|dd|install|rsync)[[:space:]]|(perl|sed)[[:space:]].*(-[a-zA-Z]*i|--in-place)'
+  cmd=$(printf '%s' "$1" | sed -E 's/[0-9]*>&[0-9-]+//g; s/&>[[:space:]]*\/dev\/null([[:space:]]|$)/ /g; s/[0-9]*>[[:space:]]*\/dev\/null([[:space:]]|$)/ /g' | tr ';&|' '\n\n\n')
+  while IFS= read -r seg || [ -n "$seg" ]; do
+    seg="${seg#"${seg%%[![:space:]]*}"}"
+    [ -z "$seg" ] && continue
+    if [[ "$seg" =~ $cd_rx ]]; then cdsweeps=1; continue; fi
+    if [ "$cdsweeps" = 1 ] && [[ "$seg" =~ $wr_rx ]]; then return 0; fi
+    [[ "$seg" == *findings.jsonl* ]] || continue
+    gt=0; [[ "$seg" == *'>'* || "$seg" == *'$('* || "$seg" == *'`'* ]] && gt=1
+    if [[ "$seg" =~ $writer_rx ]]; then
+      [ "$gt" = 0 ] && continue
+      return 0
+    fi
+    if [[ "$seg" =~ $read_rx || "$seg" =~ $git_rx ]]; then
+      [ "$gt" = 1 ] && return 0
+      [[ "$seg" == *--in-place* || "$seg" == *of=* ]] && return 0
+      [[ "$seg" =~ (^|[^[:alnum:]_])tee([^[:alnum:]_]|$) ]] && return 0
+      if [[ ! "$seg" =~ ^(grep|rg)[[:space:]] ]] && [[ "$seg" =~ (^|[[:space:]])-i([[:space:]]|$) ]]; then return 0; fi
+      continue
+    fi
+    return 0
+  done <<<"$cmd"
+  return 1
+}
+
 # findings.jsonl: checked before the tasks.sh allow below, and a findings.sh call in the
 # same command does not excuse a write (the writer never needs a redirect into the path).
-if [ -n "$FILE_PATH" ] && printf '%s' "$FILE_PATH" | grep -qE "$FINDINGS_RX"; then
-  block_findings "direct $TOOL to $FILE_PATH"
+if [ -n "$FILE_PATH" ]; then
+  NORM_FP=$(norm_path "$FILE_PATH")
+  if printf '%s' "$FILE_PATH" | grep -qE "$FINDINGS_RX" \
+    || { [ "${NORM_FP##*/}" = "findings.jsonl" ] && [[ "$NORM_FP" == *sweeps/* ]]; }; then
+    block_findings "direct $TOOL to $FILE_PATH"
+  fi
 fi
-if [ -n "$COMMAND" ] && printf '%s' "$COMMAND" | grep -qE "$FINDINGS_RX" && shell_writes "$COMMAND" 'docs/sweeps/findings\.jsonl'; then
+if [ -n "$COMMAND" ] && findings_cmd_blocked "$COMMAND"; then
   block_findings "shell write to findings.jsonl: $(printf '%s' "$COMMAND" | cut -c1-120)"
 fi
 

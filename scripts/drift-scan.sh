@@ -82,10 +82,12 @@ filter_globs() {
 }
 
 # ---- candidate files (git ls-files only)
-git -c core.quotepath=off ls-files > "$TMP/all" || die "git ls-files failed"
+# Internal lists are newline-delimited; a newline inside a path is carried as \036 (decoded at output).
+enc() { tr '\n\0' '\036\n'; }
+git ls-files -z | enc > "$TMP/all" || die "git ls-files failed"
 if [ ${#PATHS[@]} -gt 0 ]; then
   : > "$TMP/sel"
-  for p in "${PATHS[@]}"; do git -c core.quotepath=off ls-files -- "$p" >> "$TMP/sel" 2>/dev/null || true; done
+  for p in "${PATHS[@]}"; do git ls-files -z -- "$p" 2>/dev/null | enc >> "$TMP/sel" || true; done
   sort -u "$TMP/sel" > "$TMP/all"
 fi
 jq -r '(.exclude_paths // []) | map(select(type == "string"))' <<<"$CFG" > "$TMP/cfg_excl.json"
@@ -116,7 +118,7 @@ prepare_design() {  # $1 = exclude ref; builds $DESIGN from $TMP/base
   local guards=()
   while IFS= read -r g; do guards+=(-e "$g"); done < <(jq -r '.contentGuards // [] | .[]' <<<"$EXC")
   if [ ${#guards[@]} -gt 0 ] && [ -s "$TMP/d1" ]; then
-    tr '\n' '\0' < "$TMP/d1" | xargs -0 grep -lIF "${guards[@]}" -- 2>/dev/null > "$TMP/guarded" || true
+    tr '\n\036' '\0\n' < "$TMP/d1" | xargs -0 grep -lIFZ "${guards[@]}" -- 2>/dev/null | enc > "$TMP/guarded" || true
     grep -vxFf "$TMP/guarded" "$TMP/d1" > "$DESIGN" || true
   else
     cp "$TMP/d1" "$DESIGN"
@@ -152,12 +154,14 @@ fi
 # ---- collect raw hits: one grep per row over all of its files
 : > "$TMP/norm"
 : > "$TMP/cats"
+: > "$TMP/pats"
 while IFS="$US" read -r id cat exref cmd; do
   want_cat "$cat" || continue
   echo "$cat" >> "$TMP/cats"
   re_inc="grep -rnE '([^']*)'"
   [[ $cmd =~ $re_inc ]] || die "cannot parse detection.command of row $id"
   pat="${BASH_REMATCH[1]}"
+  printf '%s\037%s\n' "$id" "$pat" >> "$TMP/pats"
   [ -n "$pat" ] || die "empty pattern in row $id"
   rc=0; printf '' | grep -E -e "$pat" >/dev/null 2>&1 || rc=$?
   [ "$rc" -le 1 ] || die "invalid pattern in row $id"
@@ -176,9 +180,12 @@ while IFS="$US" read -r id cat exref cmd; do
       if [ -n "$DS_DIR" ]; then awk -v d="$DS_DIR/" 'index($0, d) != 1' "$TMP/rowfiles" > "$TMP/rowfiles2"; mv "$TMP/rowfiles2" "$TMP/rowfiles"; fi;;
   esac
   [ -s "$TMP/rowfiles" ] || continue
-  tr '\n' '\0' < "$TMP/rowfiles" | xargs -0 grep -InHE -e "$pat" -- 2>/dev/null \
+  tr '\n\036' '\0\n' < "$TMP/rowfiles" | xargs -0 grep -InHEZ -e "$pat" -- 2>/dev/null | tr '\0' '\002' \
     | awk -v id="$id" -v cat="$cat" 'BEGIN { OFS = "\037" }
-        { if (match($0, /:[0-9]+:/)) print id, cat, substr($0, 1, RSTART - 1), substr($0, RSTART + 1, RLENGTH - 2), substr($0, RSTART + RLENGTH) }' >> "$TMP/norm" || true
+        { if (match($0, /\002[0-9]+:/)) {
+            p = substr($0, 1, RSTART - 1); if (hp) { p = pend "\036" p; hp = 0 }
+            print id, cat, p, substr($0, RSTART + 1, RLENGTH - 2), substr($0, RSTART + RLENGTH)
+          } else { pend = hp ? pend "\036" $0 : $0; hp = 1 } }' >> "$TMP/norm" || true
 done < "$TMP/rows"
 
 # ---- regions: one awk pass over every .vue/.html file that has hits
@@ -187,21 +194,29 @@ awk -F "$US" 'BEGIN { OFS = FS }
   END {
     for (f in files) {
       vue = (f ~ /\.vue$/); n = 0; reg = ""; cmt = 0
-      while ((getline ln < f) > 0) {
-        n++; t = ln; sub(/^[ \t]+/, "", t)
+      fn = f; gsub(/\036/, "\n", fn)
+      while ((getline ln < fn) > 0) {
+        n++
         opened = ""
         if (vue && reg == "" && ln ~ /^<(template|script|style)([ \t>\/]|$)/) {
           tag = ln; sub(/^</, "", tag); sub(/[ \t>\/].*$/, "", tag); reg = tag; opened = tag
         }
         r = (vue && reg != "") ? reg : "file"
-        if (cmt || t ~ /^<!--/) { r = "comment"; cmt = 1; if (ln ~ /-->/) cmt = 0 }
-        if (((f SUBSEP n) in want)) print f, n, r
+        s = ln; touched = cmt
+        if (cmt) { if ((i = index(s, "-->")) > 0) { s = substr(s, i + 3); cmt = 0 } else s = "" }
+        while ((i = index(s, "<!--")) > 0) {
+          touched = 1; rest = substr(s, i + 4)
+          if ((j = index(rest, "-->")) > 0) s = substr(s, 1, i - 1) " " substr(rest, j + 3)
+          else { s = substr(s, 1, i - 1); cmt = 1; break }
+        }
+        if (touched && s ~ /^[ \t\r]*$/) r = "comment"
+        if (((f SUBSEP n) in want)) print f, n, r, s
         if (reg != "") {
           if (opened != "" && index(ln, "</" opened ">") > 0) reg = ""
           else if (opened == "" && index(ln, "</" reg ">") == 1) reg = ""
         }
       }
-      close(f)
+      close(fn)
     }
   }' "$TMP/norm" > "$TMP/regions"
 
@@ -216,12 +231,16 @@ jq -n -R "$G2R"'
   def trim: sub("^\\s+"; "") | sub("\\s+$"; "");
   ($regtxt | split("\n") | map(select(length > 0) | split("\u001f"))
     | map({key: (.[0] + "\u001f" + .[1]), value: .[2]}) | from_entries) as $reg
+  | ($regtxt | split("\n") | map(select(length > 0) | split("\u001f"))
+    | map({key: (.[0] + "\u001f" + .[1]), value: (.[3] // "")}) | from_entries) as $strip
+  | ($pats | split("\n") | map(select(length > 0) | split("\u001f")) | map({key: .[0], value: .[1]}) | from_entries) as $pat
   | ($cfg.allow // [] | map(select(type == "object" and (.path != null or .pattern != null)))) as $allow
   | ($tokens | map({key: ., value: true}) | from_entries) as $defined
   | ($cfg.terminology // {} | keys) as $terms
   | [ "raw-control","hand-rolled-card","hand-rolled-modal","inline-svg-icon","terminology" ] as $tplcats
   | [ inputs | split("\u001f") | {check: .[0], category: .[1], path: .[2], line: (.[3] | tonumber), text: .[4]} ]
-  | map(. + {region: ($reg[.path + "\u001f" + (.line | tostring)] // "file")})
+  | map(. + {region: ($reg[.path + "\u001f" + (.line | tostring)] // "file"), stripped: $strip[.path + "\u001f" + (.line | tostring)]} | .path |= gsub("\u001e"; "\n"))
+  | map(select(.stripped == null or .category == "todo" or (.check as $c | .stripped | test($pat[$c]))))
   | map(select(.category == "todo" or (
         .region != "comment"
         and ((((.line | tostring) + ":" + .text) as $l
@@ -247,7 +266,7 @@ jq -n -R "$G2R"'
       else . end)
   | map({check, category, path, line, region, snippet: (.text | trim | .[0:200]), severity: "low"})
   | sort_by(.path, .line, .check)
-' --rawfile regtxt "$TMP/regions" --argjson cfg "$CFG" --argjson lg "$LG" \
+' --rawfile regtxt "$TMP/regions" --rawfile pats "$TMP/pats" --argjson cfg "$CFG" --argjson lg "$LG" \
   --argjson tokens "$TOKENS_JSON" --argjson tokcount "$NTOK" --arg hexpat "$HEXPAT" --arg today "$TODAY" \
   --arg todoex "$(jq -r '.checks[] | select(.id == "todo-untracked") | .detection.command' "$REGISTRY" | sed -n "s/.*grep -vE '\([^']*\)'.*/\1/p")" \
   "$TMP/norm" > "$TMP/hits.json" || die "filtering failed (check allow patterns in $CONFIG)"

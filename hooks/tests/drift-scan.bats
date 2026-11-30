@@ -126,3 +126,26 @@ total() { jq -r --arg c "$1" '.categories[$c].total' <<<"$output"; }
   run jq -r 'select(.path == "Drawer.vue") | .line' "$FAKE_REPO/h.jsonl"
   [ "$output" = 3 ]
 }
+
+@test "tracked path containing a newline is scanned and reported with its real path" {
+  mkdir -p "$FAKE_REPO/src"
+  printf 'a { color: #123456; }\n' > "$FAKE_REPO/src/nl"$'\n'"name.css"
+  (cd "$FAKE_REPO" && git add -A)
+  run bash "$SCAN" --category hex
+  [ "$status" -eq 0 ]
+  [ "$(jq -r '.categories.hex.by_file["src/nl\nname.css"]' <<<"$output")" = 1 ]
+}
+
+@test "line starting with an html comment still counts a control after the comment" {
+  printf '<template>\n  <!-- c --> <button>x</button>\n</template>\n' > "$FAKE_REPO/Cmt.vue"
+  (cd "$FAKE_REPO" && git add -A)
+  run bash "$SCAN" --category raw-control
+  [ "$(jq -r '.categories["raw-control"].by_file["Cmt.vue"]' <<<"$output")" = 1 ]
+}
+
+@test "control inside an html comment followed by plain text is not counted" {
+  printf '<template>\n  <!-- <button> --> text\n</template>\n' > "$FAKE_REPO/Cmt2.vue"
+  (cd "$FAKE_REPO" && git add -A)
+  run bash "$SCAN" --category raw-control
+  [ "$(jq -r '.categories["raw-control"].by_file["Cmt2.vue"] // 0' <<<"$output")" = 0 ]
+}

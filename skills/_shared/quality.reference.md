@@ -235,7 +235,7 @@ Per category, compare the new `by_file` to the stored `by_file`. A file whose co
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh" add "$SLUG" --id "T-$NEXT" --title "ratchet regression: drift-$CAT $FILE $OLD->$NEW" \
-  --origin check --verify-cmd "bash \"\${CLAUDE_PLUGIN_ROOT}/scripts/drift-scan.sh\" --category $CAT -- $FILE | jq -e '.categories[\"$CAT\"].by_file[\"$FILE\"] // 0 | . <= $MAX'::30"
+  --origin check --verify-cmd "bash \"\${CLAUDE_PLUGIN_ROOT}/scripts/drift-scan.sh\" --category $CAT -- \"$FILE\" | jq -e --arg f \"$FILE\" '.categories[\"$CAT\"].by_file[\$f] // 0 | . <= $MAX'::30"
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh" set "$SLUG" "T-$NEXT" status=blocked "blocked_reason=ratchet:drift-$CAT"
 ```
 
