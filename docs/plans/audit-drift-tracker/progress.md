@@ -28,3 +28,6 @@ Ruling: constraint; skills/check/SKILL.md body now at the 15000B cap; further ch
 Ruling: evidence; todo flow dry-run on blitz-cc: drift-scan todo 75 hits in 36 files, reconcile new=75 into a scratch ledger; most hits are docs/tests describing the TODO pattern, advisory noise for this repo (T-008)
 ## 2026-11-30T05:11:15Z build T-009 start (attempt 1)
 ## 2026-11-30T05:12:24Z verify T-009 ok=true
+## 2026-11-30T05:14:08Z build T-010 start (attempt 1)
+## 2026-11-30T05:25:59Z verify T-010 ok=true
+Ruling: scope; CI validate job had failed on every main push since 2026-10-13 (Workflow JS syntax: node --check rejects top-level return after ESM detection); fixed in b7ae68c via scripts/check-workflow-syntax.sh, required for T-010 verify (T-010)
