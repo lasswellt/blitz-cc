@@ -8,3 +8,5 @@ Ruling: environment; bare bats (mise shim) fails under node@26, verify ran with 
 ## 2026-11-30T04:41:42Z verify T-002 ok=true
 Ruling: evidence; membrik import smoke test: drift-inventory hex 983, card 1048, form-control 528, terminology 154 (= inventory section 7); audit-findings pillars sum 1096 (= REPORT distinct); 4953 rows, 0 id collisions, 16s (T-002)
 Ruling: defer; reconcile leaves a hit whose id exists under another source untouched (no cross-source takeover); revisit if check and audit both report the same registry hit (T-002)
+## 2026-11-30T04:43:18Z build T-003 start (attempt 1)
+## 2026-11-30T04:46:47Z verify T-003 ok=true

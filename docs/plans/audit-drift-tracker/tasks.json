@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "audit-drift-tracker",
-  "updated": "2026-11-30T04:41:08Z",
+  "updated": "2026-11-30T04:44:29Z",
   "tasks": [
     {
       "id": "T-001",
@@ -176,11 +176,46 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-30T04:44:29Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "bats hooks/tests/tasks-guard.bats",
+            "exit": 0,
+            "duration_ms": 1703,
+            "tail": "1..20\nok 1 blocks Write to a plan's tasks.json\nok 2 blocks Edit to a plan's tasks.json\nok 3 allows edits to spec.md and progress.md\nok 4 blocks shell redirection and sed -i into tasks.json\nok 5 allows reads and the canonical writer\nok 6 BLITZ_TASKS_GUARD_OFF=1 disables the guard\nok 7 still blocks in a consumer project without .claude-plugin/ (no fail-open)\nok 8 subagent: blocks Write, Edit and NotebookEdit to progress.md and logs the agent type\nok 9 subagent: blocks shell writes to progress.md, allows reads and git add\nok 10 main conversation (no agent_type) keeps editing progress.md\nok 11 subagent: tasks.json behaviour is unchanged (writes blocked, reads and tasks.sh allowed)\nok 12 findings: blocks Write and Edit\nok 13 findings: blocks redirect >\nok 14 findings: blocks append >>\nok 15 findings: blocks sed -i\nok 16 findings: blocks tee\nok 17 findings: blocks mv over the ledger\nok 18 findings: blocks a redirect paired with a findings.sh call\nok 19 findings: allows the writer and reads\nok 20 findings: BLITZ_TASKS_GUARD_OFF=1 allows a Write",
+            "recorded_at": "2026-11-30T04:44:29Z"
+          },
+          {
+            "cmd": "grep -qE 'findings\\\\.jsonl' hooks/scripts/tasks-guard.sh",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-30T04:44:29Z"
+          },
+          {
+            "cmd": "grep -q 'findings' hooks/scripts/README.md",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-30T04:44:29Z"
+          },
+          {
+            "cmd": "grep -q 'docs/sweeps/findings.jsonl' hooks/scripts/README.md",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-30T04:44:29Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Extend tasks-guard.sh (fewest new files) with FINDINGS_RX '(^|[/ \"=])docs/sweeps/findings\\.jsonl'; deny Write/Edit and shell writes not via scripts/findings.sh; same BLITZ_TASKS_GUARD_OFF switch. docs/solutions/directory-residual-fixes.md: allow-list the writer, don't deny-list spellings; one bats case per write route."
     },
