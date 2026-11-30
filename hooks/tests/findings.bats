@@ -172,6 +172,8 @@ field() { jq -r --arg c "$1" --arg f "$2" 'select(.check==$c) | .[$f]' "$BLITZ_F
   [ "$(jq -r 'select(.origin_id=="AUD-001")|.severity' "$BLITZ_FINDINGS_FILE")" = "high" ]
   [ "$(jq -r 'select(.origin_id=="AUD-001")|.category' "$BLITZ_FINDINGS_FILE")" = "security" ]
   [ "$(jq -r 'select(.origin_id=="AUD-004")|.origin_status' "$BLITZ_FINDINGS_FILE")" = "Fixed" ]
+  [ "$(jq -r 'select(.origin_id=="AUD-004")|.status' "$BLITZ_FINDINGS_FILE")" = "fixed" ]
+  [ "$(jq -r 'select(.origin_id=="AUD-001")|.status' "$BLITZ_FINDINGS_FILE")" = "open" ]
   [ "$(jq -rs '[.[]|select(.origin_id=="AUD-003")]|length' "$BLITZ_FINDINGS_FILE")" -eq 0 ]
 }
 

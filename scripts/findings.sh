@@ -66,7 +66,9 @@ JQ_NEWROW='def newrow($x; $id; $src; $today):
    line: ($x.line // null), region: ($x.region // null), snippet: $x.snippet,
    severity: ($x.severity // null), source: $src, status: "open", reconcile: "new",
    first_seen: $today, last_seen: $today, ruling: null}
-  + (if $x.origin_id then {origin_id: $x.origin_id, origin_status: ($x.origin_status // null)} else {} end);'
+  + (if $x.origin_id then {origin_id: $x.origin_id, origin_status: ($x.origin_status // null)} else {} end)
+  # An imported finding its source already recorded as fixed starts fixed, not open.
+  + (if ($x.origin_status // "") == "Fixed" then {status: "fixed", reconcile: "fixed"} else {} end);'
 
 # compute_ids <rows.jsonl> <prep.jsonl> <ids.jsonl> <errfile>: validates rows, numbers duplicates per
 # (check,path,normalized snippet) in input order, writes one id per prep row.

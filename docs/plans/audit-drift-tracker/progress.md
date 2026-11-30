@@ -37,3 +37,5 @@ Ruling: accept; guard blocks a ledger read redirected into another file, fails c
 Ruling: environment; det-17/det-18/o2-artifact-l1l2 have no runnable command at check time (runtime or placeholder rows), recorded as error not pass (check)
 ## 2026-11-30T06:13:15Z build T-011 start (attempt 1, main thread: single doc block)
 ## 2026-11-30T06:13:21Z verify T-011 ok=true
+## 2026-11-30T06:15:20Z build T-012 start (attempt 1, main thread: one jq clause + test)
+## 2026-11-30T06:15:30Z verify T-012 ok=true

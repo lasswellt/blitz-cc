@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "audit-drift-tracker",
-  "updated": "2026-11-30T06:13:16Z",
+  "updated": "2026-11-30T06:15:23Z",
   "tasks": [
     {
       "id": "T-001",
@@ -738,11 +738,32 @@
           "timeout": 30
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-30T06:15:23Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "bats hooks/tests/findings.bats",
+            "exit": 0,
+            "duration_ms": 2825,
+            "tail": "1..21\nok 1 same snippet at a different line keeps the id\nok 2 whitespace-collapse equivalence\nok 3 occurrence index distinguishes duplicate snippets in one file\nok 4 add upserts: keeps first_seen, bumps last_seen, no duplicate\nok 5 ledger stays sorted by id\nok 6 rule sets status=ruled and ruling; unknown id exits 3; ruled survives re-add\nok 7 merge unions by id, later last_seen wins (3-arg driver and 2-arg stdout)\nok 8 status --by category prints counts\nok 9 status --help exits 0\nok 10 reconcile: new, recurring, regression, fixed transitions\nok 11 reconcile: ruled rows never flip; other sources untouched\nok 12 import drift-inventory skips sanctioned and non-colour categories\nok 13 import audit-findings skips Duplicate, keeps origin id\nok 14 import generic uses source import\nok 15 import unknown format exits 2\nok 16 import is idempotent\nok 17 ids are unchanged versus the documented fingerprint contract\nok 18 no-perl fallback yields the same ids as the perl path\nok 19 add of 2000 rows finishes in under 5s\nok 20 no-perl fallback handles 300 rows\nok 21 merge keeps a ruled row over a newer open row, both directions",
+            "recorded_at": "2026-11-30T06:15:23Z"
+          },
+          {
+            "cmd": "D=$(mktemp -d) && printf '%s\\n' '{\"id\":\"AUD-x-01\",\"severity\":\"Low\",\"pillar\":\"p\",\"category\":\"c\",\"file\":\"a.ts\",\"lines\":\"1\",\"title\":\"t\",\"status\":\"Fixed\"}' > $D/f.jsonl && BLITZ_FINDINGS_FILE=$D/l.jsonl bash scripts/findings.sh import --format audit-findings $D/f.jsonl >/dev/null && jq -e 'select(.origin_status==\"Fixed\")|.status==\"fixed\"' $D/l.jsonl >/dev/null",
+            "exit": 0,
+            "duration_ms": 41,
+            "tail": "",
+            "recorded_at": "2026-11-30T06:15:23Z"
+          }
+        ]
+      },
       "origin": "check",
       "notes": "critic round 2 advisory (confirmed): rows with origin_status Fixed import as open and inflate open counts."
     }
