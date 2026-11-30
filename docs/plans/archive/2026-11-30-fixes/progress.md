@@ -31,3 +31,5 @@ Ruling: check critics A and B REJECT (confirmed): heartbeat inbox rewrite loses 
 ## 2026-10-12T22:58:31-04:00 fix round 4 merged: 4e8919b (T-008 quote-aware), b0bdeb5 (T-004 tasks.sh cap+dedupe), 3ea12e7 (T-005 inbox lock), b7831b3 (size, quotePath, pipefail)
 Ruling: critic B2 REJECT (confirmed): quote-masked [^;&|]* gap allows force-push/reset --hard via redirections (2>&1, >|) and substitutions/expansions; regression vs BASE. Redesign fail-closed: BASE unbounded rule, allow only across a clear unquoted command break, exception disabled by $( ` $' ${ $(( <( >( << or backslash-newline (T-008, round 5, fresh opus).
 ## 2026-10-12T23:26:16-04:00 check CONDITIONAL check-report.md
+## 2026-11-30T12:32:58Z plan closed by owner ruling; last check CONDITIONAL at 4d23922 (2026-10-12); learn, archive
+Ruling: close; advisories from the 2026-10-12 CONDITIONAL were superseded by later plans (submission-fixes, directory-residual-fixes, audit-drift-tracker) that reworked the same guards, registry and CI; a re-check of the 7-week-old diff would review code that has since moved on (owner ruling 2026-11-30)
