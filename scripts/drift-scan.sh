@@ -134,6 +134,21 @@ if [ -n "$DS_PKG" ]; then
   done < <(grep -E '(^|/)package\.json$' "$TMP/base" || true)
 fi
 
+# ---- token files (globs over tracked paths): definitions, excluded from hex; source of defined tokens
+jq -c '[(.token_files // [])[] | select(type == "string")]' <<<"$CFG" > "$TMP/tokglobs.json"
+jq -rn "$G2R"' ($g | map(g2r) | join("|"))' --argjson g "$(cat "$TMP/tokglobs.json")" > "$TMP/tokre"
+: > "$TMP/tokfiles"
+if [ -s "$TMP/tokre" ]; then jq -Rr --arg re "^(?:$(cat "$TMP/tokre"))\$" 'select(test($re))' "$TMP/all" > "$TMP/tokfiles"; fi
+NTOK=$(wc -l < "$TMP/tokfiles" | tr -d ' ')
+TOKENS_JSON="[]"
+if [ "$NTOK" -gt 0 ]; then
+  : > "$TMP/tok"
+  while IFS= read -r tf; do
+    [ -f "$tf" ] && grep -ohE -- '--color-[a-z0-9-]+[[:space:]]*:' "$tf" >> "$TMP/tok" || true
+  done < "$TMP/tokfiles"
+  TOKENS_JSON=$(sed 's/[[:space:]]*:$//' "$TMP/tok" | sort -u | jq -R . | jq -sc .)
+fi
+
 # ---- collect raw hits: one grep per row over all of its files
 : > "$TMP/norm"
 : > "$TMP/cats"
@@ -155,6 +170,8 @@ while IFS="$US" read -r id cat exref cmd; do
   if [ -n "$exref" ]; then prepare_design "$exref"; src="$DESIGN"; else src="$TMP/base"; fi
   if [ -n "$exts" ]; then grep -E "\\.($exts)\$" "$src" > "$TMP/rowfiles" || true; else cp "$src" "$TMP/rowfiles"; fi
   case "$cat" in
+    hex)
+      if [ -s "$TMP/tokfiles" ]; then grep -vxFf "$TMP/tokfiles" "$TMP/rowfiles" > "$TMP/rowfiles2" || true; mv "$TMP/rowfiles2" "$TMP/rowfiles"; fi;;
     raw-control|hand-rolled-card|hand-rolled-modal|inline-svg-icon)
       if [ -n "$DS_DIR" ]; then awk -v d="$DS_DIR/" 'index($0, d) != 1' "$TMP/rowfiles" > "$TMP/rowfiles2"; mv "$TMP/rowfiles2" "$TMP/rowfiles"; fi;;
   esac
@@ -188,16 +205,6 @@ awk -F "$US" 'BEGIN { OFS = FS }
     }
   }' "$TMP/norm" > "$TMP/regions"
 
-# ---- defined tokens (undefined-token)
-TOKENS_JSON="[]"; NTOK=$(jq '(.token_files // []) | length' <<<"$CFG")
-if [ "$NTOK" -gt 0 ]; then
-  : > "$TMP/tok"
-  while IFS= read -r tf; do
-    [ -f "$tf" ] && grep -ohE -- '--color-[a-z0-9-]+[[:space:]]*:' "$tf" >> "$TMP/tok" || true
-  done < <(jq -r '.token_files[] | select(type == "string")' <<<"$CFG")
-  TOKENS_JSON=$(sed 's/[[:space:]]*:$//' "$TMP/tok" | sort -u | jq -R . | jq -sc .)
-fi
-
 TODAY="${BLITZ_TODAY:-$(date -u +%Y-%m-%d)}"
 HEXPAT=$(jq -r '.checks[] | select(.drift_category == "hex") | .detection.command' "$REGISTRY" | sed -n "s/^grep -rnE '\([^']*\)'.*/\1/p" | head -n1)
 [ -n "$HEXPAT" ] || HEXPAT='#[0-9a-fA-F]{3,8}'
@@ -217,7 +224,9 @@ jq -n -R "$G2R"'
   | map(. + {region: ($reg[.path + "\u001f" + (.line | tostring)] // "file")})
   | map(select(.category == "todo" or (
         .region != "comment"
-        and ((((.line | tostring) + ":" + .text) as $l | $lg | any(.[]; . as $g | $l | test($g))) | not)
+        and ((((.line | tostring) + ":" + .text) as $l
+              | (if .category == "inline-svg-icon" then ($lg | map(select(contains("(fill|stroke)") | not))) else $lg end)
+              | any(.[]; . as $g | $l | test($g))) | not)
         and ((.path | endswith(".vue") | not) or (.category as $c | $tplcats | any(.[]; . == $c) | not) or .region == "template")
       )))
   | map(select(

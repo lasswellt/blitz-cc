@@ -3751,7 +3751,7 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "regex",
-        "command": "grep -rnE 'role=\"dialog\"|class=\"[^\"]*\\b(modal|dialog|drawer)\\b' ${TARGETS} --include=*.vue --include=*.html",
+        "command": "grep -rnE 'role=\"dialog\"|class=\"([^\"]* )?(modal|dialog|drawer)( [^\"]*)?\"' ${TARGETS} --include=*.vue --include=*.html",
         "exclude": "design.exclude",
         "exit": {
           "pass": [

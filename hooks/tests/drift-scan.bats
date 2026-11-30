@@ -98,3 +98,31 @@ total() { jq -r --arg c "$1" '.categories[$c].total' <<<"$output"; }
   ! grep -nE '(^|[^[:alnum:]_])eval[[:space:]]' "$SCAN"
   ! grep -nE '\bfind \.' "$SCAN"
 }
+
+@test "token_files (globs) are definitions: not counted for hex, feed undefined-token" {
+  mkdir -p "$FAKE_REPO/themes"
+  printf ':root { --color-dark: #111111; }\n' > "$FAKE_REPO/themes/dark.css"
+  printf '.z { color: var(--color-dark); }\n' > "$FAKE_REPO/z.css"
+  (cd "$FAKE_REPO" && git add -A)
+  jq '.token_files = ["tokens.css","themes/*.css"]' "$FAKE_REPO/.blitz-drift.json" > "$FAKE_REPO/alt.json"
+  run bash "$SCAN" --config "$FAKE_REPO/alt.json"
+  [ "$(total hex)" = 3 ]
+  [ "$(total undefined-token)" = 1 ]
+}
+
+@test "svg with fill still counts for inline-svg-icon" {
+  printf '<template>\n  <svg fill="none"><path d="M0"/></svg>\n</template>\n' > "$FAKE_REPO/Icon.vue"
+  (cd "$FAKE_REPO" && git add -A)
+  run bash "$SCAN"
+  [ "$(total inline-svg-icon)" = 2 ]
+}
+
+@test "modal class matches whole class tokens only" {
+  printf '<template>\n  <div class="admin-drawer-overlay">a</div>\n  <div class="drawer open">b</div>\n</template>\n' > "$FAKE_REPO/Drawer.vue"
+  (cd "$FAKE_REPO" && git add -A)
+  run bash "$SCAN"
+  [ "$(total hand-rolled-modal)" = 2 ]
+  bash "$SCAN" --category hand-rolled-modal --hits "$FAKE_REPO/h.jsonl" >/dev/null
+  run jq -r 'select(.path == "Drawer.vue") | .line' "$FAKE_REPO/h.jsonl"
+  [ "$output" = 3 ]
+}
