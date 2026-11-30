@@ -1,0 +1,15 @@
+{
+  "$schema": "blitz-drift/1.0",
+  "ds_package": "@acme/ui",
+  "components": {},
+  "token_files": ["tokens.css"],
+  "allow": [
+    { "category": "hex", "pattern": "var\\(--[A-Za-z0-9_-]+,\\s*#" },
+    { "category": "hex", "path": "**/email*/**" },
+    { "category": "hex", "pattern": "data:image/" }
+  ],
+  "exclude_paths": ["**/node_modules/**", "**/dist/**", "**/.claude/worktrees/**", "**/*.min.*"],
+  "terminology": { "Sign In": "sign in" },
+  "linters": {},
+  "modes": { "hex": "advisory", "undefined-token": "advisory", "raw-control": "advisory", "hand-rolled-card": "advisory", "hand-rolled-modal": "advisory", "inline-svg-icon": "advisory", "terminology": "advisory", "todo": "advisory" }
+}
