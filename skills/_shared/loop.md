@@ -8,7 +8,7 @@ Siblings: [sessions.md](/_shared/sessions.md), [agents.md](/_shared/agents.md), 
 
 ---
 
-> **Reference:** [loop.reference.md](loop.reference.md) carries the rest of this protocol: schema detail (`notes` tokens, `last_verify.runs[]`, a `progress.md` example), Scripts, the Stop gate, `next` rows and markers, running the loop, and the verification ladder. Load it when you need one of those; this file is the contract every consumer obeys.
+> **Reference:** [loop.reference.md](loop.reference.md) carries the rest of this protocol: schema detail (`notes` tokens, `last_verify.runs[]`, a `progress.md` example), Scripts, the Stop gate, `next` rows and markers, running the loop, and the verification ladder. This file is the contract every consumer obeys.
 
 ## Artifacts
 
@@ -55,13 +55,12 @@ Top level: `"$schema": "blitz-tasks/1.0"`, `plan` (slug), `updated` (ISO-8601), 
 | Field | Notes |
 |---|---|
 | `files` | the only paths a `dev` may touch for this task; disjointness gates `build --parallel` |
-| `verify[]` | executable checks; `timeout` in seconds; `tasks.sh verify` runs them in order and stops at the first failure. `verify <plan> --changed <paths>` is the post-merge selective re-verify (reference §Scripts). `tasks.sh add-verify <plan> <id> 'cmd::timeout'` appends a check after `add`; it resets `passes` and reopens a `done` task; `tasks.sh set … depends_on=T-001,T-003` rewrites the edges (ids must exist, a cycle is refused). |
+| `verify[]` | executable checks; `timeout` in seconds; `tasks.sh verify` runs them in order and stops at the first failure. `--changed` re-verify, `add-verify` and `set … depends_on=`: reference §Scripts. |
 | `passes` | written only by `tasks.sh verify`; mirrors `last_verify.ok` |
 | `last_verify.tail` | ≤200 chars of the failing command's output (evidence, not a summary) |
-| `last_verify.runs[]` | one entry per command that ran (`cmd`, `exit`, `duration_ms`, `tail` ≤2 KB, `recorded_at`); the critic adjudicates from it instead of re-running the suite (reference §`last_verify.runs[]`) |
-| `blocked_reason` | vocabulary below |
-| `origin` | provenance; `tasks.sh add` and `startup-validate.sh` reject a value outside the enum above |
-| `notes` | one free-text string of `key: value` (or `key:value`) tokens (newline- or `; `-separated; a reader matches its own key and ignores the rest). `tasks.sh add --notes` sets it; `tasks.sh set … notes="…"` replaces it whole, so a writer re-sends the existing text with its token appended. Vocabulary: reference §`notes` tokens. `build` passes it verbatim into the `dev` prompt, so `startup-validate.sh` injection-scans it with `title` at every session start. |
+| `last_verify.runs[]` | per-command evidence (`tail` ≤2 KB); the critic adjudicates from it instead of re-running the suite (reference §`last_verify.runs[]`) |
+| `origin` | provenance; `tasks.sh add` and `startup-validate.sh` reject values outside the enum |
+| `notes` | one free-text string of `key: value` tokens; a reader matches its own key. `tasks.sh set … notes=` replaces it whole, so re-send the existing text. Format and vocabulary: reference §`notes` tokens. `build` passes it verbatim into the `dev` prompt; `startup-validate.sh` injection-scans it with `title`. |
 
 ### `blocked_reason` vocabulary
 
@@ -105,7 +104,7 @@ Hook- or script-enforced; prose alone is not a control.
 | `verify[]` non-empty; behavior tasks carry at least one non-test check (grep, shell, e2e) beside the test command | `plan` rejects the task; `tasks.sh add` refuses an empty list; `startup-validate.sh` flags it |
 | Only `scripts/tasks.sh` writes `tasks.json` | `tasks-guard.sh` (PreToolUse) denies `Edit`/`Write` on `docs/plans/*/tasks.json` |
 | `status: done` ⇒ `passes == true` ∧ `last_verify.ok == true` | `tasks.sh set … status=done` refuses otherwise; `tasks.sh verify` is the only path that flips `passes` |
-| Main thread only: `tasks.json` and `progress.md` are on every dev agent's never-edit list; `build` writes them at task boundaries on the main branch | `tasks-guard.sh` denies `tasks.json` from any context and `progress.md` from a subagent (stdin `agent_type` set), by file tool or shell; the hook-injected never-edit list ([spawn-invariant.md](spawn-invariant.md)) says why; `pre-compact-snapshot.sh` carries the list through compaction |
+| Main thread only: `tasks.json` and `progress.md` are on every dev agent's never-edit list; `build` writes them at task boundaries on the main branch | `tasks-guard.sh` denies `tasks.json` from any context and `progress.md` from a subagent, by file tool or shell; the never-edit list ([spawn-invariant.md](spawn-invariant.md)) survives compaction via `pre-compact-snapshot.sh` |
 | `attempts` increments per failed build attempt; `blocked` at 3 or on `ESCALATE:` | `build` via `tasks.sh set … attempts=+1`; the breaker is skipped when the same call sets `status` or `blocked_reason` explicitly (unblock recipe: reference §Scripts) |
 | Fix rounds ≤3 on the same `dev` (sonnet); rounds 4–5 spawn a fresh `dev` on opus only under `--autonomous` or `next --loop` while `BLITZ_FIX_ROUNDS_MAX` (default 5) allows, after `build` re-opens the task past the breaker; round 5 adjudicates to `blocked` with a `Ruling:` | `build` ([agents.reference.md](agents.reference.md) §8) |
 | Kill switch: while `.cc-sessions/STOP` exists every tool call is denied | `kill-switch.sh` (PreToolUse `*`) |

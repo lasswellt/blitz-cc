@@ -73,3 +73,31 @@ commit_input() { fake_tool_input "git commit -m 'x'"; }
   [ "$status" -eq 0 ]
   [ "$output" = "block" ]
 }
+
+# 3.16.2 regression: the protocol caps measured CLAUDE_PLUGIN_ROOT, so an installed
+# plugin whose loop.md was over its cap blocked every commit in every project.
+oversize_loop() { mkdir -p "$1/skills/_shared"; head -c 9600 /dev/zero | tr '\0' 'x' > "$1/skills/_shared/loop.md"; }
+
+@test "a consumer project is not blocked by the installed plugin's protocol caps" {
+  local plugin="$BATS_TEST_TMPDIR/installed-plugin"
+  oversize_loop "$plugin"
+  export CLAUDE_PLUGIN_ROOT="$plugin"
+  printf 'hello\n' > a.txt; git add a.txt
+  assert_allows "pre-commit-validate.sh" "$(commit_input)"
+}
+
+@test "a consumer project's own plugin.json and skills/_shared are not cap-checked" {
+  mkdir -p .claude-plugin; printf '{"name":"other-plugin","version":"1.0.0"}\n' > .claude-plugin/plugin.json
+  oversize_loop "$PWD"
+  git add -A
+  assert_allows "pre-commit-validate.sh" "$(commit_input)"
+}
+
+@test "the blitz repo itself is blocked when its own loop.md is over the cap" {
+  mkdir -p .claude-plugin; printf '{"name":"blitz","version":"0.0.0"}\n' > .claude-plugin/plugin.json
+  oversize_loop "$PWD"
+  git add -A
+  run_hook "pre-commit-validate.sh" "$(commit_input)"
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"loop.md is 9600B, over its 9500B contract cap"* ]]
+}

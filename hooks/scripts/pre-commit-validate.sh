@@ -8,7 +8,9 @@
 # violations; version drift on a bump commit; check-registry schema violations; a
 # protocol head over its byte cap or without its .reference.md sibling; an
 # unresolved section citation. Banned code patterns and broken markdown links warn
-# only. Any other command passes without touching the index.
+# only. Any other command passes without touching the index. Version sync, the
+# registry schema, link check, protocol caps and section refs run only when the
+# repo being committed is blitz itself (see IS_BLITZ_REPO below).
 # Containment: environment-layer guard (user-misuse). Canonical posture: /_shared/security.md.
 # Exit 0 = allow, Exit 2 = block
 set -euo pipefail
@@ -134,11 +136,43 @@ if [[ "$WARNED" -gt 0 ]]; then
   echo "Warning: $WARNED banned pattern(s) found in staged files (commit allowed)." >&2
 fi
 
+# --- Check SKILL.md frontmatter conformance for staged SKILL.md files ---
+STAGED_SKILLS=$(echo "$STAGED_FILES" | grep -E '^skills/[^/]+/SKILL\.md$' || true)
+if [[ -n "$STAGED_SKILLS" ]]; then
+  LINT_SCRIPT="${CLAUDE_PLUGIN_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}/hooks/scripts/skill-frontmatter-validate.sh"
+  if [[ -x "$LINT_SCRIPT" ]]; then
+    LINT_EXIT=0
+    # shellcheck disable=SC2086
+    LINT_OUTPUT=$(echo "$STAGED_SKILLS" | xargs "$LINT_SCRIPT" 2>&1) || LINT_EXIT=$?
+    if [[ "$LINT_EXIT" -ne 0 ]]; then
+      echo "" >&2
+      echo "$LINT_OUTPUT" >&2
+      echo "BLOCKED: SKILL.md frontmatter violations in staged files." >&2
+      echo "  See .claude/rules/skills.md for the authoring contract." >&2
+      exit 2
+    fi
+  fi
+fi
+
+# --- Plugin-internal checks: only when the repo being committed IS blitz ---
+# Version sync, registry schema, link check, protocol caps and section refs check
+# the plugin's own files. In a consumer project they would measure the installed
+# plugin copy (CLAUDE_PLUGIN_ROOT), not the commit, and could block every commit
+# there for a defect the user cannot fix (3.16.2: loop.md over its cap). They
+# resolve from the repo's own tree, never from CLAUDE_PLUGIN_ROOT.
+REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+IS_BLITZ_REPO=0
+if [[ -d "$REPO_ROOT/skills/_shared" ]] && \
+   jq -e '.name == "blitz"' "$REPO_ROOT/.claude-plugin/plugin.json" >/dev/null 2>&1; then
+  IS_BLITZ_REPO=1
+fi
+[[ "$IS_BLITZ_REPO" -eq 1 ]] || exit 0
+
 # --- Check for version-reference drift ---
 # Runs on every commit. Warning-only on regular commits; blocks on commits
 # that touch .claude-plugin/plugin.json (those are version-bump commits and
 # drifted files in the same commit are an explicit bug).
-VERSION_SYNC_SCRIPT="${CLAUDE_PLUGIN_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}/scripts/check-version-sync.sh"
+VERSION_SYNC_SCRIPT="$REPO_ROOT/scripts/check-version-sync.sh"
 # Fail loudly when the script is missing rather than silently skipping.
 # Earlier silent `-x` guard let the version-drift gate no-op for an unknown
 # duration when the script vanished. Surface the gap so it gets fixed.
@@ -171,27 +205,9 @@ if [[ -x "$VERSION_SYNC_SCRIPT" ]]; then
   fi
 fi
 
-# --- Check SKILL.md frontmatter conformance for staged SKILL.md files ---
-STAGED_SKILLS=$(echo "$STAGED_FILES" | grep -E '^skills/[^/]+/SKILL\.md$' || true)
-if [[ -n "$STAGED_SKILLS" ]]; then
-  LINT_SCRIPT="${CLAUDE_PLUGIN_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}/hooks/scripts/skill-frontmatter-validate.sh"
-  if [[ -x "$LINT_SCRIPT" ]]; then
-    LINT_EXIT=0
-    # shellcheck disable=SC2086
-    LINT_OUTPUT=$(echo "$STAGED_SKILLS" | xargs "$LINT_SCRIPT" 2>&1) || LINT_EXIT=$?
-    if [[ "$LINT_EXIT" -ne 0 ]]; then
-      echo "" >&2
-      echo "$LINT_OUTPUT" >&2
-      echo "BLOCKED: SKILL.md frontmatter violations in staged files." >&2
-      echo "  See .claude/rules/skills.md for the authoring contract." >&2
-      exit 2
-    fi
-  fi
-fi
-
 # --- Check check-registry.json schema when staged (block on violation) ---
 if echo "$STAGED_FILES" | grep -qE '^skills/_shared/check-registry\.json$'; then
-  REG_SCRIPT="${CLAUDE_PLUGIN_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}/hooks/scripts/check-registry-validate.sh"
+  REG_SCRIPT="$REPO_ROOT/hooks/scripts/check-registry-validate.sh"
   if [[ -x "$REG_SCRIPT" ]]; then
     REG_EXIT=0
     REG_OUTPUT=$("$REG_SCRIPT" 2>&1) || REG_EXIT=$?
@@ -205,7 +221,7 @@ if echo "$STAGED_FILES" | grep -qE '^skills/_shared/check-registry\.json$'; then
 fi
 
 # --- Check for broken markdown links (warn-only) ---
-LINK_SCRIPT="${CLAUDE_PLUGIN_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}/hooks/scripts/markdown-link-validate.sh"
+LINK_SCRIPT="$REPO_ROOT/hooks/scripts/markdown-link-validate.sh"
 if [[ -x "$LINK_SCRIPT" ]]; then
   LINK_EXIT=0
   LINK_OUTPUT=$("$LINK_SCRIPT" 2>&1) || LINK_EXIT=$?
@@ -222,7 +238,7 @@ fi
 # the 141 KB the six protocols cost before 3.1.0, when one /blitz:build that
 # followed its own cross-references pulled ~41.5K tokens of protocol before
 # reading a line of project code. Raise a cap only by moving content out.
-PROTO_ROOT="${CLAUDE_PLUGIN_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}/skills/_shared"
+PROTO_ROOT="$REPO_ROOT/skills/_shared"
 proto_cap() {
   local name="$1" cap="$2" f="$PROTO_ROOT/$1.md" size
   [[ -f "$f" ]] || return 0
@@ -263,7 +279,7 @@ done
 # The head/reference split moves sections between files; a "§N" citation can
 # stop resolving while its link still does, which is why link validation alone
 # missed three rounds of this.
-REFS_SCRIPT="${CLAUDE_PLUGIN_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}/scripts/check-section-refs.sh"
+REFS_SCRIPT="$REPO_ROOT/scripts/check-section-refs.sh"
 if [[ -x "$REFS_SCRIPT" ]]; then
   REFS_OUT=$("$REFS_SCRIPT" 2>&1) || {
     echo "" >&2
