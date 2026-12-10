@@ -2,10 +2,11 @@
 # Tests for hooks/scripts/pre-commit-validate.sh (PreToolUse Bash|PowerShell on
 # `git commit`; BLOCKING, fail-closed through blitz_guard_input).
 #
-# The repo-level validators (version sync, SKILL.md lint, registry schema, protocol
-# caps, section refs) resolve from CLAUDE_PLUGIN_ROOT or the git toplevel. In the
-# throwaway repo neither carries them, so these cases exercise the staged-file
-# checks and the guard contract; the validators have their own suites.
+# The plugin self-checks (version sync, SKILL.md lint, registry schema, protocol
+# caps, section refs) run only when the repo being committed is blitz itself, and
+# resolve against that repo, never CLAUDE_PLUGIN_ROOT. The throwaway repo is not
+# blitz, so most cases exercise the staged-file checks and the guard contract; the
+# validators have their own suites. The cap cases below cover the scoping.
 load '_helpers'
 
 setup() {
@@ -72,4 +73,30 @@ commit_input() { fake_tool_input "git commit -m 'x'"; }
   run jq -r '[.hooks.PreToolUse[].hooks[] | select(.command | endswith("pre-commit-validate.sh")) | .onFailure] | unique | join(",")' "$HOOKS_DIR/../hooks.json"
   [ "$status" -eq 0 ]
   [ "$output" = "block" ]
+}
+
+# oversized_loop_md <dir>: a skills/_shared/loop.md over its 9500 B cap, with its
+# reference sibling so only the cap can fire.
+oversized_loop_md() {
+  mkdir -p "$1/skills/_shared"
+  head -c 10059 /dev/zero | tr '\0' x > "$1/skills/_shared/loop.md"
+  printf 'loop.reference.md\n' >> "$1/skills/_shared/loop.md"
+  : > "$1/skills/_shared/loop.reference.md"
+}
+
+@test "a consumer commit ignores the installed plugin's own protocol caps" {
+  local install; install="$(mktemp -d)"
+  oversized_loop_md "$install"
+  printf 'hello\n' > a.txt; git add a.txt
+  CLAUDE_PLUGIN_ROOT="$install" assert_allows "pre-commit-validate.sh" "$(commit_input)"
+  rm -rf "$install"
+}
+
+@test "a commit in the blitz repo itself still enforces the loop.md cap" {
+  printf '{"name":"blitz","version":"0.0.0"}\n' > .claude-plugin/plugin.json
+  oversized_loop_md "$PWD"
+  git add -A
+  run_hook "pre-commit-validate.sh" "$(commit_input)"
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"loop.md is"*"over its 9500B contract cap"* ]]
 }

@@ -1,6 +1,6 @@
 # Loop Protocol
 
-The blitz loop is `research → plan → build → check → ship`, with `learn` feeding `docs/solutions/` back into `plan`. `ship` is slash-only and never dispatched automatically.
+The blitz loop is `research → plan → build → check → ship`, with `learn` feeding `docs/solutions/` back into `plan`.
 `/blitz:next --loop` is the autonomous entry point: one tick reads `docs/plans/*/tasks.json` and `.cc-sessions/inbox.jsonl`, reconciles them, dispatches at most one task-sized unit of work, commits, and exits so the scheduler can re-tick.
 State lives in tracked files (`tasks.json`, `progress.md`) and git, never in the conversation; a fresh session per tick is the preferred runtime.
 "Done" is structural: a task is `done` only when `scripts/tasks.sh verify` has recorded passing evidence, and a hook denies every other writer of `tasks.json`.
@@ -8,13 +8,13 @@ Siblings: [sessions.md](/_shared/sessions.md), [agents.md](/_shared/agents.md), 
 
 ---
 
-> **Reference:** [loop.reference.md](loop.reference.md) carries the rest of this protocol: schema detail (`notes` tokens, `last_verify.runs[]`, a `progress.md` example), Scripts, the Stop gate, `next` rows and markers, running the loop, and the verification ladder. Load it when you need one of those; this file is the contract every consumer obeys.
+> **Reference:** [loop.reference.md](loop.reference.md) carries the rest of this protocol: schema detail (`notes` tokens, `last_verify.runs[]`, a `progress.md` example), Scripts, the Stop gate, `next` rows and markers, running the loop, and the verification ladder. Load it on demand; this file is the contract every consumer obeys.
 
 ## Artifacts
 
 | Path | Writer | Readers | Tracked |
 |---|---|---|---|
-| `docs/plans/<slug>/spec.md` | `plan` (`audit` for `audit-<date>` plans, paused); `next --loop` flips `status` | `build`, `check`, `next`, `ship`, `learn` | tracked |
+| `docs/plans/<slug>/spec.md` | `plan` (`audit` for paused `audit-<date>` plans); `next --loop` flips `status` | `build`, `check`, `next`, `ship`, `learn` | tracked |
 | `docs/plans/<slug>/plan.md` | `plan` | `build`, `check`, `critic` | tracked |
 | `docs/plans/<slug>/tasks.json` | **`scripts/tasks.sh` only** (called by `plan`, `build`, `check`, `audit`, `next`) | `next-state.sh`, `build`, `check`, `critic`, `learn`, `startup-validate.sh` | tracked |
 | `docs/plans/<slug>/progress.md` | `build` (task boundaries), `check`, `next --loop` (rulings), main thread only | `build` (recovery map), `learn`, humans | tracked |
@@ -22,7 +22,7 @@ Siblings: [sessions.md](/_shared/sessions.md), [agents.md](/_shared/agents.md), 
 | `docs/plans/<slug>/check-report.json` | `check` | CI, evals, `next` | tracked; schema `blitz-check-report/1.0` |
 | `docs/plans/archive/<date>-<slug>/` | `ship` or `learn` (move on done) | `learn`, humans | tracked |
 | `docs/plans/BACKLOG.md` | `todo` | `plan` | tracked |
-| `docs/sweeps/findings.jsonl` | **scripts/findings.sh only** (called by check, audit, todo, ui-audit, browse) | check, audit, next, plan, humans | tracked; one JSON row per finding, id = content fingerprint |
+| `docs/sweeps/findings.jsonl` | **scripts/findings.sh only** (check, audit, todo, ui-audit, browse) | check, audit, next, plan, humans | tracked; one JSON row per finding, id = content fingerprint |
 | `docs/sweeps/ratchet.json` | check (`drift` section included) | check, next | tracked; schema blitz-ratchet/1.1 |
 | `docs/solutions/<slug>.md` | `learn` (idempotent); frontmatter `{tags, stack, files, symptoms}` | `plan` (cap 5), `startup-validate.sh` | tracked |
 | `.cc-sessions/sessions/<sid>/gate.json` | the arming skill (`build`, `check --fix`, `next --loop`) | `stop-gate.sh` | runtime |
@@ -48,20 +48,20 @@ Top level: `"$schema": "blitz-tasks/1.0"`, `plan` (slug), `updated` (ISO-8601), 
   "passes": false, "status": "open|in_progress|done|blocked",
   "blocked_reason": null,   // vocabulary below
   "attempts": 0,
-  "last_verify": null,      // after the first tasks.sh verify: {"ts","ok","failed","tail","runs":[{"cmd","exit","duration_ms","tail","recorded_at"}]}
+  "last_verify": null,      // after the first tasks.sh verify: {"ts","ok","failed","tail","runs":[…]}
   "origin": "plan|audit|check|learn|issue:<n>", "notes": "" }
 ```
 
 | Field | Notes |
 |---|---|
 | `files` | the only paths a `dev` may touch for this task; disjointness gates `build --parallel` |
-| `verify[]` | executable checks; `timeout` in seconds; `tasks.sh verify` runs them in order and stops at the first failure. `verify <plan> --changed <paths>` is the post-merge selective re-verify (reference §Scripts). `tasks.sh add-verify <plan> <id> 'cmd::timeout'` appends a check after `add`; it resets `passes` and reopens a `done` task; `tasks.sh set … depends_on=T-001,T-003` rewrites the edges (ids must exist, a cycle is refused). |
+| `verify[]` | executable checks; `timeout` in seconds; `tasks.sh verify` runs them in order and stops at the first failure. Post-merge `--changed`, `add-verify` and `set … depends_on=`: reference §Scripts. |
 | `passes` | written only by `tasks.sh verify`; mirrors `last_verify.ok` |
 | `last_verify.tail` | ≤200 chars of the failing command's output (evidence, not a summary) |
-| `last_verify.runs[]` | one entry per command that ran (`cmd`, `exit`, `duration_ms`, `tail` ≤2 KB, `recorded_at`); the critic adjudicates from it instead of re-running the suite (reference §`last_verify.runs[]`) |
+| `last_verify.runs[]` | one entry per command that ran (`cmd`, `exit`, `duration_ms`, `tail` ≤2 KB, `recorded_at`); the critic adjudicates from it, not a re-run (reference §`last_verify.runs[]`) |
 | `blocked_reason` | vocabulary below |
 | `origin` | provenance; `tasks.sh add` and `startup-validate.sh` reject a value outside the enum above |
-| `notes` | one free-text string of `key: value` (or `key:value`) tokens (newline- or `; `-separated; a reader matches its own key and ignores the rest). `tasks.sh add --notes` sets it; `tasks.sh set … notes="…"` replaces it whole, so a writer re-sends the existing text with its token appended. Vocabulary: reference §`notes` tokens. `build` passes it verbatim into the `dev` prompt, so `startup-validate.sh` injection-scans it with `title` at every session start. |
+| `notes` | free-text `key: value` tokens; `tasks.sh set … notes=` replaces the whole string. `build` passes it verbatim into the `dev` prompt, so `startup-validate.sh` injection-scans it. Format and vocabulary: reference §`notes` tokens. |
 
 ### `blocked_reason` vocabulary
 

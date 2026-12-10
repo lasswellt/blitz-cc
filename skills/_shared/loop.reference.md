@@ -8,7 +8,7 @@ Detail split out of [loop.md](loop.md) so the contract every skill loads stays s
 
 ### `notes` tokens
 
-The `notes` field of a task is one free-text string of `key: value` (or `key:value`) tokens, separated by newlines or `; `; a reader matches its own key and ignores the rest. Tokens in use:
+The `notes` field of a task is one free-text string of `key: value` (or `key:value`) tokens, separated by newlines or `; `; a reader matches its own key and ignores the rest. `tasks.sh add --notes` sets it; `tasks.sh set … notes="…"` replaces it whole, so a writer re-sends the existing text with its token appended. Tokens in use:
 
 | Token | Set by | Notes |
 |---|---|---|
@@ -49,6 +49,8 @@ Atomic (write to temp, `mv`). Exit 0 ok, 1 verify failed, 2 usage or contract er
 | `tasks.sh list <plan> [--status s] [--json]` | prints tasks (id, status, pass/fail, attempts, title), filtered by status when given; `--json` prints the array |
 | `tasks.sh add <plan> --id T-004 --title "…" --files a.ts,b.ts --verify-cmd "<cmd>[::<seconds>]" [--verify-cmd …] [--depends T-001,T-002] [--role r] [--origin o] [--notes …] [--test-only-ok]` | appends a task; refuses an empty `verify[]`, a duplicate id, a bad role or origin, and a test-only `verify[]` without `--test-only-ok` |
 | `tasks.sh set <plan> <id> key=value …` | updates `status`, `blocked_reason`, `notes`, `title`, `role`, `attempts=N` or `attempts=+1`; refuses `status=done` unless `passes ∧ last_verify.ok`; refuses `passes` and `last_verify`; bumps `updated`. The unblock recipe after a circuit-breaker is `set … status=open attempts=0` |
+| `tasks.sh add-verify <plan> <id> 'cmd::timeout' …` | appends checks after `add`; resets `passes` and reopens a `done` task; rejects a missing or empty command and an unknown task |
+| `tasks.sh set <plan> <id> depends_on=T-001,T-003` | rewrites the dependency edges (empty clears them); refuses an unknown id, a self-dependency and a cycle, leaving the file unchanged |
 | `tasks.sh verify <plan> <id> [--dry]` | runs `verify[]` in order under each timeout; writes `passes` and `last_verify {ts, ok, failed, tail}`; flips `status` to `done` on pass and back to `in_progress` when a previously done task fails; exit 0 when all pass, 1 otherwise |
 | `tasks.sh next <plan>` | prints the first `in_progress` task, else the first `open` task whose `depends_on` are all `done`, as one JSON object; empty when none |
 

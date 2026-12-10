@@ -134,11 +134,25 @@ if [[ "$WARNED" -gt 0 ]]; then
   echo "Warning: $WARNED banned pattern(s) found in staged files (commit allowed)." >&2
 fi
 
+# --- Plugin self-checks: only when the repo being committed IS the blitz plugin ---
+# Everything below validates blitz's own sources (version sync, SKILL.md lint,
+# check registry, protocol head caps, section refs). They resolve against the
+# repo being committed, never CLAUDE_PLUGIN_ROOT: that variable is set in every
+# hook invocation, so rooting at it ran the plugin's self-checks against its own
+# installed copy on every commit in every consumer project, and a shipped
+# loop.md over its cap blocked all of them.
+REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+PLUGIN_MANIFEST="$REPO_ROOT/.claude-plugin/plugin.json"
+if [[ ! -f "$PLUGIN_MANIFEST" ]] || \
+   [[ "$(jq -r '.name // ""' "$PLUGIN_MANIFEST" 2>/dev/null || true)" != "blitz" ]]; then
+  exit 0
+fi
+
 # --- Check for version-reference drift ---
-# Runs on every commit. Warning-only on regular commits; blocks on commits
+# Runs on every blitz commit. Warning-only on regular commits; blocks on commits
 # that touch .claude-plugin/plugin.json (those are version-bump commits and
 # drifted files in the same commit are an explicit bug).
-VERSION_SYNC_SCRIPT="${CLAUDE_PLUGIN_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}/scripts/check-version-sync.sh"
+VERSION_SYNC_SCRIPT="$REPO_ROOT/scripts/check-version-sync.sh"
 # Fail loudly when the script is missing rather than silently skipping.
 # Earlier silent `-x` guard let the version-drift gate no-op for an unknown
 # duration when the script vanished. Surface the gap so it gets fixed.
@@ -174,7 +188,7 @@ fi
 # --- Check SKILL.md frontmatter conformance for staged SKILL.md files ---
 STAGED_SKILLS=$(echo "$STAGED_FILES" | grep -E '^skills/[^/]+/SKILL\.md$' || true)
 if [[ -n "$STAGED_SKILLS" ]]; then
-  LINT_SCRIPT="${CLAUDE_PLUGIN_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}/hooks/scripts/skill-frontmatter-validate.sh"
+  LINT_SCRIPT="$REPO_ROOT/hooks/scripts/skill-frontmatter-validate.sh"
   if [[ -x "$LINT_SCRIPT" ]]; then
     LINT_EXIT=0
     # shellcheck disable=SC2086
@@ -191,10 +205,10 @@ fi
 
 # --- Check check-registry.json schema when staged (block on violation) ---
 if echo "$STAGED_FILES" | grep -qE '^skills/_shared/check-registry\.json$'; then
-  REG_SCRIPT="${CLAUDE_PLUGIN_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}/hooks/scripts/check-registry-validate.sh"
+  REG_SCRIPT="$REPO_ROOT/hooks/scripts/check-registry-validate.sh"
   if [[ -x "$REG_SCRIPT" ]]; then
     REG_EXIT=0
-    REG_OUTPUT=$("$REG_SCRIPT" 2>&1) || REG_EXIT=$?
+    REG_OUTPUT=$(CLAUDE_PLUGIN_ROOT="$REPO_ROOT" "$REG_SCRIPT" 2>&1) || REG_EXIT=$?
     if [[ "$REG_EXIT" -ne 0 ]]; then
       echo "" >&2
       echo "$REG_OUTPUT" >&2
@@ -205,7 +219,7 @@ if echo "$STAGED_FILES" | grep -qE '^skills/_shared/check-registry\.json$'; then
 fi
 
 # --- Check for broken markdown links (warn-only) ---
-LINK_SCRIPT="${CLAUDE_PLUGIN_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}/hooks/scripts/markdown-link-validate.sh"
+LINK_SCRIPT="$REPO_ROOT/hooks/scripts/markdown-link-validate.sh"
 if [[ -x "$LINK_SCRIPT" ]]; then
   LINK_EXIT=0
   LINK_OUTPUT=$("$LINK_SCRIPT" 2>&1) || LINK_EXIT=$?
@@ -222,7 +236,7 @@ fi
 # the 141 KB the six protocols cost before 3.1.0, when one /blitz:build that
 # followed its own cross-references pulled ~41.5K tokens of protocol before
 # reading a line of project code. Raise a cap only by moving content out.
-PROTO_ROOT="${CLAUDE_PLUGIN_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}/skills/_shared"
+PROTO_ROOT="$REPO_ROOT/skills/_shared"
 proto_cap() {
   local name="$1" cap="$2" f="$PROTO_ROOT/$1.md" size
   [[ -f "$f" ]] || return 0
@@ -263,7 +277,7 @@ done
 # The head/reference split moves sections between files; a "§N" citation can
 # stop resolving while its link still does, which is why link validation alone
 # missed three rounds of this.
-REFS_SCRIPT="${CLAUDE_PLUGIN_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}/scripts/check-section-refs.sh"
+REFS_SCRIPT="$REPO_ROOT/scripts/check-section-refs.sh"
 if [[ -x "$REFS_SCRIPT" ]]; then
   REFS_OUT=$("$REFS_SCRIPT" 2>&1) || {
     echo "" >&2
