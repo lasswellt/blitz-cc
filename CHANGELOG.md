@@ -8,6 +8,8 @@ Bump `.claude-plugin/plugin.json` (`version`, `description`) and `.claude-plugin
 
 ## [Unreleased]
 
+## [3.17.0] · 2026-12-10 · findings ledger and drift tracking; consumer commits no longer blocked by the plugin's own caps
+
 A findings ledger and per-file drift tracking, so audits, checks, page audits and TODO scans stop starting from zero on every run. Research: [docs/research/2026-11-29_audit-drift-tracker.md](docs/research/2026-11-29_audit-drift-tracker.md); plan: `docs/plans/audit-drift-tracker/`.
 
 ### Added
@@ -22,6 +24,7 @@ A findings ledger and per-file drift tracking, so audits, checks, page audits an
 - **`hooks/scripts/tasks-guard.sh` also guards `docs/sweeps/findings.jsonl`**: direct writes, redirects, `sed -i`, `tee` and `mv`/`cp` onto it are refused, including when the same command also calls `scripts/findings.sh`.
 
 ### Fixed
+- **`pre-commit-validate.sh` blocked every `git commit` in every consumer project under 3.16.2.** Its plugin self-checks (version sync, SKILL.md lint, check registry, protocol head caps, section refs) resolved from `CLAUDE_PLUGIN_ROOT`, which is set on every hook run, so they validated the installed plugin instead of the repo being committed, and 3.16.2 shipped `skills/_shared/loop.md` at 10,059 B against its 9,500 B cap. They now run only when the committed repo is blitz itself and resolve against that repo; the secret-file and banned-pattern checks still run everywhere. `loop.md` is back under its cap, with the `tasks.sh add-verify` / `set … depends_on=` rows and the `notes` writer rule moved to `loop.reference.md`.
 - **The CI "Workflow JS syntax" gate failed on every commit since mid-October with no workflow change.** Newer Node detects ES-module syntax from `export const meta` and then rejects the top-level `return` each workflow script ends with. `scripts/check-workflow-syntax.sh` now parses each script as the Workflow runtime runs it (an async function body), and both `ci.yml` and `scripts/ci-local.sh` call it; a real syntax error still fails.
 
 ## [3.16.2] · 2026-11-28 · stack detection runs through bash in grants and injections
