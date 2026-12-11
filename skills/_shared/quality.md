@@ -48,6 +48,8 @@ Mocking guidance for authors (what may be mocked, emulator-backed alternatives) 
 | **CONDITIONAL** | gates pass but P2 findings or unresolved advisory findings remain; or minor gate failures with no P0/P1; or a ratchet regression already carried as a `ratchet:<metric>` blocked task; or the security posture gate reported a non-zero without injection |
 | **FAIL** | any gate fails after `--fix`; any P0/P1 finding; critic `REJECT`; `type_errors > 0` (absolute floor); a `ratchet:<metric>` task still blocked at attempt 3; injection in persistent state or a hook executing project content |
 
+At plan scope a FAIL or CONDITIONAL is not a dead end: `check` files each finding as a task (reopening the done task that owns it when it can), `build` fixes it under `tasks.sh verify`, and the next tick re-checks; a recurring fingerprint, nothing fileable, or `BLITZ_MAX_CHECK_ROUNDS` escalates instead ([loop.reference.md](/_shared/loop.reference.md) §Loop circuit breaker).
+
 Security posture gate (run every time; registry `sec-startup-*`, `sec-content-inspection`, `sec-capability-grant`):
 
 ```bash

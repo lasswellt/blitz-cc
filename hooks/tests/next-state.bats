@@ -162,3 +162,63 @@ done_plan() { spec demo active; bash "$TASKS" add demo --id T-001 --title "a" --
   [ "$(printf '%s' "$output" | jq -r .active_plan)" = "demo" ]
   [ "$(printf '%s' "$output" | jq -r .next_task.id)" = "T-001" ]
 }
+
+verified_plan() {  # verified_plan <slug>: one verified task
+  spec "$1" active
+  bash "$TASKS" add "$1" --id T-001 --title "a" --verify-cmd "true" >/dev/null
+  bash "$TASKS" verify "$1" T-001 >/dev/null
+}
+write_report() {  # write_report <slug> <result> [filed-line]
+  printf -- '---\nresult: %s\nts: 2999-01-01T00:00:00Z\n%s\n---\n' "$2" "${3:-}" > "$BLITZ_PLANS_DIR/$1/check-report.md"
+}
+
+@test "a check-recurring blocked task escalates (row 1)" {
+  spec demo active
+  bash "$TASKS" add demo --id T-001 --title "a" --verify-cmd "true" >/dev/null
+  bash "$TASKS" set demo T-001 blocked_reason=check-recurring >/dev/null
+  ns; [ "$(printf '%s' "$output" | jq -r .row)" = "1" ]
+  printf '%s' "$output" | jq -r .reason | grep -q check-recurring
+}
+
+@test "fresh FAIL that filed nothing escalates instead of re-checking" {
+  verified_plan demo; write_report demo FAIL 'filed: []'
+  ns; [ "$(printf '%s' "$output" | jq -r .row)" = "1" ]
+  printf '%s' "$output" | jq -r .reason | grep -q "nothing fileable"
+}
+
+@test "fresh FAIL without a filed key (older check) stays row 3" {
+  verified_plan demo; write_report demo FAIL
+  ns; [ "$(printf '%s' "$output" | jq -r .row)" = "3" ]
+}
+
+@test "FAIL that filed a task goes back to build (row 2)" {
+  verified_plan demo
+  bash "$TASKS" add demo --id T-002 --title "fix" --origin check --verify-cmd "true" >/dev/null
+  write_report demo FAIL 'filed: [T-002]'
+  ns; [ "$(printf '%s' "$output" | jq -r .row)" = "2" ]
+  [ "$(printf '%s' "$output" | jq -r .next_task.id)" = "T-002" ]
+}
+
+@test "check-cycle cap: BLITZ_MAX_CHECK_ROUNDS row-3 ticks without PASS escalate" {
+  verified_plan demo
+  bash "$TASKS" add demo --id T-002 --title "fix" --origin check --verify-cmd "true" >/dev/null
+  for i in 1 2 3; do printf '{"row":3,"plan":"demo","progress":true}\n{"row":2,"plan":"demo","progress":true}\n' >> .cc-sessions/loop-ticks.jsonl; done
+  BLITZ_MAX_CHECK_ROUNDS=3 ns
+  [ "$(printf '%s' "$output" | jq -r .row)" = "1" ]
+  printf '%s' "$output" | jq -r .reason | grep -q "check-cycle cap"
+  [ "$(printf '%s' "$output" | jq -r .check_rounds)" = "3" ]
+}
+
+@test "check rounds count only since the last reset and only for that plan" {
+  verified_plan demo
+  printf '{"row":3,"plan":"demo"}\n{"row":3,"plan":"demo"}\n{"reset":true}\n{"row":3,"plan":"other"}\n{"row":3,"plan":"demo"}\n' > .cc-sessions/loop-ticks.jsonl
+  BLITZ_MAX_CHECK_ROUNDS=2 ns
+  [ "$(printf '%s' "$output" | jq -r .row)" = "3" ]
+  [ "$(printf '%s' "$output" | jq -r .check_rounds)" = "1" ]
+}
+
+@test "a fresh PASS is not capped" {
+  verified_plan demo; write_report demo PASS
+  for i in 1 2 3 4 5 6; do echo '{"row":3,"plan":"demo","progress":true}' >> .cc-sessions/loop-ticks.jsonl; done
+  ns; [ "$(printf '%s' "$output" | jq -r .row)" = "4" ]
+}

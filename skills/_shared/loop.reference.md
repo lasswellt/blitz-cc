@@ -156,9 +156,9 @@ Interactive runs never write the file. Never wire a prompt-type Stop hook in the
 | # | Condition | Default prints | `--loop` does |
 |---|---|---|---|
 | 0 | `kill_switch`, or `inbox_pending > 0` after triage, or `sessions_waiting > 0` | the pending items, plus the plan and task rows 2–4 would pick (null under the kill switch) | `LOOP_DEFER` |
-| 1 | a task is `blocked` with reason ∈ {`hard_spec`, `oracle-underivable`, `test-assertion-suspect`}; the loop breaker is open; or all tasks `done` with a fresh `CONDITIONAL` report (`check` filed nothing more to build) | the escalation | notify, then `LOOP_ESCALATE` |
+| 1 | a task is `blocked` with reason ∈ {`hard_spec`, `oracle-underivable`, `test-assertion-suspect`, `check-recurring`}; the loop breaker is open; the plan ran `BLITZ_MAX_CHECK_ROUNDS` (5) check ticks without PASS; or all tasks `done` with a fresh `CONDITIONAL` report, or a fresh `FAIL` report whose `filed:` is `[]` (`check` filed nothing to build) | the escalation | notify, then `LOOP_ESCALATE` |
 | 2 | active plan has an `in_progress` task or an `open` task whose deps are `done` | `/blitz:build <slug>` | dispatch `build <slug>` for `next_task` |
-| 3 | all tasks `done` and the report is missing, stale, or `FAIL` | `/blitz:check --scope plan <slug> --fix` | dispatch `check` |
+| 3 | all tasks `done` and the report is missing, stale, or `FAIL` without a `filed:` key (older check) | `/blitz:check --scope plan <slug> --fix` | dispatch `check` |
 | 4 | `check-report.md` PASS and fresh | `Ready: /blitz:ship --plan <slug>` | set spec `status: done`, dispatch `learn <slug>`, archive the plan, print `Ready: /blitz:ship --plan <slug>` |
 | 5 | nothing open | `LOOP_DONE` | `ScheduleWakeup stop:true` (self-paced only) + `LOOP_DONE` |
 
@@ -232,7 +232,9 @@ jq -nc --argjson row "$ROW" --arg plan "${SLUG:-}" --arg task "${TASK:-}" --argj
   >> .cc-sessions/loop-ticks.jsonl
 ```
 
-`next-state.sh` opens the breaker after `BLITZ_LOOP_NO_PROGRESS_MAX` (3) trailing build/check ticks without progress or `BLITZ_LOOP_SAME_ERROR_MAX` (5) trailing ticks with the same `error` (the thresholds frankbria/ralph-claude-code uses), and reports row 1: notify, `LOOP_ESCALATE`, no dispatch. Rows 0, 1, 4 and 5 never count. After a human rules (fixes the spec, unblocks the task), `printf '{"reset":true}\n' >> .cc-sessions/loop-ticks.jsonl` discards the earlier ticks.
+`next-state.sh` opens the breaker after `BLITZ_LOOP_NO_PROGRESS_MAX` (3) trailing build/check ticks without progress or `BLITZ_LOOP_SAME_ERROR_MAX` (5) trailing ticks with the same `error` (the thresholds frankbria/ralph-claude-code uses), and reports row 1: notify, `LOOP_ESCALATE`, no dispatch. Rows 0, 1, 4 and 5 never count. **Build/check convergence.** Build ticks report progress, so the breaker never stops a build ⇄ check cycle. Four rules do: a FAIL or CONDITIONAL report files its findings as tasks (`check` §File findings at plan scope) and row 2 builds them; `filed: []` on a fresh report goes to row 1; a recurring finding fingerprint blocks its task `check-recurring` (row 1); and `next-state.sh` counts row-3 ticks per plan since the last reset (`check_rounds`), sending the plan to row 1 at `BLITZ_MAX_CHECK_ROUNDS` (default 5) without a PASS.
+
+After a human rules (fixes the spec, unblocks the task), `printf '{"reset":true}\n' >> .cc-sessions/loop-ticks.jsonl` discards the earlier ticks.
 
 **Per-tick budgets.** Cap each tick at the runner, where the platform enforces it: `claude -p "/blitz:next --loop" --permission-mode auto --permission-prompts none --max-turns 80 --max-budget-usd 8` in the shell loop (`scripts/loop-run.sh --budget <usd> --max-turns <n>`) (tune to the plan; a `build` tick with fix rounds is the heaviest). Budget against the weekly limit, not the 5-hour window: parallel waves draw quota linearly with agent count. In a same-session `/loop`, lower the main thread's auto-compact window to 200–300K (`/autocompact 250k`; 5.5 models otherwise compact near 967K) and leave `autoCompactWindow` unset on agents. A scheduled fire re-sends the whole session context each time, so keep ticks thin: Observe, one dispatch, commit, marker.
 

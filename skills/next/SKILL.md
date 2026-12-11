@@ -50,6 +50,7 @@ HEAD_START=$(git rev-parse HEAD); DONE_START=$(cat docs/plans/*/tasks.json 2>/de
 | `kill_switch` | `.cc-sessions/STOP` exists: row 0; every tool call is already denied, print `LOOP_DEFER` and exit |
 | `check_stale` | no `check-report.md` with PASS newer than the last `tasks.json` change |
 | `loop_breaker` | `{open, reason}` from `.cc-sessions/loop-ticks.jsonl`: open after 3 build/check ticks with no progress or 5 with the same error → row 1 |
+| `check_rounds` | row-3 ticks for the plan since the last reset; `BLITZ_MAX_CHECK_ROUNDS` (5) without PASS → row 1 |
 
 `--plan <slug>` overrides `active_plan` for rows 2–4; if that plan is `paused` or `done`, say so and fall through to row 5. Re-run the script after Phase 0.5 so `inbox_pending` reflects triage.
 
@@ -66,9 +67,9 @@ Pick the lowest matching row; `next-state.sh` already computed it, this phase on
 | # | Condition | Default prints | `--loop` does |
 |---|---|---|---|
 | 0 | `inbox_pending > 0` after triage, or `sessions_waiting > 0`, or `kill_switch` | the pending items | `LOOP_DEFER` |
-| 1 | `escalate[]` non-empty (`blocked_reason` ∈ {`hard_spec`, `oracle-underivable`, `test-assertion-suspect`}), `loop_breaker.open`, or all tasks `done` with a fresh `CONDITIONAL` report | the escalation (plan, id, reason, `last_verify.tail`) | notify (Phase 4 order), then `LOOP_ESCALATE` |
+| 1 | `escalate[]` non-empty (`blocked_reason` ∈ {`hard_spec`, `oracle-underivable`, `test-assertion-suspect`, `check-recurring`}), `loop_breaker.open`, the check-round cap, or all tasks `done` with a fresh `CONDITIONAL` or `FAIL` report that filed nothing | the escalation (plan, id, reason, `last_verify.tail`) | notify (Phase 4 order), then `LOOP_ESCALATE` |
 | 2 | active plan has an `in_progress` task or an `open` task whose deps are `done` | `/blitz:build <slug>` | `Skill({ skill: "blitz:build", args: "<slug> --autonomous" })` for `next_task` |
-| 3 | all tasks `done`; report missing, stale, or `FAIL` | `/blitz:check --scope plan <slug> --fix` | `Skill({ skill: "blitz:check", args: "--scope plan <slug> --fix" })` |
+| 3 | all tasks `done`; report missing or stale | `/blitz:check --scope plan <slug> --fix` | `Skill({ skill: "blitz:check", args: "--scope plan <slug> --fix" })` |
 | 4 | `check-report.md` PASS and fresh | `Ready: /blitz:ship --plan <slug>` | set spec `status: done`; `Skill({ skill: "blitz:learn", args: "<slug>" })`; move to `docs/plans/archive/<date>-<slug>/`; print `Ready: /blitz:ship --plan <slug>` |
 | 5 | nothing open | `LOOP_DONE` | `ScheduleWakeup stop:true` (self-paced only) + `LOOP_DONE` |
 
@@ -196,7 +197,7 @@ The tick's last line is one of these; outer wrappers key on it and `stop-gate.sh
 
 ### Escalation notification order (row 1)
 
-Notify through the first available channel, then print `LOOP_ESCALATE`. The body is plan, task id, `blocked_reason`, and `last_verify.tail`, plus the ruling needed (`hard_spec`: clarify the spec; `oracle-underivable`: supply the expected output; `test-assertion-suspect`: review the test).
+Notify through the first available channel, then print `LOOP_ESCALATE`. The body is plan, task id, `blocked_reason`, and `last_verify.tail`, plus the ruling needed (`hard_spec`: clarify the spec; `oracle-underivable`: supply the expected output; `test-assertion-suspect`: review the test; `check-recurring`: the fix did not hold, decide whether the finding or the task is wrong; check-cycle cap or nothing fileable: read `check-report.md` and rule).
 
 1. A channel `reply` tool (Telegram/Discord/iMessage channel attached to the session): reply with the body.
 2. `PushNotification`.

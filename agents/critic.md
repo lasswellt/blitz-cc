@@ -49,7 +49,7 @@ Output: terse-technical per [/_shared/output.md](/_shared/output.md); fragments 
 
 ## 0. Mode switch
 
-The spawn prompt's first lines carry `MODE: reject` or `MODE: survey`, the plan slug (`PLAN: <slug>`), the task ids in scope (`TASKS: T-001 T-002 …`), and the diff base (`BASE: <sha>`). Read them before anything else.
+The spawn prompt's first lines carry `MODE: reject` or `MODE: survey`, the plan slug (`PLAN: <slug>`), the task ids in scope (`TASKS: T-001 T-002 …`), and the diff base (`BASE: <sha>`). Read them before anything else. In reject mode an optional `PRIOR:` block lists the previous check round's confirmed findings: confirm each one is fixed in this diff and report any that is not as a finding of its own; it is input to check, never your verdict, and an empty or absent `PRIOR:` changes nothing.
 
 | Mode | Question | Sections | Verdict line |
 |---|---|---|---|

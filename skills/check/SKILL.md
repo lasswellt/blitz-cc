@@ -79,7 +79,7 @@ One `critic --mode survey` per lens over the diff, read-only, findings collected
 
 ## Phase 3: `--fix`
 
-Only with `--fix`. Arms the gate, applies the fixable findings, re-runs the lanes that produced them, and disarms. Full procedure: [references/main.md](references/main.md) §Phase 3 `--fix`.
+Only with `--fix`. Arms the gate, applies the fixable findings, re-runs the lanes that produced them, and disarms. Unattended at plan scope (`BLITZ_AUTONOMOUS=1`) only mechanical fixes run (formatter, lint `--fix`, imports, `auto_fix` rows); the rest are filed for `build`. Full procedure: [references/main.md](references/main.md) §Phase 3 `--fix`.
 
 ## Phase 4: RATCHET, SECURITY POSTURE, CRITIC
 
@@ -93,7 +93,7 @@ Runs the `sec-*` registry rows on every check, not only under `--only security`.
 
 ### 4.3 Critic `--mode reject`
 
-Skipped at `repo` scope and under `--only`. Spawn one `blitz:critic` (`description: "check critic"`, opus, fresh context, never resumed, no Write/Edit, `omitClaudeMd: true`) whose prompt opens with `MODE: reject`, `PLAN: <slug|none>`, `TASKS: <ids in scope>`, `BASE: <sha>`, on `check.patch` plus `spec.md`/`plan.md` at plan scope, the gates JSON, the ratchet delta and the FP-verified survey findings. Effort: `high` at plan scope (what `ship` runs), or when the diff exceeds 200 changed lines or touches auth, payments, migrations or `tasks.json` plumbing; `medium` (Opus 5.5's default) for a smaller diff whose deterministic gates are all green. It runs `tasks[].verify[]` through `tasks.sh`, authors one held-out check per task (`held_out[]`, [critic.md](../../agents/critic.md) §2.5) and lists **every** candidate finding with `authority` and `confirmed`. The verdict is derived, not trusted: `jq '[.findings[] | select(.authority=="reject" and .confirmed==true)] | length'` non-zero → REJECT; a reply whose own `verdict` disagrees is logged and the derived value wins. A `held_out[]` shorter than the task list at plan scope, a MALFORMED or a MISSING critic is a REJECT (never skipped). Cross-model (`BLITZ_CRITIC_PROVIDER`, `BLITZ_CRITIC_PANEL`, `--dual`) claims enter as `EXTERNAL_CLAIMS:`; only reproduced claims block. Detail: [references/main.md](references/main.md) §Critic effort and external claims.
+Skipped at `repo` scope and under `--only`. Spawn one `blitz:critic` (`description: "check critic"`, opus, fresh context, never resumed, no Write/Edit, `omitClaudeMd: true`) whose prompt opens with `MODE: reject`, `PLAN: <slug|none>`, `TASKS: <ids in scope>`, `BASE: <sha>`, `PRIOR:` (the last report's confirmed findings, to confirm fixed; not its verdict), on `check.patch` plus `spec.md`/`plan.md` at plan scope, the gates JSON, the ratchet delta and the FP-verified survey findings. Effort: `high` at plan scope (what `ship` runs), or when the diff exceeds 200 changed lines or touches auth, payments, migrations or `tasks.json` plumbing; `medium` (Opus 5.5's default) for a smaller diff whose deterministic gates are all green. It runs `tasks[].verify[]` through `tasks.sh`, authors one held-out check per task (`held_out[]`, [critic.md](../../agents/critic.md) §2.5) and lists **every** candidate finding with `authority` and `confirmed`. The verdict is derived, not trusted: `jq '[.findings[] | select(.authority=="reject" and .confirmed==true)] | length'` non-zero → REJECT; a reply whose own `verdict` disagrees is logged and the derived value wins. A `held_out[]` shorter than the task list at plan scope, a MALFORMED or a MISSING critic is a REJECT (never skipped). Cross-model (`BLITZ_CRITIC_PROVIDER`, `BLITZ_CRITIC_PANEL`, `--dual`) claims enter as `EXTERNAL_CLAIMS:`; only reproduced claims block. Detail: [references/main.md](references/main.md) §Critic effort and external claims.
 
 ## Phase 5: VERDICT AND REPORT
 
@@ -105,7 +105,7 @@ Skipped at `repo` scope and under `--only`. Spawn one `blitz:critic` (`descripti
 
 Automation coverage: `DETERMINISTIC_PASSED/TOTAL` from the gates JSON plus ratchet and critic; `e2e_coverage`; recommendation `auto-merge-safe` (all gates, `e2e_coverage: full`, zero Critical/Major) or `needs-human-review`. Architectural fit, UX sense, business intent and untested regressions are never auto-verified; say so in the report.
 
-**CONDITIONAL at `--scope plan <slug>`:** file each fileable advisory as an `origin check` task (`tasks.sh add`, max 5 per run); unfileable or refused go under `## Advisory (not filed)`, and with nothing filed `next` row 1 asks a human. Record `filed: [T-0nn]`. Bound: `tasks.sh` refuses a duplicate title and caps them per plan (`BLITZ_CHECK_TASK_CAP`). Detail: [references/main.md](references/main.md) §CONDITIONAL at plan scope: file the advisories.
+**FAIL or CONDITIONAL at `--scope plan <slug>`:** file the work before writing the report. Confirmed REJECT findings, P0/P1, red gates and failing held-out checks (FAIL), or fileable advisories (CONDITIONAL), each fingerprinted with `tasks.sh fp`: reopen the done task that owns the file with `tasks.sh add-verify <id> '<failing cmd>'`, else `tasks.sh add --origin check --fingerprint`. Exit 4 (recurring) → `blocked_reason=check-recurring`. Record `filed: [T-0nn]` (`[]` when none); `next` builds what was filed and escalates on `filed: []`, a recurring finding, or `BLITZ_MAX_CHECK_ROUNDS`. Detail: [references/main.md](references/main.md) §File findings at plan scope.
 
 **Plan scope** writes `docs/plans/<slug>/check-report.md` from `references/main.md` §Report template with frontmatter:
 
@@ -116,29 +116,17 @@ ts: <ISO-8601>
 ref: <git rev-parse HEAD>
 scope: plan
 plan: <slug>
+filed: [T-0nn]       # FAIL/CONDITIONAL; [] when nothing was filed
 ---
 ```
 
-and a machine-readable sibling `docs/plans/<slug>/check-report.json`, so CI, evals and `next` assert on the run without parsing prose:
-
-```json
-{ "$schema": "blitz-check-report/1.0",
-  "result": "PASS|CONDITIONAL|FAIL", "ts": "<ISO-8601>", "ref": "<sha>",
-  "scope": "plan|diff|repo", "plan": "<slug>",
-  "stacks": ["node","python"],
-  "lanes": { "deterministic": {"selected": 41, "ran": 41, "pass": 39, "finding": 2, "error": 0},
-             "semantic":      {"selected": 9,  "ran": 9,  "pass": 9,  "finding": 0, "error": 0} },
-  "findings": [{"id": "det-04", "severity": "P1", "where": "src/x.ts:42", "what": "<≤200 chars>"}],
-  "cannot_verify": [],
-  "critic": {"mode": "reject", "verdict": "LGTM|REJECT"},
-  "tasks": {"verified": 7, "failed": 0} }
-```
+and a machine-readable sibling `docs/plans/<slug>/check-report.json` (schema `blitz-check-report/1.0`: [references/main.md](references/main.md) §check-report.json), so CI, evals and `next` assert on the run without parsing prose.
 
 `selected` counts the rows the [selection contract](/_shared/quality.reference.md) returned for this project's `stacks`; `ran` counts those whose detector actually executed. **`error` is never folded into `pass`**: a detector that could not run is unknown, and reporting it clean is how a lane goes green on a machine that is missing the tool. `result` is `FAIL` when any `error` is present and the run claimed to be complete.
 
 The skill then appends `## <ts> check <result> check-report.md` to `progress.md`. **Diff and repo scope** print the same report to stdout (`scope: diff|repo`, no `plan` key) and write nothing under `docs/plans/`. Terse-technical: tables, `L<line>: <severity> <problem>. <fix>.`, `LGTM` for an empty severity bucket. `--comment`: `ToolSearch "inline_comment"`; when `mcp__github_inline_comment__create_inline_comment` is present post one comment per Critical/Major finding (`path`, `line`, `body` = the finding line), else print them under `## Inline comments (not posted)`.
 
-Final block: `[check] <result> scope=<s> ref=<sha> gates=<n>/<n> findings=C<n>/M<n>/m<n> critic=<LGTM|REJECT|skipped> e2e=<coverage>`, then `Next: /blitz:ship --plan <slug>` on PASS, `/blitz:build <slug>` on a task-attributable failure, `/blitz:check … --fix` otherwise. Disarm the gate, patch `working_on`, log `skill_end`.
+Final block: `[check] <result> scope=<s> ref=<sha> gates=<n>/<n> findings=C<n>/M<n>/m<n> critic=<LGTM|REJECT|skipped> e2e=<coverage>`, then `Next: /blitz:ship --plan <slug>` on PASS, `/blitz:build <slug>` when it filed tasks, the escalation otherwise. Disarm the gate, patch `working_on`, log `skill_end`.
 
 ## Only
 
@@ -158,7 +146,7 @@ Final block: `[check] <result> scope=<s> ref=<sha> gates=<n>/<n> findings=C<n>/M
 | Failure | Action |
 |---|---|
 | Survey agent timeout / missing | PARTIAL when its file is non-empty; a MISSING security survey aborts (`SECURITY DOMAIN UNREVIEWED`) |
-| `--fix` loop fails `max` times on one issue | stop that category, list it under Manual fixes; plan scope appends a task via `tasks.sh add … --origin check` |
+| `--fix` loop fails `max` times on one issue | stop that category, list it under Manual fixes; plan scope files it (§File findings at plan scope) |
 | No test runner / no build script | gate `SKIPPED`, coverage noted; not FAIL |
 | Critic MALFORMED / MISSING | one re-spawn with the same inputs; second failure = REJECT |
 | Ratchet file missing | run the bootstrap block in [quality.reference.md](/_shared/quality.reference.md) §Bootstrap and override, baseline from this run, no regression possible on first run |
