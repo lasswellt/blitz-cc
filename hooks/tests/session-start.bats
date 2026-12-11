@@ -190,3 +190,11 @@ mailbox_line() {
   [ "$status" -eq 0 ]
   [[ "$output" != *"[blitz] mailbox"* ]]
 }
+
+@test "writes the hooks-alive sentinel that scripts/loop-run.sh checks" {
+  rm -f .cc-sessions/hooks-alive
+  run_hook "session-start.sh" '{"session_id":"s-alive","source":"startup"}'
+  [ "$status" -eq 0 ]
+  [ -s .cc-sessions/hooks-alive ]
+  grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}T' .cc-sessions/hooks-alive
+}

@@ -25,7 +25,7 @@ Hooks require bash on the host (Git Bash or WSL on native Windows). Without it n
 
 | Script | Event | Purpose |
 |---|---|---|
-| `session-start.sh` | `SessionStart` | owns `.cc-sessions/sessions/<session_id>.json`; surfaces `HANDOFF.json` (≤24 h); replays the sanitized feed tail; stale-session sweep; runs `startup-validate.sh`; prints and consumes pending `mailbox/<sid>.jsonl` lines |
+| `session-start.sh` | `SessionStart` | owns `.cc-sessions/sessions/<session_id>.json`; writes the `.cc-sessions/hooks-alive` sentinel `scripts/loop-run.sh` checks; surfaces `HANDOFF.json` (≤24 h); replays the sanitized feed tail; stale-session sweep; runs `startup-validate.sh`; prints and consumes pending `mailbox/<sid>.jsonl` lines |
 | `blitz-prompt-expansion.sh` | `UserPromptExpansion` `blitz:.*` | injects the feed tail, peer sessions, and inbox count into `/blitz:*` invocations; prints and consumes pending `mailbox/<sid>.jsonl` lines |
 | `post-edit-format.sh` | `PostToolUse` `Write\|Edit` | prettier/biome format, then eslint/biome lint on code files; remaining lint output returned as context |
 | `post-edit-test.sh` | `PostToolUse` `Write\|Edit` | records the edited path in `sessions/<sid>/touched.txt` for the heartbeat's test selection |

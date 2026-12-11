@@ -186,13 +186,15 @@ Row 1 notifies through the first available channel, then prints `LOOP_ESCALATE`:
 | Bare `/loop` | `/loop` | reads `.claude/loop.md` (project) or `~/.claude/loop.md` (user), written by `doctor --loop-md` (`/blitz:next --loop`); 25,000-byte cap; edits apply on the next iteration | as above | Same semantics as the two rows above |
 | Desktop scheduled task | Claude Desktop task running `/blitz:next --loop` | survives session restart; needs the machine on | 1 min | Overnight local runs |
 | Routine (cloud) | Routine prompt `/blitz:next --loop` | fresh cloud session per fire, no permission prompts, commits on `claude/` branches | 1 hour | Nightly and weekly; pair with `crossSessionInbound: hold` |
-| Shell loop | `while :; do claude -p "/blitz:next --loop" --permission-mode auto --max-turns 80 --max-budget-usd 8 \| tee -a loop.log \| grep -qE 'LOOP_DONE\|LOOP_ESCALATE' && break; done` | fresh context per tick; keyed on markers | as scheduled | **Preferred for long runs**; set `crossSessionInbound: accept` for `-p` workers |
+| Shell loop | `bash ${CLAUDE_PLUGIN_ROOT}/scripts/loop-run.sh [--max-ticks 50] [--budget 8]`: one `claude -p "/blitz:next --loop" --permission-mode auto --permission-prompts none --max-turns 80 --max-budget-usd 8` per tick | fresh context per tick; keyed on markers; exits 3 when a tick ran without blitz's hooks | as scheduled | **Preferred for long runs**; set `crossSessionInbound: accept` for `-p` workers |
 | Claude Projects | coordinator thread runs `next`; one thread per task on its own branch and PR | machine-independent | event-driven | Plugin loads into threads from `.claude/settings.json` or project settings |
 
 A skill's own `ScheduleWakeup` is per-session and disappears with the process; it is never the keep-alive for unattended work. Durable loops are `/loop` in a dedicated session, a Desktop task, a Routine, or the shell loop.
 
 ### Headless rules
 
+- Never `--bare`, `--safe-mode`, `disableAllHooks` or `bypassPermissions`: the first three skip every plugin hook (Stop gate, guards, kill switch) and `--bare` is slated to become the `-p` default, so pass the flags explicitly and never rely on defaults. `scripts/loop-run.sh` checks the `.cc-sessions/hooks-alive` sentinel `session-start.sh` writes and stops (exit 3) when a tick ran unhooked.
+- `-p` starts in Manual permission mode when nothing sets one: pass `--permission-mode auto --permission-prompts none`, so a call that would prompt is denied instead of hanging and `AskUserQuestion` is removed.
 - No `AskUserQuestion` (`next --loop` declares `disallowed-tools: AskUserQuestion`; `-p` disables it anyway); a question becomes a `blocked_reason` and row 1.
 - No Task tools (`TaskCreate/Update/List`, `TodoWrite`); `tasks.json` is the task list.
 - `-p` workers set `crossSessionInbound: accept`; Routines set `hold`; both carry the messaging auth line on Windows and PID-1 containers ([sessions.md](/_shared/sessions.md), [security.md](/_shared/security.md)).
@@ -221,7 +223,7 @@ jq -nc --argjson row "$ROW" --arg plan "${SLUG:-}" --arg task "${TASK:-}" --argj
 
 `next-state.sh` opens the breaker after `BLITZ_LOOP_NO_PROGRESS_MAX` (3) trailing build/check ticks without progress or `BLITZ_LOOP_SAME_ERROR_MAX` (5) trailing ticks with the same `error` (the thresholds frankbria/ralph-claude-code uses), and reports row 1: notify, `LOOP_ESCALATE`, no dispatch. Rows 0, 1, 4 and 5 never count. After a human rules (fixes the spec, unblocks the task), `printf '{"reset":true}\n' >> .cc-sessions/loop-ticks.jsonl` discards the earlier ticks.
 
-**Per-tick budgets.** Cap each tick at the runner, where the platform enforces it: `claude -p "/blitz:next --loop" --permission-mode auto --max-turns 80 --max-budget-usd 8` in the shell loop (tune to the plan; a `build` tick with fix rounds is the heaviest). Budget against the weekly limit, not the 5-hour window: parallel waves draw quota linearly with agent count. In a same-session `/loop`, lower the main thread's auto-compact window to 200–300K (`/autocompact 250k`; 5.5 models otherwise compact near 967K) and leave `autoCompactWindow` unset on agents. A scheduled fire re-sends the whole session context each time, so keep ticks thin: Observe, one dispatch, commit, marker.
+**Per-tick budgets.** Cap each tick at the runner, where the platform enforces it: `claude -p "/blitz:next --loop" --permission-mode auto --permission-prompts none --max-turns 80 --max-budget-usd 8` in the shell loop (`scripts/loop-run.sh --budget <usd> --max-turns <n>`) (tune to the plan; a `build` tick with fix rounds is the heaviest). Budget against the weekly limit, not the 5-hour window: parallel waves draw quota linearly with agent count. In a same-session `/loop`, lower the main thread's auto-compact window to 200–300K (`/autocompact 250k`; 5.5 models otherwise compact near 967K) and leave `autoCompactWindow` unset on agents. A scheduled fire re-sends the whole session context each time, so keep ticks thin: Observe, one dispatch, commit, marker.
 
 ### Fresh session per tick
 
