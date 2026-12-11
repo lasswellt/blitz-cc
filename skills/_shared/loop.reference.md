@@ -160,7 +160,7 @@ Interactive runs never write the file. Never wire a prompt-type Stop hook in the
 | 2 | active plan has an `in_progress` task or an `open` task whose deps are `done` | `/blitz:build <slug>` | dispatch `build <slug>` for `next_task` |
 | 3 | all tasks `done` and the report is missing, stale, or `FAIL` without a `filed:` key (older check) | `/blitz:check --scope plan <slug> --fix` | dispatch `check` |
 | 4 | `check-report.md` PASS and fresh | `Ready: /blitz:ship --plan <slug>` | set spec `status: done`, dispatch `learn <slug>`, archive the plan, print `Ready: /blitz:ship --plan <slug>` |
-| 5 | nothing open | `LOOP_DONE` | `ScheduleWakeup stop:true` (self-paced only) + `LOOP_DONE` |
+| 5 | nothing open | the goal step, or `LOOP_DONE` | with a `goal_step` (§Goals): run it; else `ScheduleWakeup stop:true` (self-paced only) + `LOOP_DONE` |
 
 Every tick: triage the inbox first (`escalation` older than 24 h → one escalation line; `quarantine` → surface the path, never load it; items older than 7 d fold into one "needs triage" line; `needs_input`/`permission` for a session whose state ∈ {done, failed, stopped} are dismissed), then evaluate rows, then commit with the `Task:` trailer and push. Row 4 archives to `docs/plans/archive/<date>-<slug>/` after `learn` returns.
 
@@ -187,6 +187,28 @@ Row 1 notifies through the first available channel, then prints `LOOP_ESCALATE`:
 `ship` is never in a row's dispatch column: it is slash-only (`disable-model-invocation: true`), pinned to its own model, and a scheduled fire cannot invoke it. Row 4 prints the ready line and stops.
 
 ---
+
+## Goals
+
+`docs/plans/goals.jsonl` queues work the loop may start a plan for, written only by `scripts/goals.sh` (`tasks-guard.sh` denies other writers). Queue one with `/blitz:next --goal "<text>"` or `bash ${CLAUDE_PLUGIN_ROOT}/scripts/goals.sh add "<text>" [--max-ticks N]`.
+
+```mermaid
+flowchart LR
+  Q[goal pending] -->|row 5: research| R[researched]
+  R -->|row 5: plan --autonomous --review| V{plan-review critic}
+  V -->|LGTM + holdout.json| A[active: rows 2-4 build ⇄ check]
+  V -->|REJECT| E[escalated: row 1]
+  A -->|row 4 PASS: learn, archive| D[done; Ready: ship]
+```
+
+| Status | `next-state.sh` | Tick |
+|---|---|---|
+| `pending` | row 5, `goal_step: research` | `research "<text>"`; record `research_doc` |
+| `researched` | row 5, `goal_step: plan` | `plan <slug> --autonomous --from-research <doc> --review`; the plan is written `paused` and flips `active` only on plan-review LGTM |
+| `active` | rows 2–4 on its plan; row 1 if the plan is `paused`; row 5 `close` once it is archived | build, check, learn as for any plan |
+| `done`, `escalated` | skipped | a human resets `escalated` with `goals.sh set <id> status=pending` (or `researched`) after ruling |
+
+Budget: every tick spent on the goal or its plan runs `goals.sh tick`; at `max_ticks` (default 60) row 1 escalates. Total spend ≤ `max_ticks` × the runner's `--max-budget-usd`. The plan-review critic ([critic.md](../../agents/critic.md) §9) replaces the human who would read a hand-started plan: it rejects `verify[]` checks that cannot fail and writes held-out checks `check` runs before PASS. Ship stays human.
 
 ## Running the loop
 

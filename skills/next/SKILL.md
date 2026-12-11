@@ -1,8 +1,8 @@
 ---
 name: next
-description: "Recommends or, with --loop, dispatches the next unit of work from docs/plans/*/tasks.json and the inbox. Use for 'what next', 'where are we', 'run the loop' or any autonomous tick. One tick reconciles state, runs one row (build, check, learn+archive), commits with a Task: trailer, exits."
-argument-hint: "[--loop] [--plan <slug>]"
-allowed-tools: Read, Glob, Grep, Skill(blitz:build), Skill(blitz:check), Skill(blitz:learn), ScheduleWakeup, ListAgents, SendMessage, Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/next-state.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/test-selector.sh *), Bash(git status *), Bash(git rev-parse *), Edit(docs/plans/**), Edit(docs/solutions/**), Edit(.cc-sessions/**)
+description: "Recommends or, with --loop, dispatches the next unit of work from docs/plans/*/tasks.json, queued goals and the inbox. Use for 'what next', 'run the loop', 'queue a goal' or any autonomous tick. One tick runs one row (build, check, learn, or a goal's research/plan step), commits, exits."
+argument-hint: "[--loop] [--plan <slug>] [--goal \"<text>\"]"
+allowed-tools: Read, Glob, Grep, Skill(blitz:build), Skill(blitz:check), Skill(blitz:learn), Skill(blitz:research), Skill(blitz:plan), ScheduleWakeup, ListAgents, SendMessage, Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/next-state.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/goals.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/test-selector.sh *), Bash(git status *), Bash(git rev-parse *), Edit(docs/plans/**), Edit(docs/solutions/**), Edit(.cc-sessions/**)
 disallowed-tools: AskUserQuestion
 model: inherit
 compatibility: ">=2.1.296"
@@ -24,7 +24,7 @@ The loop is `research → plan → build → check → ship`, with `learn` feedi
 
 ## Flag Parsing
 
-`--loop` (unattended tick) · `--plan <slug>`. Everything else is an error, not a default.
+`--loop` (unattended tick) · `--plan <slug>` · `--goal "<text>"` (queue it with `goals.sh add`, then run the tick). Everything else is an error, not a default.
 
 Parse order, precedence, and what each flag changes in Phases 0–4: [references/main.md](references/main.md) §Flag Parsing.
 
@@ -34,7 +34,7 @@ One deterministic script supplies every fact; do not re-derive them from `tasks.
 
 ```bash
 STATE=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/next-state.sh")
-echo "$STATE" | jq -c '{row, reason, active_plan, next_task: (.next_task.id // null), blocked, escalate, paused_plans, inbox_pending, sessions_waiting, kill_switch, check_stale, loop_breaker}'
+echo "$STATE" | jq -c '{row, reason, active_plan, next_task: (.next_task.id // null), blocked, escalate, paused_plans, inbox_pending, sessions_waiting, kill_switch, check_stale, loop_breaker, check_rounds, goal: (.goal.id // null), goal_step}'
 HEAD_START=$(git rev-parse HEAD); DONE_START=$(cat docs/plans/*/tasks.json 2>/dev/null | jq -s '[.[].tasks[]? | select(.status=="done")] | length')   # --loop: Phase 4 ledger
 ```
 
@@ -51,6 +51,7 @@ HEAD_START=$(git rev-parse HEAD); DONE_START=$(cat docs/plans/*/tasks.json 2>/de
 | `check_stale` | no `check-report.md` with PASS newer than the last `tasks.json` change |
 | `loop_breaker` | `{open, reason}` from `.cc-sessions/loop-ticks.jsonl`: open after 3 build/check ticks with no progress or 5 with the same error → row 1 |
 | `check_rounds` | row-3 ticks for the plan since the last reset; `BLITZ_MAX_CHECK_ROUNDS` (5) without PASS → row 1 |
+| `goal` / `goal_step` | first open queued goal; row 5's step (`research`, `plan`, `close`) |
 
 `--plan <slug>` overrides `active_plan` for rows 2–4; if that plan is `paused` or `done`, say so and fall through to row 5. Re-run the script after Phase 0.5 so `inbox_pending` reflects triage.
 
@@ -71,7 +72,7 @@ Pick the lowest matching row; `next-state.sh` already computed it, this phase on
 | 2 | active plan has an `in_progress` task or an `open` task whose deps are `done` | `/blitz:build <slug>` | `Skill({ skill: "blitz:build", args: "<slug> --autonomous" })` for `next_task` |
 | 3 | all tasks `done`; report missing or stale | `/blitz:check --scope plan <slug> --fix` | `Skill({ skill: "blitz:check", args: "--scope plan <slug> --fix" })` |
 | 4 | `check-report.md` PASS and fresh | `Ready: /blitz:ship --plan <slug>` | set spec `status: done`; `Skill({ skill: "blitz:learn", args: "<slug>" })`; move to `docs/plans/archive/<date>-<slug>/`; print `Ready: /blitz:ship --plan <slug>` |
-| 5 | nothing open | `LOOP_DONE` | `ScheduleWakeup stop:true` (self-paced only) + `LOOP_DONE` |
+| 5 | nothing open; `goal_step` set when a queued goal is open | `goal_step` ? the goal step : `LOOP_DONE` | `goal_step`: run it (§3.5); else `ScheduleWakeup stop:true` (self-paced only) + `LOOP_DONE` |
 
 Rows beyond these do not exist: `blocked` tasks with any other reason (`scope-expansion-needed`, `circuit-breaker`, `dependency-missing`, `ratchet:<metric>`) are `build`'s or `check`'s business and never stop the loop; the tick moves on to the next ready task and lists them in the report. `ship` is never in a dispatch column: row 4 prints the ready line and stops.
 
@@ -118,33 +119,21 @@ Writes `gate.json` for the tick so the Stop hook can hold the turn until verific
 
 `ListAgents` (rows per [sessions.reference.md](/_shared/sessions.reference.md) §3). If another live `build` / `check` session (overlay `state ∈ {working, blocked}`, not stale) holds the same plan, do NOT abort; message it and defer per [sessions.reference.md](/_shared/sessions.reference.md) §5 (`SendMessage(to, "blitz: next --loop deferring to your build <slug>", notify_when_idle: true)` when the tool is available; WARN-only text otherwise). A peer with `waitingFor ≠ null` is never messaged; that is row 0.
 
-```
-[next --loop] tick:
-  ├─ Live session: 8c1d…f0a2 build checkout-v2 (working, 5m ago; waitingFor: none)
-  ├─ DECISION: Defer (peer notified, idle notice requested)
-  └─ LOOP_DEFER
-```
+Tick shape: [references/main.md](references/main.md) §Tick report examples.
 
 ### 3.4 Dirty-tree pre-check (soft fail)
 
-`git status --porcelain`: if non-empty, warn but do NOT stop. Uncommitted operator changes should not block reconciliation, but the tick reports them so the user can intervene if intentional. `tasks.json` in the diff is a red flag (only `scripts/tasks.sh` writes it): report the path and continue.
+`git status --porcelain`: if non-empty, report it and continue (operator changes never block a tick). `tasks.json` in the diff is a red flag (only `scripts/tasks.sh` writes it): report the path.
 
 ### 3.5 Dispatch the row
 
-Map the row to one Skill invocation (Phase 1 table). Row 4 is the only multi-step row and runs entirely in this skill:
+Map the row to one Skill invocation (Phase 1 table). Row 4 runs entirely here: flip `spec.md` to `status: done`, log it in `progress.md`, `Skill(blitz:learn <slug>)`, `git mv` the plan to `docs/plans/archive/<date>-<slug>/`, print `Ready: /blitz:ship --plan <slug>` ([references/main.md](references/main.md) §Row 4 commands).
 
-```bash
-# Row 4: plan verified PASS
-sed -i 's/^status: active$/status: done/' "docs/plans/${SLUG}/spec.md"
-printf '## %s next row 4 %s verified PASS; status done, learn, archive\n' "$(date -u +%FT%TZ)" "$SLUG" >> "docs/plans/${SLUG}/progress.md"
-# Skill({ skill: "blitz:learn", args: "<slug>" })   (mines progress.md rulings into docs/solutions/)
-mkdir -p docs/plans/archive && git mv "docs/plans/${SLUG}" "docs/plans/archive/$(date -u +%F)-${SLUG}"
-echo "Ready: /blitz:ship --plan ${SLUG}"
-```
+`learn` runs before the move. Never dispatch `ship` or `audit`, and `plan`/`research` only as a queued goal's step (below). **Do NOT dispatch `/blitz:next --loop` from here**: that recurses.
 
-`learn` runs before the move so it reads the plan at its tracked path; `ship` finds the archived plan by slug. Never dispatch `ship`, `plan`, `research`, or `audit` from a tick; they need a human or a prompt. **Do NOT dispatch `/blitz:next --loop` from here**: that recurses.
+**Row 5 goal steps** (`goal_step`): `research` → `Skill(blitz:research)`; `plan` → `Skill(blitz:plan <slug> --autonomous --from-research <doc> --review)`; `close` → mark the goal done. Record each with `goals.sh set`, and `goals.sh tick <id>` on every tick spent on the goal or its plan: [references/main.md](references/main.md) §Goal steps.
 
-Rows 0, 1, and 5 dispatch nothing. Row 1 notifies first (Phase 4 order), appends a `Ruling:` line to `progress.md` naming the task and reason, then prints its marker. Row 5 calls `ScheduleWakeup stop:true` only in self-paced mode (§3.7) and prints `LOOP_DONE`.
+Rows 0, 1, and 5 without a `goal_step` dispatch nothing. Row 1 notifies first (Phase 4 order), appends a `Ruling:` line to `progress.md` naming the task and reason, then prints its marker. Row 5 calls `ScheduleWakeup stop:true` only in self-paced mode (§3.7) and prints `LOOP_DONE`.
 
 ### 3.6 Commit + push the tick
 
@@ -162,16 +151,7 @@ fi
 
 ### 3.7 Self-schedule the next tick (self-paced only)
 
-```bash
-if [ "${CLAUDE_CODE_LOOP_MANAGED:-0}" != "1" ]; then
-  # User invoked /blitz:next --loop directly (no /loop wrapper): bridge to the next tick
-  # INSIDE this process only. ScheduleWakeup is per-session and NOT restored on --resume;
-  # it never makes the loop durable (use /loop in a dedicated session, a Routine, or the shell loop).
-  : # ScheduleWakeup(delaySeconds: 270, prompt: "/blitz:next --loop", reason: "next tick")
-fi
-```
-
-Row 5 replaces this with `ScheduleWakeup stop:true`. Under `/loop`, a Routine, or `claude -p`, this block is a no-op.
+Only when `CLAUDE_CODE_LOOP_MANAGED != 1` (no `/loop` wrapper): `ScheduleWakeup(delaySeconds: 270, prompt: "/blitz:next --loop")` bridges to the next tick inside this process only; it is per-session, not restored on `--resume`, and never makes the loop durable ([references/main.md](references/main.md) §Self-scheduling). Row 5 replaces this with `ScheduleWakeup stop:true`. Under `/loop`, a Routine, or `claude -p`, this block is a no-op.
 
 ### 3.8 Exit immediately
 

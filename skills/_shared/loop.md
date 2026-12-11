@@ -22,6 +22,8 @@ Siblings: [sessions.md](/_shared/sessions.md), [agents.md](/_shared/agents.md), 
 | `docs/plans/<slug>/check-report.json` | `check` | CI, evals, `next` | tracked; schema `blitz-check-report/1.0` |
 | `docs/plans/archive/<date>-<slug>/` | `ship` or `learn` (move on done) | `learn`, humans | tracked |
 | `docs/plans/BACKLOG.md` | `todo` | `plan` | tracked |
+| `docs/plans/goals.jsonl` | **`scripts/goals.sh` only** (`next --goal`, `next --loop` goal steps) | `next-state.sh` | tracked |
+| `docs/plans/<slug>/holdout.json` | **`tasks.sh holdout` only** (`plan --review`) | `check`; hidden from `dev`/`test-writer` | tracked |
 | `docs/sweeps/findings.jsonl` | **scripts/findings.sh only** (check, audit, todo, ui-audit, browse) | check, audit, next, plan, humans | tracked; one JSON row per finding, id = content fingerprint |
 | `docs/sweeps/ratchet.json` | check (`drift` section included) | check, next | tracked; schema blitz-ratchet/1.1 |
 | `docs/solutions/<slug>.md` | `learn` (idempotent); frontmatter `{tags, stack, files, symptoms}` | `plan` (cap 5), `startup-validate.sh` | tracked |
@@ -113,6 +115,6 @@ Hook- or script-enforced; prose alone is not a control.
 | Kill switch: while `.cc-sessions/STOP` exists every tool call is denied | `kill-switch.sh` (PreToolUse `*`) |
 | `tasks.json` and `docs/solutions/*.md` are scanned at startup (shape, ids, injection, quarantine) | `startup-validate.sh` |
 | `next --loop` never dispatches `ship` (`disable-model-invocation: true`) | platform |
-| `docs/sweeps/findings.jsonl` is written only through `scripts/findings.sh` | `tasks-guard.sh` denies other writes |
+| `findings.jsonl`, `goals.jsonl`, `holdout.json` only through their scripts; `dev`/`test-writer` never read `holdout.json` | `tasks-guard.sh` |
 
 ---
