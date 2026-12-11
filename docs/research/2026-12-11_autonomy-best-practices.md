@@ -3,7 +3,7 @@ title: blitz vs. Claude Code plugin best practices, and full research-to-check a
 date: 2026-12-11
 cc_version_basis: ">=2.1.296 (docs cite up to 2.1.341)"
 method: deep-research workflow (5 angles, 22 sources, 109 claims, 25 verified 3-vote adversarial, 21 confirmed, 4 refuted) + repo cross-check
-status: recommendation
+status: implemented (3.18.0)
 ---
 
 # blitz vs. best practices, and full research-to-check autonomy
@@ -140,17 +140,19 @@ done
 | Kill | `touch .cc-sessions/STOP` | Denies every tool call; model cannot remove it |
 | Runner options | cloud scheduled task (fresh session per fire), GitHub Actions, or the local shell loop | All are fresh-context; pick by where the repo and secrets live. The research did not verify how GitHub Actions interacts with plugin hooks; test before relying on it. |
 
-## 5. Action list
+## 5. Action list (status as of 3.18.0)
 
-| # | Change | Files | Size |
-|---|---|---|---|
-| 1 | Add `claude plugin validate --strict .` to CI and ci-local (keep bats parity test green) | `scripts/ci-local.sh`, `.github/workflows/ci.yml` | S |
-| 2 | Add `--permission-prompts none` to both shell-loop recipes; add a "never `--bare`" line | `skills/_shared/loop.reference.md:189`, `skills/next/references/main.md:143` | S |
-| 3 | Ship `scripts/loop-run.sh` with the hooks-alive sentinel; `session-start.sh` writes it | `scripts/`, `hooks/scripts/session-start.sh`, bats | S |
-| 4 | `stop-gate.sh`: emit `{"decision":"block","reason":...}` on stdout, exit 0 | `hooks/scripts/stop-gate.sh`, bats | S |
-| 5 | Goal row + `critic MODE: plan-review` + holdout verify + per-goal budget | `skills/next`, `scripts/next-state.sh`, `agents/critic.md`, `hooks/scripts/tasks-guard.sh`, `skills/check`, `templates/loop.md`, `_shared/loop*.md` | L (needs its own `/blitz:plan`) |
-| 7 | Build-check convergence: FAIL files tasks (reopen via `add-verify` or `add --origin check`), `--fix` mechanical-only when autonomous, `BLITZ_MAX_CHECK_ROUNDS`, finding fingerprints | `skills/check/{SKILL.md,references/main.md}`, `scripts/next-state.sh`, `scripts/tasks.sh`, `_shared/quality.md`, bats | M |
-| 6 | `doctor`: warn when `.worktreeinclude` is missing but waves need gitignored files | `skills/doctor/references/main.md` | S |
+| # | Change | Status |
+|---|---|---|
+| 1 | `claude plugin validate --strict .` in CI and ci-local | Done |
+| 2 | `--permission-prompts none` in the headless recipes; never `--bare`/`--safe-mode`/`disableAllHooks` | Done |
+| 3 | `scripts/loop-run.sh` with the `hooks-alive` sentinel written by `session-start.sh` | Done |
+| 4 | `stop-gate.sh` blocks with `decision: block` JSON on stdout, exit 0 | Done |
+| 5 | Goal queue (`goals.sh`, `next --goal`, row-5 goal steps), `plan --review` with critic `MODE: plan-review`, held-out checks (`tasks.sh holdout`, run by `check`), per-goal tick budget | Done |
+| 6 | `doctor` check for `.worktreeinclude` | Already present (D-315) |
+| 7 | Build/check convergence: FAIL files tasks (`add-verify` reopen or `add --origin check --fingerprint`), mechanical-only `--fix` when unattended, `BLITZ_MAX_CHECK_ROUNDS`, `check-recurring`, critic `PRIOR:` | Done |
+
+Not done, by design: dispatching `ship` from the loop; automatic re-planning after a plan-review REJECT (escalates instead); a dollar meter inside the skill (spend is bounded by `max_ticks` × the runner's `--max-budget-usd`).
 
 ## Caveats
 
