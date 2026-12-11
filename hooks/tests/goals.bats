@@ -16,7 +16,7 @@ teardown() { teardown_fake_repo; }
   run bash "$G" add "Rate-limit the login API" --max-ticks 7; [ "$output" = "G-002" ]
   [ "$(wc -l < "$GF")" -eq 2 ]
   [ "$(jq -r 'select(.id=="G-001") | .status' "$GF")" = "pending" ]
-  [ "$(jq -r 'select(.id=="G-001") | .max_ticks' "$GF")" = "20" ]
+  [ "$(jq -r 'select(.id=="G-001") | .max_ticks' "$GF")" = "60" ]
   [ "$(jq -r 'select(.id=="G-002") | .max_ticks' "$GF")" = "7" ]
 }
 

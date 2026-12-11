@@ -7,12 +7,13 @@
 #   status: pending → researched → active → done, or escalated (a human must rule)
 #
 # Usage:
-#   goals.sh add "<goal text>" [--max-ticks N]   queue a goal (status pending); prints its id
+#   goals.sh add "<goal text>" [--max-ticks N]   queue a goal (status pending, max_ticks 60); prints its id
 #   goals.sh list [--status <s>] [--json]       one line per goal (or the raw JSON lines)
 #   goals.sh get  <id>                          the goal's JSON
 #   goals.sh next                               the first goal not done/escalated, as JSON; empty if none
 #   goals.sh set  <id> key=value ...            keys: status research_doc slug reason
-#   goals.sh tick <id>                          ticks += 1 (every next --loop tick spent on the goal)
+#   goals.sh tick <id>                          ticks += 1 (every next --loop tick spent on the goal:
+#                                               research, plan, and its plan's build/check/learn rows)
 #
 # Contract:
 #   - text is one line, 1-500 chars, and refused when it matches BLITZ_INJECTION_RX:
@@ -58,7 +59,7 @@ untrusted_ok() {  # untrusted_ok <label> <text> <max>
 }
 
 cmd_add() {
-  local text="" max=20
+  local text="" max=60
   while [ $# -gt 0 ]; do
     case "$1" in
       --max-ticks) max="${2:-}"; shift 2;;

@@ -222,3 +222,53 @@ write_report() {  # write_report <slug> <result> [filed-line]
   for i in 1 2 3 4 5 6; do echo '{"row":3,"plan":"demo","progress":true}' >> .cc-sessions/loop-ticks.jsonl; done
   ns; [ "$(printf '%s' "$output" | jq -r .row)" = "4" ]
 }
+
+# --- goals (docs/plans/goals.jsonl) ---
+GOALS() { bash "$HOOKS_DIR/../../scripts/goals.sh" "$@"; }
+
+@test "goal: no goals keeps row 5 LOOP_DONE with goal null" {
+  ns; [ "$(printf '%s' "$output" | jq -r .row)" = "5" ]
+  [ "$(printf '%s' "$output" | jq -r .goal)" = "null" ]; [ "$(printf '%s' "$output" | jq -r .goal_step)" = "null" ]
+}
+
+@test "goal: pending → row 5 research; researched → row 5 plan" {
+  GOALS add "Add CSV export" >/dev/null
+  ns; [ "$(printf '%s' "$output" | jq -r .row)" = "5" ]; [ "$(printf '%s' "$output" | jq -r .goal_step)" = "research" ]
+  [ "$(printf '%s' "$output" | jq -r .goal.id)" = "G-001" ]
+  GOALS set G-001 research_doc=docs/research/2026-12-11_csv.md status=researched >/dev/null
+  ns; [ "$(printf '%s' "$output" | jq -r .goal_step)" = "plan" ]
+}
+
+@test "goal: an active plan's work outranks the goal step" {
+  GOALS add "Add CSV export" >/dev/null
+  spec demo active
+  bash "$TASKS" add demo --id T-001 --title "a" --verify-cmd "true" >/dev/null
+  ns; [ "$(printf '%s' "$output" | jq -r .row)" = "2" ]
+}
+
+@test "goal: active with its plan paused escalates; archived plan closes the goal" {
+  GOALS add "Add CSV export" >/dev/null
+  GOALS set G-001 research_doc=docs/research/x.md status=researched slug=csv-export status=active >/dev/null
+  spec csv-export paused
+  bash "$TASKS" add csv-export --id T-001 --title "a" --verify-cmd "true" >/dev/null
+  ns; [ "$(printf '%s' "$output" | jq -r .row)" = "1" ]; printf '%s' "$output" | jq -r .reason | grep -q paused
+  rm -rf "$BLITZ_PLANS_DIR/csv-export"
+  ns; [ "$(printf '%s' "$output" | jq -r .row)" = "5" ]; [ "$(printf '%s' "$output" | jq -r .goal_step)" = "close" ]
+}
+
+@test "goal: spent max_ticks escalates even while its plan has work" {
+  GOALS add "Add CSV export" --max-ticks 2 >/dev/null
+  GOALS set G-001 research_doc=docs/research/x.md status=researched slug=demo status=active >/dev/null
+  spec demo active
+  bash "$TASKS" add demo --id T-001 --title "a" --verify-cmd "true" >/dev/null
+  GOALS tick G-001 >/dev/null; GOALS tick G-001 >/dev/null
+  ns; [ "$(printf '%s' "$output" | jq -r .row)" = "1" ]; printf '%s' "$output" | jq -r .reason | grep -q "goal budget"
+}
+
+@test "goal: done and escalated goals are skipped" {
+  GOALS add "one" >/dev/null; GOALS add "two" >/dev/null
+  GOALS set G-001 status=escalated >/dev/null
+  ns; [ "$(printf '%s' "$output" | jq -r .goal.id)" = "G-002" ]
+  GOALS set G-002 status=done >/dev/null
+  ns; [ "$(printf '%s' "$output" | jq -r .goal_step)" = "null" ]; [ "$(printf '%s' "$output" | jq -r .row)" = "5" ]
+}
