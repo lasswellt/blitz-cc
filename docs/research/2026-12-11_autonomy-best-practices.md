@@ -10,11 +10,12 @@ status: recommendation
 
 ## Bottom line
 
-blitz already meets or exceeds Anthropic's documented practice on nearly every axis: progressive disclosure, hook-enforced invariants, fail-closed guards, a kill switch, worktree `baseRef`, per-tick budget caps, and an independent critic. Three real gaps:
+blitz already meets or exceeds Anthropic's documented practice on nearly every axis: progressive disclosure, hook-enforced invariants, fail-closed guards, a kill switch, worktree `baseRef`, per-tick budget caps, and an independent critic. Four real gaps:
 
 1. **No unattended path from `/research` to `/check`.** `next --loop` never dispatches `research` or `plan` (`skills/plan/SKILL.md:72`, `templates/loop.md`). By design, a person must start every plan.
 2. **The headless recipe is one flag short and has a silent-failure trap.** It omits `--permission-prompts none`. Bare mode (`--bare`) also turns off every blitz hook, and docs say it is slated to become the `-p` default.
-3. **CI validates the mod, not the plugin.** `claude plugin validate --strict` never runs on the main plugin.
+3. **A check FAIL never goes back to build.** It reruns `check --fix` in place until the circuit breaker escalates, and nothing caps total build-check rounds (§3a).
+4. **CI validates the mod, not the plugin.** `claude plugin validate --strict` never runs on the main plugin.
 
 Recommendation: add a **goal-driven entry row** to `next` (research, then `plan --autonomous` into `paused`, then a critic plan-review gate that activates or escalates). Harden the shell-loop driver. Keep `ship` human.
 
@@ -69,6 +70,44 @@ Everything right of `plan` is already unattended. The left edge needs a person b
 - **Goal budget**: `max_ticks` and `max_usd` per goal in the queue line; `next-state.sh` escalates when exceeded. Per-tick `--max-budget-usd` alone doesn't bound a whole run.
 - **Stop at check PASS**: row 4 already prints `Ready: /blitz:ship`. Your target endpoint, `/check`, is already where the loop stops.
 
+## 3a. Build-check convergence loop
+
+Requirement: build, check, build, check until check PASSes, unattended.
+
+### Current behaviour (`scripts/next-state.sh`, `skills/check`)
+
+| Check verdict | What the loop does next | Converges via build? |
+|---|---|---|
+| PASS | row 4: learn, archive, print `Ready: ship` | n/a |
+| CONDITIONAL, advisories fileable | files `origin check` tasks (max 5/run) → row 2 build → row 3 check | Yes |
+| CONDITIONAL, nothing filed | row 1 escalates to a human | No (correct) |
+| **FAIL** | row 3 again: `check --fix` patches code in place. Only an issue `--fix` fails `max` times on becomes a task. Critic REJECT and P0/P1 findings are not filed. | **No**: check, check, check until `loop_breaker` opens (3 no-progress ticks), then escalates |
+
+### Gaps
+
+1. **FAIL loops check on itself, not through build.** `check --fix` writes code outside the `dev` agent and the `tasks.sh verify` gate, then the same run grades it. That is the self-grading pattern the critic exists to prevent.
+2. **No cap on total build-check rounds.** `check/references/main.md:138`: build ticks reset the breaker, so the only bound is the per-plan task cap (`BLITZ_CHECK_TASK_CAP`). A plan can cycle to that cap without a human seeing it.
+3. **No oscillation detection.** The same finding can reappear under a reworded title and pass the title dedupe.
+
+### Design
+
+```mermaid
+flowchart LR
+  B[build: dev agent + tasks.sh verify] --> C[check --scope plan]
+  C -->|PASS| L[learn + archive + Ready: ship]
+  C -->|FAIL / CONDITIONAL| F[file findings as tasks]
+  F -->|round < cap, no repeat| B
+  F -->|round = cap or same fingerprint twice| E[LOOP_ESCALATE]
+```
+
+- **FAIL files work instead of fixing it.** Each confirmed critic REJECT finding, each P0/P1, and each red gate becomes a task:
+  - attributable to a `done` task: `tasks.sh add-verify <slug> <id> '<failing check>'`, which reopens it with the failure as a new verify, so the fix has to make that exact check pass;
+  - not attributable: `tasks.sh add <slug> --origin check --verify-cmd '<failing check>'`.
+- **`--fix` limited to mechanical fixes** (formatter, lint autofix, import sort) at plan scope under `BLITZ_AUTONOMOUS=1`. Anything needing judgement goes through build.
+- **Round cap.** `next-state.sh` counts check verdicts per plan (from `loop-ticks.jsonl`); `BLITZ_MAX_CHECK_ROUNDS` (default 5) opens row 1 with `check-cycle cap`.
+- **Oscillation stop.** Each filed task carries a finding fingerprint (`registry id or critic rule` + `file` + normalized message hash). A fingerprint filed in two rounds escalates instead of re-filing.
+- **Fresh critic every round.** It receives the previous round's confirmed findings as "verify these are fixed", not as its verdict, to avoid anchoring.
+
 ## 4. Recommended configuration (unattended run)
 
 Driver: shell loop of fresh `claude -p` processes (already blitz's preferred runner). Fresh context per tick avoids context rot; markers drive termination.
@@ -110,6 +149,7 @@ done
 | 3 | Ship `scripts/loop-run.sh` with the hooks-alive sentinel; `session-start.sh` writes it | `scripts/`, `hooks/scripts/session-start.sh`, bats | S |
 | 4 | `stop-gate.sh`: emit `{"decision":"block","reason":...}` on stdout, exit 0 | `hooks/scripts/stop-gate.sh`, bats | S |
 | 5 | Goal row + `critic MODE: plan-review` + holdout verify + per-goal budget | `skills/next`, `scripts/next-state.sh`, `agents/critic.md`, `hooks/scripts/tasks-guard.sh`, `skills/check`, `templates/loop.md`, `_shared/loop*.md` | L (needs its own `/blitz:plan`) |
+| 7 | Build-check convergence: FAIL files tasks (reopen via `add-verify` or `add --origin check`), `--fix` mechanical-only when autonomous, `BLITZ_MAX_CHECK_ROUNDS`, finding fingerprints | `skills/check/{SKILL.md,references/main.md}`, `scripts/next-state.sh`, `scripts/tasks.sh`, `_shared/quality.md`, bats | M |
 | 6 | `doctor`: warn when `.worktreeinclude` is missing but waves need gitignored files | `skills/doctor/references/main.md` | S |
 
 ## Caveats
