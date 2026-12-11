@@ -100,7 +100,7 @@ Observe → Decide happened in Phases 0–1; this is Act + Report. Every step is
 
 ### 3.1 Set the unattended environment
 
-With `BLITZ_AUTONOMOUS=1` the child skills skip their own task-boundary stops; the remaining safety overrides (always logged, never silently bypassed) are rollback of tracked plan files and deleting user files outside the task's `files`. Permission prompts are the platform's, not blitz's: an unattended loop needs auto mode or allow rules ([SECURITY.md](../../SECURITY.md) §Running unattended).
+With `BLITZ_AUTONOMOUS=1` the child skills skip their own task-boundary stops; the remaining safety overrides (always logged) are rollback of tracked plan files and deleting user files outside the task's `files`. Permission prompts are the platform's, not blitz's: an unattended loop needs auto mode or allow rules ([SECURITY.md](../../SECURITY.md) §Running unattended).
 
 The variable does not cover a platform Workflow per-run confirmation either, so force the portable dispatch path for every child skill this loop dispatches (an unattended loop must not stall on a platform Workflow per-run confirmation):
 
