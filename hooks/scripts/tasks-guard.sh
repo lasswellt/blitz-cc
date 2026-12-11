@@ -166,6 +166,9 @@ if [ -n "$COMMAND" ]; then
   if printf '%s' "$COMMAND" | grep -qE "$GOALS_RX" && shell_writes "$COMMAND" 'docs/plans/goals\.jsonl'; then
     block_file "docs/plans/goals.jsonl" "scripts/goals.sh" "shell write to goals.jsonl: $(printf '%s' "$COMMAND" | cut -c1-120)"
   fi
+  if [ "$BUILDER" = 1 ] && printf '%s' "$COMMAND" | grep -qE 'tasks\.sh[^|;&]*[[:space:]]holdout([[:space:]]|$)'; then
+    block_file "holdout.json" "scripts/tasks.sh holdout" "$AGENT_TYPE may not run or list held-out checks: $(printf '%s' "$COMMAND" | cut -c1-120)"
+  fi
   if printf '%s' "$COMMAND" | grep -qE "$HOLDOUT_RX"; then
     if [ "$BUILDER" = 1 ]; then
       block_file "holdout.json" "scripts/tasks.sh holdout" "$AGENT_TYPE may not read held-out checks: $(printf '%s' "$COMMAND" | cut -c1-120)"

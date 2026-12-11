@@ -468,3 +468,29 @@ seed_dep_plan() {
   bash "$TASKS" set demo T-001 blocked_reason=check-recurring >/dev/null
   [ "$(jq -r '.tasks[0].status' "$BLITZ_PLANS_DIR/demo/tasks.json")" = "blocked" ]
 }
+
+@test "holdout: appends deduped checks; --run reports every failure and exits 1" {
+  bash "$TASKS" add demo --id T-001 --title "a" --verify-cmd "true" >/dev/null
+  bash "$TASKS" holdout demo 'true::5' 'false::5' >/dev/null
+  bash "$TASKS" holdout demo 'true::5' 'echo hi; exit 3' >/dev/null
+  H="$BLITZ_PLANS_DIR/demo/holdout.json"
+  [ "$(jq -r '."$schema"' "$H")" = "blitz-holdout/1.0" ]
+  [ "$(jq '.checks | length' "$H")" = "3" ]
+  run bash "$TASKS" holdout demo --run
+  [ "$status" -eq 1 ]
+  json=$(printf '%s' "$output" | tail -1)
+  [ "$(printf '%s' "$json" | jq -r .ok)" = "false" ]
+  [ "$(printf '%s' "$json" | jq -r .failed)" = "false" ]
+  [ "$(printf '%s' "$json" | jq '[.runs[] | select(.exit != 0)] | length')" = "2" ]
+}
+
+@test "holdout --run with no holdout.json passes" {
+  bash "$TASKS" add demo --id T-001 --title "a" --verify-cmd "true" >/dev/null
+  run bash "$TASKS" holdout demo --run
+  [ "$status" -eq 0 ]; [ "$(printf '%s' "$output" | jq -r .ok)" = "true" ]
+}
+
+@test "holdout refuses a missing plan" {
+  run bash "$TASKS" holdout nope 'true'
+  [ "$status" -eq 3 ]
+}

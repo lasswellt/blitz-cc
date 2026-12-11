@@ -443,6 +443,14 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh" list "$SLUG" --json > "${SESSION_T
 
 Every task must end with `passes: true`; a `VERIFY_FAIL` is a P1 finding carrying `last_verify.tail` as evidence. A task `blocked` with `circuit-breaker` is surfaced, not retried. `check` never edits `tasks.json` directly (`tasks-guard.sh` denies it).
 
+Then the plan-review held-out checks (`holdout.json`, authored by the critic before any code existed and never shown to `dev`; [plan](../../plan/references/main.md) §Plan review):
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh" holdout "$SLUG" --run > "${SESSION_TMP_DIR}/check-holdout.json" || echo "HOLDOUT_FAIL"
+```
+
+Every entry in `runs[]` with `exit != 0` is a P1 finding (`Source: holdout`, `where: -`, the `tail` as evidence) and is filed per §File findings at plan scope with the held-out command as its verify. Do not print held-out commands into `plan.md` or the reply; they stay in `check-report.md` and `check-report.json`, which `dev` is not given. No `holdout.json` → `{ok: true, runs: []}`, nothing to report.
+
 Then run the registry row `check:test-tamper` over the test files in scope (`git diff $BASE --unified=0 -- '**/*.{test,spec}.*' '**/__tests__/**'`): deleted `expect(` lines, `expect(true)`, `toMatchSnapshot` rewrites, `.skip`/`.only` insertions, and assertion counts that fell while the source grew are P1 findings (`Source: check:test-tamper`). Tests that got easier while the code got bigger are the oracle-shaped edit the visible-test gate cannot see.
 
 ## Phase 2: SEMANTIC LANE

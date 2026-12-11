@@ -15,6 +15,11 @@
 #   tasks.sh verify <plan> <id> [--dry]         runs verify[] in order; writes passes + last_verify
 #   tasks.sh verify <plan> --changed <paths>    re-verifies only the done tasks whose files[] the
 #                                               paths touch (post-merge selective re-verify)
+#   tasks.sh holdout <plan> 'cmd[::timeout]' ...  append plan-review's held-out checks to
+#                                               docs/plans/<plan>/holdout.json (the only writer; dev and
+#                                               test-writer may not read it, tasks-guard.sh)
+#   tasks.sh holdout <plan> --run               run them all; prints {ok, failed, runs[]} JSON;
+#                                               exit 1 when any fails, 0 when none exist
 #   tasks.sh fp     <rule> <file> <message>     prints the 12-hex finding fingerprint check passes to
 #                                               add --fingerprint: sha1 of rule|file|message, message
 #                                               lowercased with digits, quotes and backticks dropped
@@ -55,7 +60,7 @@ NOW_MS() {
   printf '%s' "$ms"
 }
 die() { echo "tasks.sh: $*" >&2; exit 2; }
-usage() { sed -n '2,24p' "$0"; exit 2; }
+usage() { sed -n '2,/^# Contract/p' "$0"; exit 2; }
 
 plan_file() {
   local plan="$1"
@@ -343,6 +348,46 @@ cmd_verify_changed() {
   return "$rc"
 }
 
+cmd_holdout() {
+  local plan="$1"; shift
+  local tf; tf=$(plan_file "$plan")
+  local hf; hf="$(dirname "$tf")/holdout.json"
+  if [ "${1:-}" = "--run" ]; then
+    [ -f "$hf" ] || { jq -nc '{ok:true, failed:null, runs:[]}'; return 0; }
+    local root; root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+    local n i cmd tmo out rc runs="[]" ok=true failed="" tail_out
+    n=$(jq '.checks | length' "$hf")
+    i=0
+    while [ "$i" -lt "$n" ]; do
+      cmd=$(jq -r ".checks[$i].cmd" "$hf"); tmo=$(jq -r ".checks[$i].timeout // 120" "$hf")
+      case "$tmo" in *[!0-9]*|"") tmo=120;; esac
+      i=$((i + 1))
+      out=$(mktemp); rc=0
+      ( cd "$root" && blitz_timeout "$tmo" bash -c "$cmd" ) >"$out" 2>&1 || rc=$?
+      tail_out=$(tail -c "${BLITZ_VERIFY_EVIDENCE_CAP:-2000}" "$out" 2>/dev/null || true); rm -f "$out"
+      runs=$(printf '%s' "$runs" | jq -c --arg cmd "$cmd" --argjson exit "$rc" --arg tail "$tail_out" --arg ts "$(ISO)" \
+        '. + [{cmd:$cmd, exit:$exit, tail:$tail, recorded_at:$ts}]')
+      # Run every check (no early stop): check files each failure as its own finding.
+      if [ "$rc" -ne 0 ]; then ok=false; [ -n "$failed" ] || failed="$cmd"; fi
+    done
+    jq -nc --argjson ok "$ok" --arg failed "$failed" --argjson runs "$runs" \
+      '{ok:$ok, failed:(if $failed == "" then null else $failed end), runs:$runs}'
+    [ "$ok" = true ]
+    return
+  fi
+  [ "$#" -gt 0 ] || die "holdout needs 'cmd[::timeout]' entries or --run"
+  [ -d "$(dirname "$tf")" ] || { echo "tasks.sh: no plan directory for $plan" >&2; exit 3; }
+  local vjson; vjson=$(verify_entries_json "$@")
+  local cur='{"$schema":"blitz-holdout/1.0","checks":[]}'
+  [ -f "$hf" ] && cur=$(cat "$hf")
+  local json; json=$(printf '%s' "$cur" | jq --arg p "$plan" --arg ts "$(ISO)" --argjson v "$vjson" \
+    '.plan = $p | .updated = $ts | .checks = (reduce ((.checks // []) + $v)[] as $c ([]; if any(.[]; .cmd == $c.cmd) then . else . + [$c] end))')
+  printf '%s' "$json" | jq -e . >/dev/null || die "refusing to write invalid JSON to $hf"
+  local tmp; tmp=$(blitz_mktemp_in "$(dirname "$hf")" .holdout) || die "cannot create a temp file beside $hf"
+  printf '%s\n' "$json" > "$tmp" && mv "$tmp" "$hf"
+  echo "holdout: $(printf '%s' "$json" | jq '.checks | length') check(s) for $plan"
+}
+
 cmd_fp() {
   [ $# -eq 3 ] || die "fp needs <rule> <file> <message>"
   local msg; msg=$(printf '%s' "$3" | tr '[:upper:]' '[:lower:]' | tr -d '0-9"`'"'"'' | tr -s '[:space:]' ' ' | sed 's/^ //; s/ $//')
@@ -379,6 +424,7 @@ case "$cmd" in
     ;;
   next)   [ $# -ge 1 ] || usage; cmd_next "$@";;
   fp)     cmd_fp "$@";;
+  holdout) [ $# -ge 2 ] || usage; cmd_holdout "$@";;
   -h|--help|help) sed -n '2,24p' "$0"; exit 0;;
   *) die "unknown command '$cmd'";;
 esac

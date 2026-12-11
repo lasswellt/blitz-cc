@@ -99,7 +99,7 @@ Skipped at `repo` scope and under `--only`. Spawn one `blitz:critic` (`descripti
 
 | Verdict | Criteria ([quality.md](/_shared/quality.md) §PASS / CONDITIONAL / FAIL) |
 |---|---|
-| **PASS** | tsc, lint, full tests, build pass; every task in scope `passes: true`; every held-out check `ok: true` or explained; no P0/P1 finding; no unresolved `cannot_verify`; no ratchet regression; critic `LGTM`; security posture clean |
+| **PASS** | tsc, lint, full tests, build pass; every task in scope `passes: true`; every held-out check (critic `held_out[]` and plan-review `holdout.json`) `ok: true` or explained; no P0/P1 finding; no unresolved `cannot_verify`; no ratchet regression; critic `LGTM`; security posture clean |
 | **CONDITIONAL** | gates pass but P2 or unresolved advisory findings remain; minor gate failures with no P0/P1; a regression already carried as a `ratchet:<metric>` blocked task; posture non-zero without injection |
 | **FAIL** | any gate fails after `--fix`; any P0/P1; critic `REJECT`; `type_errors > 0`; a `ratchet:<metric>` task still blocked at attempt 3; injection or pre-trust execution |
 

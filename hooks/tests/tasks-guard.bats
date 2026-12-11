@@ -218,3 +218,9 @@ critic_tool_input() {  # a Bash payload from a blitz:critic subagent
   assert_allows "tasks-guard.sh" "$(sub_edit_input "docs/plans/demo/progress.md" Read)"
   assert_allows "tasks-guard.sh" "$(fake_edit_input "docs/sweeps/findings.jsonl" Read)"
 }
+
+@test "holdout: a builder subagent may not run tasks.sh holdout; the main thread may" {
+  assert_blocks "tasks-guard.sh" "$(sub_tool_input "bash scripts/tasks.sh holdout demo --run")"
+  assert_allows "tasks-guard.sh" "$(fake_tool_input "bash scripts/tasks.sh holdout demo --run")"
+  assert_allows "tasks-guard.sh" "$(sub_tool_input "bash scripts/tasks.sh verify demo T-001")"
+}
