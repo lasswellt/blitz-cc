@@ -37,6 +37,17 @@ Ruling: blocked circuit-breaker; three attempts failed on the same assertion and
 
 ---
 
+## Structural rules: detail
+
+| Rule | Enforced by |
+|---|---|
+| Fix rounds ≤3 on the same `dev` (sonnet); rounds 4–5 spawn a fresh `dev` on opus only under `--autonomous` or `next --loop` while `BLITZ_FIX_ROUNDS_MAX` (default 5) allows, after `build` re-opens the task past the breaker; round 5 adjudicates to `blocked` with a `Ruling:` | `build` ([agents.reference.md](agents.reference.md) §8) |
+| Parallel builds are opt-in: sequential `dev` per task by default; `--parallel` only when ≥3 open tasks have disjoint `files`, cap 4, worktree isolation, sequential merge behind `git merge-tree` | `build`; see [agents.md](/_shared/agents.md) |
+
+## Finding fingerprints
+
+`check` files each finding at plan scope with `tasks.sh add … --origin check --fingerprint "$(tasks.sh fp <rule> <file> <message>)"`. The fingerprint is the first 12 hex of sha1(`rule|file|message`), the message lowercased with digits, quotes and backticks dropped and whitespace collapsed, so a moved line or a reworded number keeps it. `add` exits 4 and prints the earlier task id when the plan already holds that fingerprint: the fix did not hold. `check` then runs `tasks.sh set <slug> <id> blocked_reason=check-recurring`, and `next` row 1 escalates instead of filing the same work again.
+
 ## Scripts
 
 ### `scripts/tasks.sh`

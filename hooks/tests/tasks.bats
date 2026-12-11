@@ -438,3 +438,33 @@ seed_dep_plan() {
   run bash "$TASKS" add-verify demo T-009 "true"
   [ "$status" -eq 3 ]
 }
+
+@test "fp: stable across line numbers, quotes and case; differs by rule or file" {
+  a=$(bash "$TASKS" fp det-01 src/a.ts 'Line 12: `as any` in "foo"')
+  b=$(bash "$TASKS" fp det-01 src/a.ts 'line 48: as any in foo')
+  c=$(bash "$TASKS" fp det-02 src/a.ts 'line 48: as any in foo')
+  d=$(bash "$TASKS" fp det-01 src/b.ts 'line 48: as any in foo')
+  [ "$a" = "$b" ]; [ "$a" != "$c" ]; [ "$a" != "$d" ]
+  echo "$a" | grep -qE '^[0-9a-f]{12}$'
+}
+
+@test "add --fingerprint stores it; a repeat exits 4 naming the earlier task" {
+  fp=$(bash "$TASKS" fp det-01 src/a.ts 'as any')
+  bash "$TASKS" add demo --id T-001 --title "a" --origin check --fingerprint "$fp" --verify-cmd "true" >/dev/null
+  [ "$(jq -r '.tasks[0].fingerprint' "$BLITZ_PLANS_DIR/demo/tasks.json")" = "$fp" ]
+  run bash "$TASKS" add demo --id T-002 --title "reworded a" --origin check --fingerprint "$fp" --verify-cmd "true"
+  [ "$status" -eq 4 ]
+  [[ "$output" == *"T-001"* ]]
+  [ "$(jq '.tasks | length' "$BLITZ_PLANS_DIR/demo/tasks.json")" = "1" ]
+}
+
+@test "add rejects a malformed fingerprint" {
+  run bash "$TASKS" add demo --id T-001 --title "a" --fingerprint "NOT-HEX" --verify-cmd "true"
+  [ "$status" -eq 2 ]
+}
+
+@test "set blocked_reason=check-recurring blocks the task" {
+  bash "$TASKS" add demo --id T-001 --title "a" --verify-cmd "true" >/dev/null
+  bash "$TASKS" set demo T-001 blocked_reason=check-recurring >/dev/null
+  [ "$(jq -r '.tasks[0].status' "$BLITZ_PLANS_DIR/demo/tasks.json")" = "blocked" ]
+}
