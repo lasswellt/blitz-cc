@@ -8,6 +8,9 @@ Bump `.claude-plugin/plugin.json` (`version`, `description`) and `.claude-plugin
 
 ## [Unreleased]
 
+### Added
+- **Goal intake.** `goals.sh intake <id> [--risk fast|standard|deep] [--accept "<criterion>"]… [--assume "<text>"]…` records a risk hint, observable acceptance criteria and assumptions on a queued goal. Each item is one line of at most 200 characters, injection-scanned like the goal text, at most 20 per list. `goals.sh show <id>` prints the goal with its intake, and `list` adds the risk and acceptance count. Goals without the fields stay valid. `research --goal <id>` writes the intake at the end of a goal's research step. `plan --goal <id>` maps each criterion to an Outcome tagged `(A<n>)` and a task check, copies the assumptions, writes `goal: <id>` into `spec.md`, and seeds `risk:` as the higher of the hint and `tasks.sh risk`. The plan-review critic gains `pr-09` for a missed criterion or a lowered risk. `next` passes `--goal <id>` on both goal steps. Research: [2026-12-12_autonomous-sdlc-redesign.md](docs/research/2026-12-12_autonomous-sdlc-redesign.md) §3.
+
 ### Changed
 - **Fan-out runs on the deep path only.** `tasks.sh fanout <slug> [--parallel]` decides whether `build` runs waves: yes on a `risk: deep` plan (from `spec.md`, else computed), or when the user passed `--parallel`; otherwise one `dev` per task and no `build-wave` call. The flag wins over a non-deep plan and `build` logs a `Ruling:` line for it. `BLITZ_FANOUT=off` keeps a deep plan sequential. `audit` keeps `audit-sweep` on every run and documents why: it has no plan risk, and its two passes per pillar are its confidence signal. `loop.reference.md` §Risk paths gains a fan-out row.
 

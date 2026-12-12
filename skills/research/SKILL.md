@@ -1,8 +1,8 @@
 ---
 name: research
 description: "Researches a topic with parallel agents (docs, web, codebase) and writes docs/research/<date>_<topic>.md with a Recommendation that /blitz:plan --from-research reads. Use for 'research X', 'compare options', 'evaluate Y', or 'how does this codebase do Y' (--codebase: read-only, file:line answers)."
-argument-hint: "<topic> | --codebase <question>"
-allowed-tools: Read, Glob, Grep, ToolSearch, Agent, AskUserQuestion, Edit(docs/research/**), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh *)
+argument-hint: "<topic> [--goal <id>] | --codebase <question>"
+allowed-tools: Read, Glob, Grep, ToolSearch, Agent, AskUserQuestion, Edit(docs/research/**), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/goals.sh *)
 model: inherit
 compatibility: ">=2.1.304"
 ---
@@ -89,21 +89,7 @@ Model routing follows [agents.md](/_shared/agents.md): retrieval (library-docs, 
 
 ### 1.2.5 Spawn-N Gate (skip unneeded agents)
 
-`infra-analyst` is conditional; spawn only when stack has cloud/infra concerns:
-
-```bash
-SPAWN_INFRA=false
-# Detect via package.json deps + CLAUDE_PLUGIN env
-if grep -qE '"(firebase|firebase-admin|@google-cloud|aws-sdk|@aws-sdk|@azure|stripe|twilio)"' package.json 2>/dev/null \
-   || ls firebase.json wrangler.toml serverless.yml >/dev/null 2>&1 || [ -d terraform ]; then
-  SPAWN_INFRA=true
-fi
-
-# Override: user can force via env var
-[ "${BLITZ_RESEARCH_FORCE_INFRA:-0}" = "1" ] && SPAWN_INFRA=true
-
-[ "$SPAWN_INFRA" = false ] && echo "[research] infra-analyst skipped (no cloud/infra detected; set BLITZ_RESEARCH_FORCE_INFRA=1 to override)" >&2
-```
+`infra-analyst` is conditional: spawn it only when `package.json` names a cloud SDK (firebase, @google-cloud, aws-sdk, @azure, stripe, twilio), a `firebase.json`, `wrangler.toml` or `serverless.yml` exists, or a `terraform/` directory does. `BLITZ_RESEARCH_FORCE_INFRA=1` forces it; a skip prints one stderr line. Script: [references/main.md](references/main.md) §1.2.5 Spawn-N Gate.
 
 Saves about USD 0.10 per run on ~40% of runs.
 
@@ -243,21 +229,11 @@ Every cited URL is probed and classified LIVE / DEAD / LIKELY_HALLUCINATED / UNK
 
 ### 3.3 Clean Up (CONDITIONAL: preserve findings on failure)
 
-```bash
-DOC_PATH="docs/research/${TODAY}_${TOPIC_SLUG}.md"   # the documented name; TIMESTAMP is for scratch files only
-SYNTHESIS_OK=false
-if [ -f "$DOC_PATH" ] && [ "$(wc -l < "$DOC_PATH")" -ge 50 ]; then
-  if [ "${CRITIC_VERDICT:-PASS}" = "PASS" ]; then
-    SYNTHESIS_OK=true
-  fi
-fi
+Delete `${SESSION_TMP_DIR}/research` only when the doc exists, has at least 50 lines and the critic verdict is PASS; otherwise keep it and print one line naming it. Script: [references/main.md](references/main.md) §3.3 Clean Up.
 
-if [ "$SYNTHESIS_OK" = true ]; then
-  rm -rf "${SESSION_TMP_DIR}/research"
-else
-  echo "[research] PRESERVING ${SESSION_TMP_DIR}/research for inspection (synthesis missing/short or critic flagged)" >&2
-fi
-```
+### 3.4 Goal intake (`--goal <id>`)
+
+`next --loop` passes `--goal <id>` on a queued goal's research step. After 3.2 and 3.2.5 pass, run `bash ${CLAUDE_PLUGIN_ROOT}/scripts/goals.sh intake <id> --risk <fast|standard|deep> --accept "<observable criterion>"… --assume "<text>"…`; `plan` maps each criterion to an Outcome and a verify check. On exit 2, rewrite the named item and retry once. Rules: [references/main.md](references/main.md) §Goal intake.
 
 ---
 

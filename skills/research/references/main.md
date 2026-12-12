@@ -668,3 +668,59 @@ fi
 ```
 
 If gap-fill agents return findings, append summaries to `SYNTHESIS_INPUT_FILES` before synthesis. If gaps remain, surface them in the doc's `## Open questions` section.
+
+### 3.3 Clean Up
+
+Preserve the agent findings when synthesis failed, so they can be inspected.
+
+```bash
+DOC_PATH="docs/research/${TODAY}_${TOPIC_SLUG}.md"   # the documented name; TIMESTAMP is for scratch files only
+SYNTHESIS_OK=false
+if [ -f "$DOC_PATH" ] && [ "$(wc -l < "$DOC_PATH")" -ge 50 ]; then
+  if [ "${CRITIC_VERDICT:-PASS}" = "PASS" ]; then
+    SYNTHESIS_OK=true
+  fi
+fi
+
+if [ "$SYNTHESIS_OK" = true ]; then
+  rm -rf "${SESSION_TMP_DIR}/research"
+else
+  echo "[research] PRESERVING ${SESSION_TMP_DIR}/research for inspection (synthesis missing/short or critic flagged)" >&2
+fi
+```
+
+### 1.2.5 Spawn-N Gate
+
+```bash
+SPAWN_INFRA=false
+# Detect via package.json deps + CLAUDE_PLUGIN env
+if grep -qE '"(firebase|firebase-admin|@google-cloud|aws-sdk|@aws-sdk|@azure|stripe|twilio)"' package.json 2>/dev/null \
+   || ls firebase.json wrangler.toml serverless.yml >/dev/null 2>&1 || [ -d terraform ]; then
+  SPAWN_INFRA=true
+fi
+
+# Override: user can force via env var
+[ "${BLITZ_RESEARCH_FORCE_INFRA:-0}" = "1" ] && SPAWN_INFRA=true
+
+[ "$SPAWN_INFRA" = false ] && echo "[research] infra-analyst skipped (no cloud/infra detected; set BLITZ_RESEARCH_FORCE_INFRA=1 to override)" >&2
+```
+
+## Goal intake
+
+`research --goal <id>` (the loop's research step for a queued goal) ends by writing the goal's intake through `scripts/goals.sh intake`, the only writer of `docs/plans/goals.jsonl` ([loop.reference.md](/_shared/loop.reference.md) §Goals). Run it after the quality gates and citation validation, before the Phase 4 report.
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/goals.sh" intake G-004 --risk standard \
+  --accept "GET /reports/:id/export returns 200 with content-type text/csv" \
+  --accept "the exported header row equals the report's visible columns" \
+  --assume "exports stay under 10k rows; no streaming needed"
+```
+
+| Field | Derive it from | Rule |
+|---|---|---|
+| `--accept` (1-20) | `## Recommendation` and the goal text | One observable outcome per item, in the outcome form of §Outcome-based acceptance criteria: behaviour a check can fail on, never a file that must exist. ≤200 chars, one line. |
+| `--assume` (0-20) | Open questions and anything the doc inferred rather than read | One line each, ≤200 chars. Plan copies them into `spec.md` §Assumptions. |
+| `--risk` | The Implementation Sketch's file list | `deep` when it touches auth, sessions, payments, billing, migrations, secrets, crypto, permissions, schema, CI, Dockerfile, Terraform or security rules, or spans many modules; `fast` for one or two small files with nothing risky; `standard` otherwise. It is a hint: plan writes the higher of it and `tasks.sh risk`. |
+
+Every item is injection-scanned like the goal text (TB-2). Exit 2 names the refused item: rewrite it from the doc's own words and retry once. A second refusal records the items that passed and adds the gap to the doc's `### Open Questions`. Without `--goal`, skip this section.
+

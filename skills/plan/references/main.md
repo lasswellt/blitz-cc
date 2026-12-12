@@ -244,7 +244,8 @@ status: active
 priority: P1
 created: <YYYY-MM-DD>
 ship: manual
-risk: <fast|standard|deep>   # tasks.sh risk <slug>; check may raise it, never lower
+risk: <fast|standard|deep>   # tasks.sh risk <slug>, raised to the goal's hint; check may raise it, never lower
+goal: <G-nnn>                # only with --goal: the queued goal this plan delivers
 ---
 # <Title>
 
@@ -315,3 +316,39 @@ After drafting each task but **before** accepting it, run the bulk-task guard (c
    - `Edit` `spec.md`: `review_round: <n+1>`; `progress.md`: `Ruling: plan-review round <n+1> REJECT <pr-ids>; fixed <ids>`;
    - re-spawn the critic (step 2) with `PRIOR:` listing the previous round's findings (≤200 chars each) so it confirms each is fixed, then go to step 3.
 6. **Escalate** when a REJECT arrives at `review_round: 2`, on MALFORMED twice, or on LGTM with an empty `holdout[]`: keep `paused`; append `## Review` to `spec.md` with one line per finding (`pr-0n: <what>`, ≤200 chars); `progress.md`: `Ruling: plan-review REJECT <pr-ids> after <n> rounds`; last reply line `ESCALATE: plan-review <pr-ids>`.
+
+### Coverage matrix
+
+Phase 2.5 writes outcomes × artifacts into `plan.md` §Coverage; every ✗ is a gap and becomes a task.
+
+```markdown
+| Outcome  | Schema  | API     | Store   | Page    | Rules   | Test    |
+|----------|---------|---------|---------|---------|---------|---------|
+| Login    | ✓ T-001 | ✓ T-002 | ✓ T-003 | ✓ T-005 | ✓ T-004 | ✓ T-006 |
+| Redirect | n/a     | n/a     | ✓ T-003 | n/a     | ✓ T-004 | ✗ GAP   |
+```
+
+### GitHub issues
+
+Off by default. When set and `gh` is available and signed in: one issue per task, title `[<slug>] T-00n <title>`, body = files, verify commands, depends_on; then `tasks.sh set <slug> T-00n notes="issue:#<n>"`. If `gh` is missing, print one line and continue; the plan is valid without issues.
+
+## Goal intake
+
+`plan <slug> --autonomous --from-research <doc> --goal <id> --review` is the loop's plan step for a queued goal ([loop.reference.md](/_shared/loop.reference.md) §Goals). `research --goal <id>` recorded the intake with `goals.sh intake`; read it with `bash ${CLAUDE_PLUGIN_ROOT}/scripts/goals.sh get <id>` (`risk`, `acceptance[]`, `assumptions[]`; a goal queued before intake existed has none of them, and the plan derives Outcomes from the research doc as usual).
+
+| Intake field | Lands in | Rule |
+|---|---|---|
+| `acceptance[n]` | `spec.md` §Outcomes as `- <outcome> (A<n>) → T-00k` | Every item maps to at least one Outcome, and that Outcome's task carries a `verify[]` check that fails when the criterion is not met (an outcome check, never `test -f`). One Outcome may cover several items. |
+| `assumptions[]` | `spec.md` §Assumptions | Copied verbatim, then the plan's own inferences. |
+| `risk` | `spec.md` `risk:` | The higher of the goal's hint and `tasks.sh risk <slug>`: fast < standard < deep. Risk only goes up ([loop.reference.md](/_shared/loop.reference.md) §Risk paths). Log `Ruling: risk <r> (goal hint <h>, tasks.sh <t>)`. |
+
+```bash
+G=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/goals.sh" get "$GOAL_ID")
+HINT=$(printf '%s' "$G" | jq -r '.risk // "fast"')
+COMPUTED=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh" risk "$SLUG" | jq -r .risk)
+RISK=$(jq -rn --arg a "$HINT" --arg b "$COMPUTED" '["fast","standard","deep"] as $o | if ($o | index($a)) > ($o | index($b)) then $a else $b end')
+```
+
+Write `goal: <id>` into the `spec.md` frontmatter so the plan-review critic reads the same intake: its `pr-09` rejects an acceptance item with no `(A<n>)` Outcome, an Outcome whose task's checks cannot fail on it, and a `risk:` below the goal's hint ([critic.md](../../../agents/critic.md) §9).
+
+An acceptance item no task can check (it needs a human, or production data) is not dropped and not reviewed: list it under `plan.md` §Risks with the reason, leave `status: paused`, and end with `ESCALATE: plan-review acceptance <A-ids>`. `next` records the goal `escalated` as for any plan-review escalation.

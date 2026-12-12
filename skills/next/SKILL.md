@@ -131,7 +131,7 @@ Map the row to one Skill invocation (Phase 1 table). Row 4 runs entirely here: f
 
 `learn` runs before the move. Never dispatch `ship` or `audit`, and `plan`/`research` only as a queued goal's step (below). **Do NOT dispatch `/blitz:next --loop` from here**: that recurses.
 
-**Row 5 goal steps** (`goal_step`): `research` → `Skill(blitz:research)`; `plan` → `Skill(blitz:plan <slug> --autonomous --from-research <doc> --review)`; `close` → mark the goal done. Record each with `goals.sh set`, and `goals.sh tick <id>` on every tick spent on the goal or its plan: [references/main.md](references/main.md) §Goal steps.
+**Row 5 goal steps** (`goal_step`): `research` → `Skill(blitz:research)`; `plan` → `Skill(blitz:plan <slug> --autonomous --from-research <doc> --goal <id> --review)`; `close` → mark the goal done. Record each with `goals.sh set`, and `goals.sh tick <id>` on every tick spent on the goal or its plan: [references/main.md](references/main.md) §Goal steps.
 
 Rows 0, 1, and 5 without a `goal_step` dispatch nothing. Row 1 notifies first (Phase 4 order), appends a `Ruling:` line to `progress.md` naming the task and reason, then prints its marker. Row 5 calls `ScheduleWakeup stop:true` only in self-paced mode (§3.7) and prints `LOOP_DONE`.
 

@@ -366,7 +366,7 @@ Each provider needs its own CLI installed and signed in, following that tool's o
 
 ## 9. Plan review (`MODE: plan-review`)
 
-Runs after `plan` writes `spec.md`, `plan.md` and `tasks.json` and before the plan goes `active`, once per review round (at most 3); no code exists yet. The prompt carries `MODE: plan-review`, `PLAN: <slug>`, `RESEARCH: <docs/research/*.md>` when the plan came from research, and from round 2 a `PRIOR:` block with the previous round's findings: confirm each is fixed and report any that is not as a finding of its own; judge the whole plan again, not only the fixes. Read `spec.md` (Goal, Outcomes, Assumptions), `plan.md`, `bash ${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh list <slug> --json`, and the research doc's `## Recommendation`. Run nothing that writes; `tasks.sh verify … --dry` is allowed.
+Runs after `plan` writes `spec.md`, `plan.md` and `tasks.json` and before the plan goes `active`, once per review round (at most 3); no code exists yet. The prompt carries `MODE: plan-review`, `PLAN: <slug>`, `RESEARCH: <docs/research/*.md>` when the plan came from research, and from round 2 a `PRIOR:` block with the previous round's findings: confirm each is fixed and report any that is not as a finding of its own; judge the whole plan again, not only the fixes. Read `spec.md` (Goal, Outcomes, Assumptions), and when its frontmatter carries `goal: <id>`, that goal's intake (`bash ${CLAUDE_PLUGIN_ROOT}/scripts/goals.sh get <id>`: `risk`, `acceptance[]`), `plan.md`, `bash ${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh list <slug> --json`, and the research doc's `## Recommendation`. Run nothing that writes; `tasks.sh verify … --dry` is allowed.
 
 ### 9.1 Reject classes (each is `authority: "reject"`, `confirmed: true` when the evidence is the task JSON itself)
 
@@ -380,6 +380,7 @@ Runs after `plan` writes `spec.md`, `plan.md` and `tasks.json` and before the pl
 | `pr-06` | a task's `verify[]` would pass on the repository as it is now (run it `--dry` mentally against the current tree; when cheap and read-only, run it): it proves nothing about the change |
 | `pr-07` | a task whose `files[]` names a path that does not exist yet has no `reuse`, or has `decision: create` while your own `rg`/LSP search for the concept finds code that already does it (name the path and symbol), or `searched` only looks for the new file's own name |
 | `pr-08` | a `reuse.candidates[]` entry is dismissed without a concrete reason, or a candidate the task marks rejected already satisfies the need; also a plan that consolidates code which only looks alike (same syntax, different reasons to change) |
+| `pr-09` | the spec names a goal and one of its `acceptance[]` items has no Outcome tagged `(A<n>)`, or that Outcome's task has no `verify[]` check that fails when the criterion is unmet; also a spec `risk:` lower than the goal's `risk` |
 
 Advisory only (`authority: "advisory"`): sizing, naming, task granularity, nice-to-have outcomes.
 

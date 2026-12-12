@@ -1,8 +1,8 @@
 ---
 name: plan
 description: "Turns a goal into docs/plans/<slug>/{spec.md, plan.md, tasks.json}: brainstorm, research, tasks with executable verify checks. Use for 'plan X', 'spec this', 'break this down', 'what would it take', or before /blitz:build on anything larger than a one-sentence diff."
-argument-hint: "<slug or goal> [--autonomous] [--from-research <doc>] [--review] [--issues]"
-allowed-tools: Read, Glob, Grep, ToolSearch, Agent, AskUserQuestion, Edit(docs/plans/**), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh *)
+argument-hint: "<slug or goal> [--autonomous] [--from-research <doc>] [--goal <id>] [--review] [--issues]"
+allowed-tools: Read, Glob, Grep, ToolSearch, Agent, AskUserQuestion, Edit(docs/plans/**), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/goals.sh *)
 model: inherit
 compatibility: ">=2.1.304"
 ---
@@ -23,7 +23,7 @@ compatibility: ">=2.1.304"
 
 Turn one goal into a plan directory the loop can execute without you: `docs/plans/<slug>/{spec.md, plan.md, tasks.json, progress.md}`. Every task carries executable `verify[]` checks, and `tasks.json` is written only through `scripts/tasks.sh` (a PreToolUse hook denies `Edit`/`Write` on it).
 
-Arguments: the first argument is a slug (`kebab-case`, becomes the directory name) or a free-text goal (derive the slug from it, ≤4 words). Flags: `--autonomous` (no questions; assumptions go in `spec.md` §Assumptions), `--from-research <doc>` (ingest an existing `docs/research/*.md` instead of spawning agents), `--review` (write `status: paused`, then Phase 4.2), `--issues` (one GitHub issue per task, off by default).
+Arguments: the first argument is a slug (`kebab-case`, becomes the directory name) or a free-text goal (derive the slug from it, ≤4 words). Flags: `--autonomous` (no questions; assumptions go in `spec.md` §Assumptions), `--from-research <doc>` (ingest an existing `docs/research/*.md` instead of spawning agents), `--goal <id>` (a queued goal: read its intake with `goals.sh get <id>`, Phase 4), `--review` (write `status: paused`, then Phase 4.2), `--issues` (one GitHub issue per task, off by default).
 
 Never arm `gate.json` here; `rm -f .cc-sessions/sessions/${CLAUDE_SESSION_ID}/gate.json` if one is left over. Append `task_start` to the activity feed with `skill: plan`.
 
@@ -68,7 +68,7 @@ Unless `--autonomous`, run the interview with `AskUserQuestion`, **one question 
 
 Then print a ≤15-line design summary (approach, outcomes, out of scope) and ask: "Write the spec and tasks from this?" **Hard gate:** do not write `spec.md` or call `tasks.sh add` until the answer is yes. A "no" or a change loops back to the affected question.
 
-With `--autonomous`: no questions. Pick the approach with the fewest new files that meets every stated outcome, write every inferred answer as one bullet in `spec.md` §Assumptions, and continue. `-p` workers and sessions with `BLITZ_AUTONOMOUS=1` always run this path (`next --loop` never dispatches `plan`).
+With `--autonomous`: no questions. Pick the approach with the fewest new files that meets every stated outcome, write every inferred answer as one bullet in `spec.md` §Assumptions, and continue. `-p` workers and sessions with `BLITZ_AUTONOMOUS=1` always run this path, as does a queued goal's plan step.
 
 ### 1b. Bounded: in-chat design
 
@@ -99,12 +99,7 @@ Derive tasks from outcomes, not from a feature list.
 3. **Map connections** between adjacent artifact pairs (page calls store, store calls API, handler validates schema, middleware reads auth).
 4. **Build the coverage matrix**: outcomes × artifacts. Empty cells are gaps; every gap becomes a task in Phase 3. Put the matrix in `plan.md` §Coverage.
 
-```markdown
-| Outcome  | Schema  | API     | Store   | Page    | Rules   | Test    |
-|----------|---------|---------|---------|---------|---------|---------|
-| Login    | ✓ T-001 | ✓ T-002 | ✓ T-003 | ✓ T-005 | ✓ T-004 | ✓ T-006 |
-| Redirect | n/a     | n/a     | ✓ T-003 | n/a     | ✓ T-004 | ✗ GAP   |
-```
+Matrix example: [references/main.md](references/main.md) §Coverage matrix.
 
 ---
 
@@ -157,13 +152,15 @@ Write these files with `Write` (they are not hook-guarded). `spec.md` follows th
 
 Then `tasks.sh holdout <slug> --lock` locks the test files the checks run, and `tasks.sh risk <slug>` gives the `risk:` to write into `spec.md` ([loop.reference.md](/_shared/loop.reference.md) §Risk paths).
 
+With `--goal <id>`: each `acceptance[]` item maps to an Outcome tagged `(A<n>)` and a task check that fails without it; `assumptions[]` go in §Assumptions; `risk:` is the higher of the goal hint and `tasks.sh risk`. Detail: [references/main.md](references/main.md) §Goal intake.
+
 `progress.md` first line: `## <ISO-8601> plan created` followed by one line `Ruling: class=<spike|bounded|architectural> tasks=<n>; <one-line rationale>`.
 
 `priority`: P0 for a fix to something broken in production, P1 default, P2 for polish; `status: active` unless the user said to park it, or `--review` (`paused` until Phase 4.2 passes).
 
 ### 4.1 Optional GitHub issues (`--issues`)
 
-Off by default. When set and `gh` is available and signed in: one issue per task, title `[<slug>] T-00n <title>`, body = files, verify commands, depends_on; then `tasks.sh set <slug> T-00n notes="issue:#<n>"`. If `gh` is missing, print one line and continue; the plan is valid without issues.
+Off by default: one issue per task when `gh` is signed in, its number stored in the task `notes`. Detail: [references/main.md](references/main.md) §GitHub issues.
 
 ### 4.2 Plan review (`--review`)
 

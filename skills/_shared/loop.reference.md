@@ -238,12 +238,24 @@ flowchart LR
 
 | Status | `next-state.sh` | Tick |
 |---|---|---|
-| `pending` | row 5, `goal_step: research` | `research "<text>"`; record `research_doc` |
-| `researched` | row 5, `goal_step: plan` | `plan <slug> --autonomous --from-research <doc> --review`; the plan is written `paused` and flips `active` only on plan-review LGTM; a REJECT is fixed and re-reviewed up to 2 times before it escalates |
+| `pending` | row 5, `goal_step: research` | `research "<text>" --goal <id>`, which records the intake; then record `research_doc` |
+| `researched` | row 5, `goal_step: plan` | `plan <slug> --autonomous --from-research <doc> --goal <id> --review`; the plan is written `paused` and flips `active` only on plan-review LGTM; a REJECT is fixed and re-reviewed up to 2 times before it escalates |
 | `active` | rows 2–4 on its plan; row 1 if the plan is `paused`; row 5 `close` once it is archived | build, check, learn as for any plan |
 | `done`, `escalated` | skipped | a human resets `escalated` with `goals.sh set <id> status=pending` (or `researched`) after ruling |
 
 Budget: every tick spent on the goal or its plan runs `goals.sh tick`; at `max_ticks` (default 60) row 1 escalates. Total spend ≤ `max_ticks` × the runner's `--max-budget-usd`. The plan-review critic ([critic.md](../../agents/critic.md) §9) replaces the human who would read a hand-started plan: it rejects `verify[]` checks that cannot fail and writes held-out checks `check` runs before PASS. Ship stays human.
+
+### Intake
+
+`research --goal <id>` ends by writing the goal's intake: `goals.sh intake <id> [--risk fast|standard|deep] [--accept "<criterion>"]… [--assume "<text>"]…`. `goals.sh show <id>` prints it; `list` adds `risk` and the acceptance count.
+
+| Field | Contract | `plan --goal <id>` |
+|---|---|---|
+| `risk` | `fast`, `standard` or `deep`; a hint | `spec.md` `risk:` is the higher of it and `tasks.sh risk`; risk only goes up (§Risk paths) |
+| `acceptance[]` | ≤20 observable criteria, each one line, ≤200 chars, injection-scanned like the goal text | each maps to an Outcome tagged `(A<n>)` and a task check that fails without it; one no task can check escalates the goal |
+| `assumptions[]` | ≤20 lines, same limits | copied into `spec.md` §Assumptions |
+
+A field named in `intake` replaces the stored one; the others stay. A `done` goal refuses intake. A goal without these fields (queued but not researched yet, or written before they existed) reads as `risk` null and empty lists, and its plan derives Outcomes from the research doc alone. `plan` writes `goal: <id>` into `spec.md`, and the plan-review critic rejects a missed criterion or a lowered risk (`pr-09`).
 
 ## Running the loop
 

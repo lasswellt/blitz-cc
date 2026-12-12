@@ -3,22 +3,32 @@
 # `next --loop` turns into research, a reviewed plan, and then build/check ticks
 # (loop.reference.md §Goals). One JSON object per line:
 #
-#   {id:"G-001", text, status, research_doc, slug, ticks, max_ticks, reason, created, updated}
+#   {id:"G-001", text, status, research_doc, slug, ticks, max_ticks, reason, created, updated,
+#    risk?, acceptance?, assumptions?}
 #   status: pending → researched → active → done, or escalated (a human must rule)
+#   risk/acceptance/assumptions are the intake record `research` writes with `intake`; a goal
+#   without them (queued, or written before they existed) reads as risk null and empty lists.
 #
 # Usage:
 #   goals.sh add "<goal text>" [--max-ticks N]   queue a goal (status pending, max_ticks 60); prints its id
 #   goals.sh list [--status <s>] [--json]       one line per goal (or the raw JSON lines)
 #   goals.sh get  <id>                          the goal's JSON
+#   goals.sh show <id>                          the goal as readable lines, intake fields included
 #   goals.sh next                               the first goal not done/escalated, as JSON; empty if none
 #   goals.sh set  <id> key=value ...            keys: status research_doc slug reason
 #   goals.sh tick <id>                          ticks += 1 (every next --loop tick spent on the goal:
 #                                               research, plan, and its plan's build/check/learn rows)
+#   goals.sh intake <id> [--risk fast|standard|deep] [--accept "<criterion>"]... [--assume "<text>"]...
+#                                               record the intake: a risk hint, observable acceptance
+#                                               criteria, assumptions. A field named replaces the stored one.
 #
 # Contract:
 #   - text is one line, 1-500 chars, and refused when it matches BLITZ_INJECTION_RX:
 #     a queued goal becomes a research topic and a plan, so it is persistent state (TB-2).
 #   - research_doc is a docs/research/*.md path; slug is kebab-case; reason is <=200 chars.
+#   - intake: every --accept/--assume item is one line, 1-200 chars, injection-scanned like text;
+#     at most 20 of each; risk is a hint: plan writes the higher of it and `tasks.sh risk`.
+#     Refused on a done goal.
 #   - status=active needs a slug; status=researched needs a research_doc.
 #   - Writes are atomic (tmp + mv). tasks-guard.sh denies every other writer.
 # Exit: 0 ok · 2 usage/contract error · 3 not found
@@ -36,7 +46,7 @@ fi
 F="$PLANS_DIR/goals.jsonl"
 ISO() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 die() { echo "goals.sh: $*" >&2; exit 2; }
-usage() { sed -n '2,24p' "$0"; exit 2; }
+usage() { sed -n '2,34p' "$0"; exit 2; }
 
 all() { [ -f "$F" ] && jq -c . "$F" 2>/dev/null || true; }   # every goal, compact, one per line
 write_all() {  # write_all <jsonl>: validate every line, then tmp + mv
@@ -85,7 +95,58 @@ cmd_list() {
     case "$1" in --status) st="${2:-}"; shift 2;; --json) json=1; shift;; *) die "unknown flag $1";; esac
   done
   if [ "$json" -eq 1 ]; then all | jq -c --arg s "$st" 'select($s == "" or .status == $s)'
-  else all | jq -r --arg s "$st" 'select($s == "" or .status == $s) | "\(.id)  \(.status)  ticks \(.ticks)/\(.max_ticks)  \(.slug // "-")  \(.text[0:80])"'; fi
+  else all | jq -r --arg s "$st" 'select($s == "" or .status == $s)
+    | "\(.id)  \(.status)  ticks \(.ticks)/\(.max_ticks)  risk \(.risk // "-")  acc \((.acceptance // []) | length)  \(.slug // "-")  \(.text[0:80])"'; fi
+}
+
+cmd_show() {
+  require "$1"
+  all | jq -r --arg id "$1" 'select(.id == $id)
+    | def items(f): if (f // []) | length == 0 then "  (none)" else (f | map("  - " + .) | join("\n")) end;
+      "\(.id)  \(.status)  ticks \(.ticks)/\(.max_ticks)",
+      "text: \(.text)",
+      "slug: \(.slug // "-")  research_doc: \(.research_doc // "-")",
+      "risk: \(.risk // "-")",
+      "acceptance:", items(.acceptance),
+      "assumptions:", items(.assumptions),
+      "reason: \(.reason // "-")"'
+}
+
+cmd_intake() {
+  local id="$1"; shift; require "$id"
+  [ $# -gt 0 ] || die "intake needs --risk, --accept or --assume"
+  local risk="" acc='[]' asm='[]' set_acc=0 set_asm=0 item
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --risk) [ $# -ge 2 ] || die "--risk needs a value"; risk="$2"; shift 2
+        case "$risk" in fast|standard|deep) ;; *) die "risk '$risk' must be fast|standard|deep";; esac;;
+      --accept|--assume)
+        [ $# -ge 2 ] || die "$1 needs a value"; item="$2"
+        [ -n "$item" ] || die "$1 item is empty"
+        if [ "$1" = "--accept" ]; then
+          untrusted_ok "acceptance item" "$item" 200
+          acc=$(jq -c --arg x "$item" '. + [$x]' <<<"$acc"); set_acc=1
+        else
+          untrusted_ok "assumption" "$item" 200
+          asm=$(jq -c --arg x "$item" '. + [$x]' <<<"$asm"); set_asm=1
+        fi
+        shift 2;;
+      *) die "unknown intake flag $1 (--risk --accept --assume)";;
+    esac
+  done
+  [ "$(jq length <<<"$acc")" -le 20 ] || die "at most 20 acceptance items"
+  [ "$(jq length <<<"$asm")" -le 20 ] || die "at most 20 assumptions"
+  all | jq -e --arg id "$id" 'select(.id == $id) | .status != "done"' >/dev/null || die "$id is done; its intake is closed"
+  local body; body=$(all | jq -c --arg id "$id" --arg now "$(ISO)" --arg risk "$risk" \
+    --argjson acc "$acc" --argjson asm "$asm" --argjson sa "$set_acc" --argjson ss "$set_asm" '
+    if .id == $id then
+      (if $risk != "" then .risk = $risk else . end)
+      | (if $sa == 1 then .acceptance = $acc else . end)
+      | (if $ss == 1 then .assumptions = $asm else . end)
+      | .updated = $now
+    else . end')
+  write_all "$body"
+  all | jq -r --arg id "$id" 'select(.id == $id) | "\(.id) intake: risk \(.risk // "-"), \((.acceptance // []) | length) acceptance, \((.assumptions // []) | length) assumptions"'
 }
 
 cmd_get() { require "$1"; all | jq -c --arg id "$1" 'select(.id == $id)'; }
@@ -142,6 +203,8 @@ case "$sub" in
   add)  cmd_add "$@";;
   list) cmd_list "$@";;
   get)  [ $# -eq 1 ] || usage; cmd_get "$1";;
+  show) [ $# -eq 1 ] || usage; cmd_show "$1";;
+  intake) [ $# -ge 1 ] || usage; cmd_intake "$@";;
   next) cmd_next;;
   set)  [ $# -ge 2 ] || usage; cmd_set "$@";;
   tick) [ $# -eq 1 ] || usage; cmd_tick "$1";;
