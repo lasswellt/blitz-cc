@@ -8,6 +8,9 @@ Bump `.claude-plugin/plugin.json` (`version`, `description`) and `.claude-plugin
 
 ## [Unreleased]
 
+### Added
+- **`/blitz:site-audit <url>`, a read-only website audit** (slash-only). Collectors under `scripts/site-audit/` (Node with the preinstalled Playwright, no image libraries, no network installs) run behind one entry point, `scripts/site-audit.sh`, with exit codes 0, 2 usage, 3 tool missing and 4 gate failed. Every browser context aborts POST, PUT, PATCH and DELETE (or stubs them with `--stub-writes`), refuses WebSockets, service workers, downloads and analytics hosts, and never presses an unnamed control or one whose name matches the destructive pattern. `discover` alternates `crawl` and `sweep` until a round adds no page and no state (`state/rounds.jsonl`); `capture` shoots five widths in light and dark where the page supports dark; `probe`, `fingerprint`, `vitals` (Lighthouse only when local, CDP otherwise) and `seo` raise rows from `registry.json`; `sheet` builds contact sheets and `visual-drift.html`; `regression` writes a Playwright screenshot suite; `coverage --check` fails while a control lacks an outcome, a page lacks a capture, a finding lacks evidence or a gap lacks a reason. The plugin workflow `/blitz:site-audit-lenses` (`workflows/site-audit.js`) runs the vision, drift, responsive, accessibility, performance and SEO, conversion, brand and (with `--source`) source-trace lenses plus one agent per competitor, dedupes in plain JS (DUPLICATE, COINCIDENT, CLUSTER), runs one opus refuter per lens batch and a completeness critic that may re-run lenses twice. Deliverables land in `docs/audits/website/<host>/`. Contract: `scripts/site-audit/CONTRACT.md`; tests: `hooks/tests/site-audit*.bats` against a local fixture site and `workflows.bats`. `doctor` D-319 reports Playwright, Chromium, `axe-core` and `lighthouse` as INFO.
+
 ## [3.22.0] · 2026-12-12
 
 ### Added

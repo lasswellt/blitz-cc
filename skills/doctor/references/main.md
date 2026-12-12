@@ -56,6 +56,7 @@ Check catalog, migration field maps, the `/verify` seed, and the conflict-catalo
 | D-312 | `tasks.json`: `$schema` ≠ `blitz-tasks/1.0`; `status: done` without `passes ∧ last_verify.ok`; empty `verify[]` | FAIL | `tasks.sh set <plan> <id> status=open attempts=0` then `tasks.sh verify <plan> <id>`; re-add tasks with checks | no |
 | D-313 | `origin` ∉ `{plan, audit, check, learn, issue:<n>}` | WARN | note the old value, re-add through `tasks.sh add … --origin plan` | no |
 | D-318 | `CLAUDE_CODE_SUBAGENT_MODEL`, `CLAUDE_CODE_WORKFLOW_SUBAGENT_MODEL` or an `ANTHROPIC_DEFAULT_*_MODEL` pin, in the environment or `settings.json` `env` | INFO (5.5 family pin) / WARN (older-model pin, or any subagent-wide pin) | unset, or pin the family variable to its 5.5 id; then `/doctor prompt-audit` | no |
+| D-319 | `site-audit.sh doctor` exit code (no `--url`: tools only, nothing written); `node_modules/axe-core/axe.min.js`; `node_modules/.bin/lighthouse` | INFO | install Playwright and its Chromium in the project; add axe-core and Lighthouse as dev dependencies for full `/blitz:site-audit` coverage | no |
 
 Settings precedence for D-304…D-306: `.claude/settings.local.json` over `.claude/settings.json` over `~/.claude/settings.json`; the finding names the file the key would be added to (project `.claude/settings.json` by default, so the whole team inherits it).
 
@@ -370,3 +371,17 @@ done
 | Id | Check | Severity | Remediation |
 |---|---|---|---|
 | D-318 | No variable above pins a model | **INFO** when set to a 5.5 model; **WARN** when a family pin names an older model (e.g. `ANTHROPIC_DEFAULT_SONNET_MODEL=claude-sonnet-5`) or `CLAUDE_CODE_SUBAGENT_MODEL`/`CLAUDE_CODE_WORKFLOW_SUBAGENT_MODEL` is set at all | Blitz routes each agent to `haiku`/`sonnet`/`opus` with an explicit effort ([agents.reference.md](/_shared/agents.reference.md) §11); the aliases resolve to the 5.5 family. A subagent-wide pin flattens that routing (the critic stops running on opus, collectors stop running on haiku). Unset it, or pin a family variable to its 5.5 id. Then suggest Claude Code's `/doctor prompt-audit` (≥2.1.283), which flags CLAUDE.md, skill and agent text written for older models. |
+
+## D-319 site-audit prerequisites
+
+```bash
+# D-319: what /blitz:site-audit can use here (tools only; no --url, nothing written)
+rc=0; bash "${CLAUDE_PLUGIN_ROOT}/scripts/site-audit.sh" doctor </dev/null >/dev/null 2>&1 || rc=$?
+[ "$rc" -eq 0 ] && echo "D-319 ok playwright+chromium" || echo "D-319 missing playwright or chromium (exit $rc)"
+[ -f node_modules/axe-core/axe.min.js ] && echo "D-319 ok axe-core" || echo "D-319 missing axe-core"
+[ -x node_modules/.bin/lighthouse ] && echo "D-319 ok lighthouse" || echo "D-319 missing lighthouse"
+```
+
+| Id | Check | Severity | Remediation |
+|---|---|---|---|
+| D-319 | Playwright with Chromium resolves (project, global npm root or preinstalled; `PLAYWRIGHT_CHROMIUM_EXECUTABLE` honoured), and `axe-core` and `lighthouse` sit in the project's `node_modules` | **INFO** | Only `/blitz:site-audit` needs these, and it never installs anything. Without Playwright or Chromium the skill stops at its preflight; install `playwright` in the project and run its browser install. Without `axe-core` the accessibility report says `axe: not run` and the built-in probes still run; without `lighthouse` vitals are measured over CDP. |

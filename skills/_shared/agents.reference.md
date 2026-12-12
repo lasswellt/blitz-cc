@@ -214,7 +214,7 @@ Blitz manages no worktree lifecycle of its own. What the platform does:
 
 ### 7.1 Hard constraints
 
-1. Main thread only. A subagent cannot call `Workflow`. Only slash-invoked orchestrators (`build`, `check`, `audit`, `research`) dispatch through it; single-spawn skills do not.
+1. Main thread only. A subagent cannot call `Workflow`. Only slash-invoked orchestrators (`build`, `check`, `audit`, `research`, `site-audit`) dispatch through it; single-spawn skills do not.
 2. The script is sandboxed: no filesystem, no `Date.now()`, `Math.random()`, argless `new Date()`, `import()`, or Node API. It cannot touch `.cc-sessions/`, `tasks.json`, or `gate.json`.
 3. Spawned agents are not sandboxed: full Read/Write/Bash per their agent definition; they stub-and-append their own files exactly as under `Agent()`.
 4. Opt-in is satisfied by skill instructions: a SKILL.md that says "call Workflow" counts. First-trigger confirmation stays platform-controlled.
@@ -242,6 +242,7 @@ Files under `workflows/` at the plugin root, invoked as `/blitz:<meta.name>` wit
 | `workflows/build-wave.js` | `/blitz:build-wave` | `build` waves (`risk: deep` or the user's `--parallel`), one call per wave | `{ plan, wave, tasks:[{id, role, prompt}], replySchema }` |
 | `workflows/review-fanout.js` | `/blitz:review-fanout` | `check`, survey lenses at plan scope with `risk: deep` | `{ lenses:[{name, prompt}], sequential, criticPrompt, surveySchema, criticSchema }` |
 | `workflows/audit-sweep.js` | `/blitz:audit-sweep` | `audit`, every run (no plan risk; [loop.reference.md](loop.reference.md) §Risk paths) | `{ roster:[{name, prompt}], findingsSchema }` |
+| `workflows/site-audit.js` | `/blitz:site-audit-lenses` | `site-audit` Phase 3, once per audit after the collectors ran | `{ out, url, app, competitors:[url \| {name, url, reason}], source, findingSchema, lenses?, tool?, rubric? }`; returns `{ lenses, benchmark, deduped, verdicts, completeness }` |
 
 ### 7.4 Hybrid wrapper boundary
 

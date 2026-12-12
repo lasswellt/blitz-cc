@@ -7,7 +7,7 @@ load _helpers
 
 setup() { REPO_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"; }
 
-SLASH_ONLY="doc-gen dep-health perf-profile onboard ship migrate"
+SLASH_ONLY="doc-gen dep-health perf-profile onboard ship migrate site-audit"
 
 fm() { awk 'NR==1 && $0=="---"{f=1; next} f && $0=="---"{exit} f' "$REPO_ROOT/skills/$1/SKILL.md"; }
 
@@ -15,7 +15,7 @@ fm() { awk 'NR==1 && $0=="---"{f=1; next} f && $0=="---"{exit} f' "$REPO_ROOT/sk
   for s in $SLASH_ONLY; do
     fm "$s" | grep -qx 'disable-model-invocation: true' || { echo "$s is model-invocable"; return 1; }
   done
-  for s in doc-gen dep-health perf-profile onboard ship; do
+  for s in doc-gen dep-health perf-profile onboard ship site-audit; do
     fm "$s" | grep -q '^description: .*Slash-only' || { echo "$s description lacks Slash-only"; return 1; }
   done
 }
