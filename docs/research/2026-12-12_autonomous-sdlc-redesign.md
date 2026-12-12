@@ -38,8 +38,8 @@ Do not rebuild blitz around Workflows or agent teams. Verification refuted the c
 | Agents: critic (opus, 31KB), dev, test-writer, research-critic, design-critic (sonnet) | 5 agents | RETAIN. research-critic and design-critic were CONSOLIDATE candidates; measured and kept separate (§8 item 10) | The critic already has modes. Merge only if evals show no loss. A merge would widen the reject critic's tools, so it was declined |
 | Skills | 21 total, 19 model-invocable; 14 bodies are 13.5–15KB, right at the cap; listing descriptions about 6.5KB in all | ENHANCE | After compaction only 5 skills of 5K tokens fit the 25K re-attach budget. Make rarely auto-invoked skills slash-only (`doc-gen`, `dep-health`, `perf-profile`, `onboard`) |
 | `skills/_shared/*` (about 330KB) | protocols plus references | RETAIN | Already progressive. The rule that the registry is queried with `jq`, never read whole, is policy only; enforce it with a Read guard on `check-registry.json` |
-| `workflows/` (build-wave, review-fanout, audit-sweep) | fan-out scripts | RETAIN, gated by path | Fan-out multiplies tokens (multi-agent work costs about 15 times a chat, a single agent about 4 times). Use it only on the deep path |
-| `learn` | 4.9KB body | ENHANCE | No feedback from check outcomes into planning defaults yet |
+| `workflows/` (build-wave, review-fanout, audit-sweep) | fan-out scripts | RETAIN, gated by path | Fan-out multiplies tokens (multi-agent work costs about 15 times a chat, a single agent about 4 times). Use it only on the deep path (shipped as `tasks.sh fanout`, §8 item 14) |
+| `learn` | 4.9KB body | ENHANCE | Feedback from check outcomes into planning defaults shipped as `plan-defaults.sh` (§8 item 13) |
 | `.lsp.json` | TypeScript and Python only | ENHANCE | Add servers per `detect-stack` (Go, Rust, Java) and use LSP references in the reuse gate |
 | `ship` (slash-only) | human release | RETAIN | Deliberate: a scheduled fire cannot release anything |
 
@@ -67,16 +67,16 @@ The version floor is below several cited features: the Manual default (2.1.302),
 
 | Stage | blitz today | Gap → change |
 |---|---|---|
-| INTAKE | `goals.sh add`, `next --goal` | No risk class or acceptance criteria at intake → research writes `risk`, `acceptance[]`, `assumptions[]` to the goal record |
+| INTAKE | `goals.sh add`, `next --goal` | No risk class or acceptance criteria at intake → research writes `risk`, `acceptance[]`, `assumptions[]` to the goal record (shipped, §8 item 11) |
 | DISCOVER | `detect-stack.sh`, `onboard`, LSP (TS/Py) | Rediscovery every run → cache by content (key = `git rev-parse HEAD:<path>` tree hash plus tool versions) in `.cc-sessions/index/` |
-| RESEARCH | `research` + research-critic | Fine. Skip when discovery answers the question (fast path) |
+| RESEARCH | `research` + research-critic | Fine. Skip when discovery answers the question (fast path; shipped, §8 item 12) |
 | ARCHITECT + PLAN | `plan` | No reuse evidence → §4 reuse gate |
 | VALIDATE PLAN | `plan --review` | REJECT → escalate. Change to at most 2 remediate rounds, then escalate |
 | BUILD | `build`, dev, build-wave | Escalate on failure (§6) |
 | VERIFY | `tasks.sh verify`, holdout | Test-tamper guard (§5) |
 | REVIEW, REMEDIATE | `check` filing → build, fingerprints, round cap | Critic only on deep path, or when deterministic gates disagree |
 | INTEGRATE, RELEASE | `ship` (human) | Unchanged by design |
-| LEARN | `learn` | Feed recurring fingerprints and escalation reasons into plan defaults |
+| LEARN | `learn` | Feed recurring fingerprints and escalation reasons into plan defaults (shipped, §8 item 13) |
 
 ## 4. Reuse gate and duplication
 
@@ -166,6 +166,10 @@ Each row is optional through `toolchain.sh` and ratcheted against a baseline the
 | 8 | 3.21 ✅ | Slash-only `doc-gen`, `dep-health`, `perf-profile`, `onboard`; Read guard on `check-registry.json` in `tasks-guard.sh` | skill frontmatter, `tasks-guard.sh` |
 | 9 | 3.21 ✅ | Content-keyed stack-profile cache (`.cc-sessions/index/`); LSP servers for Java, Ruby, C#, PHP, Swift | `detect-stack.sh`, `.lsp.json` |
 | 10 | measured, not merged | Merge research-critic and design-critic into critic modes, if evals hold. Declined: each needs a tool the reject critic must not carry (see below) | `evals/research-critic-*`, `evals/design-critic-defect`, `agents.reference.md` §11.1 |
+| 11 | Unreleased ✅ | Goal intake (`goals.sh intake`: risk, acceptance, assumptions); `plan --goal` maps each criterion to an Outcome | `scripts/goals.sh`, `skills/research/*`, `skills/plan/*`, `agents/critic.md` |
+| 12 | Unreleased ✅ | Research fast path (`goals.sh fastpath`): a concrete, low-risk goal goes straight to `plan --goal` | `scripts/goals.sh`, `scripts/next-state.sh`, `skills/next/*` |
+| 13 | Unreleased ✅ | Plan defaults from check outcomes (`plan-defaults.sh`): recurring rules and escalations floor a new plan's risk and checks | `scripts/plan-defaults.sh`, `skills/learn/*`, `skills/plan/*`, `scripts/tasks.sh` |
+| 14 | Unreleased ✅ | Fan-out on the deep path only (`tasks.sh fanout`): waves on `risk: deep` or `--parallel` | `scripts/tasks.sh`, `skills/build/*` |
 
 Each item: bats coverage, an eval in `evals/` where behaviour changes, `ci-local.sh` green.
 

@@ -88,7 +88,7 @@ flowchart LR
   C -- critic LGTM --> S[/blitz:ship/]
   C -- FAIL / CONDITIONAL: findings filed as tasks --> B
   G[(goals.jsonl)] -. queued goal .-> N
-  N[/blitz:next --loop/] -. research, then plan --review .-> R
+  N[/blitz:next --loop/] -. research (skipped on the fast path), then plan --review .-> R
   N -. one task per tick .-> B
   N -. all tasks done .-> C
   S --> L[/blitz:learn/] -. docs/solutions .-> P
@@ -117,7 +117,7 @@ Everything else (`audit`, `refactor`, `migrate`, `test-gen`, `doc-gen`, `dep-hea
 | 2 | an `in_progress` task, or an `open` task whose dependencies are `done` | dispatch `build` |
 | 3 | every task `done`, check report stale | dispatch `check`; a FAIL or CONDITIONAL files its findings as tasks, so the next tick is row 2 |
 | 4 | check report PASS and fresh | mark done, run `learn`, archive, print `Ready: /blitz:ship` |
-| 5 | nothing open | the next step of a queued goal (research, or `plan --autonomous --review`, which goes active only on plan-review LGTM), else `LOOP_DONE` |
+| 5 | nothing open | the next step of a queued goal (research, or straight to `plan --autonomous --goal <id> --review` for a `--fast` goal that discovery already answers; the plan goes active only on plan-review LGTM), else `LOOP_DONE` |
 
 Row 4 stops at the ready line on purpose: `ship` is slash-only, so a scheduled fire cannot release anything. Run the loop under `/loop`, a cloud Routine, or `scripts/loop-run.sh` (one `claude -p` per tick with `--permission-mode auto --permission-prompts none`, a per-tick budget, a structured tick result and an optional `--total-budget`; it stops if a tick ran without blitz's hooks, as `--bare` would); `doctor --loop-md` writes the `.claude/loop.md` that makes a bare `/loop` do this. Blitz pre-approves only its own scripts and scoped writes, so an unattended loop needs auto mode or allow rules for your project's commands ([SECURITY.md §Running unattended](SECURITY.md#running-unattended)).
 
