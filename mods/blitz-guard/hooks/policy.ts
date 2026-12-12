@@ -72,7 +72,8 @@ const MUTATING: { rx: RegExp; what: string }[] = [
 ]
 
 // Checked on the raw command: the script path is usually quoted ("${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh").
-const PLAN_WRITE = /\btasks\.sh"?\s+(init|add|set)\b/
+// `holdout <plan> --run` only runs the checks; every other holdout form writes holdout.json.
+const PLAN_WRITE = /\btasks\.sh"?\s+(init|add|set|add-verify|reset-verify|drop|holdout(?!\s+\S+\s+--run\b))\b/
 
 // Shell that runs code the text does not show: these are refused in a critic
 // rather than guessed at.
@@ -126,7 +127,7 @@ export function readOnlyVerdict(agentType: string | undefined, tool: string, inp
 /** Why a shell command writes, or undefined. Recurses into `sh -c` payloads (depth-capped). */
 function shellWrite(raw: string, depth: number): string | undefined {
   if (depth > 3) return 'shell nested too deep to check'
-  if (PLAN_WRITE.test(raw)) return 'this command is a plan-state write (only `tasks.sh verify` is allowed)'
+  if (PLAN_WRITE.test(raw)) return 'this command is a plan-state write (only `tasks.sh verify` and `holdout <plan> --run` are allowed)'
   if (INLINE_CODE.test(raw) && INLINE_WRITE.test(raw)) return 'an inline interpreter script writes or deletes files'
   for (const m of raw.matchAll(SHELL_C)) {
     const inner = shellWrite((m[1] ?? m[2] ?? '').replace(/\\(["\\$`])/g, '$1'), depth + 1)

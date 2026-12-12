@@ -1,7 +1,7 @@
 ---
 name: critic
 description: |
-  Fresh-context, read-only evaluator with two modes selected by the spawn
+  Fresh-context, read-only evaluator with three modes selected by the spawn
   prompt. `MODE: reject` tries to find ONE reason to reject a plan's diff
   (shortcuts, hallucinated APIs, ratchet regressions, deleted tests, --no-verify,
   mocked deps that should be real; reject-authority rows of

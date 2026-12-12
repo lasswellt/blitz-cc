@@ -102,7 +102,7 @@ flowchart LR
 | `check` | typecheck, lint, tests, build, registry detectors, test-impact analysis, anti-mock, `tasks.sh verify` per task, a critic survey and then the adversarial gate; `--fix`, `--comment`, `--only security` | `check-report.md` |
 | `next` | deterministic observation via `scripts/next-state.sh`, one row, one dispatch; `--loop` is headless-safe | commits carrying a `Task:` trailer |
 | `ship` | slash-only, pinned model: gates, version, changelog, tag, archive, then `learn` | release commit, `docs/plans/archive/` |
-| `learn` | mines rulings, check reports and `Task:` commits into reusable solutions | `docs/solutions/<slug>.md` |
+| `learn` | mines rulings, check reports and `Task:` commits into reusable solutions, and rebuilds the plan defaults `plan` and `tasks.sh risk` apply | `docs/solutions/<slug>.md`, `docs/solutions/plan-defaults.json` |
 
 Everything else (`audit`, `refactor`, `migrate`, `test-gen`, `doc-gen`, `dep-health`, `perf-profile`, `browse`, `ui-build`, `ui-audit`, `onboard`, `sessions`, `todo`, `doctor`) is generated from frontmatter into [`docs/CATALOG.md`](docs/CATALOG.md), which is the only inventory that cannot drift. `migrate`, `doc-gen`, `dep-health`, `perf-profile` and `onboard` are slash-only like `ship`: you type them, and their descriptions stay out of every turn's context.
 
