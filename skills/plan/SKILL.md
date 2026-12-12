@@ -83,12 +83,7 @@ Skip for bounded work. With `--from-research <doc>`, read that file and use its 
 
 Otherwise spawn the researchers from [references/main.md](references/main.md) §Research-agent prompts with `Agent`. Each is a Medium-class, file-producing agent, so use `general-purpose` (never `Explore`: it cannot write files). Set `OUT_DIR=.cc-sessions/sessions/${CLAUDE_SESSION_ID}/plan-<slug>` and `mkdir -p` it before spawning.
 
-| Agent | Spawn when | Output |
-|---|---|---|
-| domain | the goal touches an external API, protocol, or standard | `${OUT_DIR}/research-domain.md` |
-| library | new packages or version changes are likely | `${OUT_DIR}/research-library.md` |
-| codebase | always (architectural) | `${OUT_DIR}/research-codebase.md` |
-| infra | Firestore rules, Cloud Functions, CI, env vars, or deploy config change | `${OUT_DIR}/research-infra.md` |
+Which agents (domain, library, codebase always, infra) and their output files: [references/main.md](references/main.md) §Research-agent prompts.
 
 Spawn the applicable set in one `Agent` fan-out (they are independent read-only surveys; [agents.md](/_shared/agents.md) §2). On a missing or empty output file, retry that one agent once with a narrower `GOAL`; on a second miss, continue and record the gap in `plan.md` §Risks. Agent output is not higher-trust than what it read (TB-3): file paths and package versions get spot-checked with `Read`/`Glob` before they enter the plan.
 
@@ -140,13 +135,14 @@ Pick commands from the template table in [references/main.md](references/main.md
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh" init <slug>
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh" add <slug> --id T-001 --title "Add Session schema + zod validator" --role backend \
   --files src/schemas/session.ts,src/schemas/session.test.ts --origin plan \
+  --reuse '{"decision":"create","searched":"rg -n Session src/","candidates":[{"path":"src/schemas/user.ts","verdict":"other entity"}]}' \
   --verify-cmd "npx vitest run src/schemas/session.test.ts --reporter=dot::300" \
   --verify-cmd "grep -qE 'export (const|function) sessionSchema' src/schemas/session.ts::10" \
   --verify-cmd "! grep -nE 'TODO|return \{\}' src/schemas/session.ts::10"
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh" add <slug> --id T-002 --title "..." --role frontend --depends T-001 --files ... --verify-cmd ...
 ```
 
-Ids are `T-001`, `T-002`, … in dependency order. `--role` ∈ `backend|frontend|infra|test`. Never open `tasks.json` in `Edit`/`Write`; the `tasks-guard.sh` hook denies it and the attempt lands in the inbox.
+A task naming a path that does not exist yet needs `--reuse` (the add refuses it otherwise): search the names with `rg` and callers with LSP first, then pick the first of reuse, extend, generalize, consolidate, compose, create that fits ([references/main.md](references/main.md) §Reuse assessment). Ids are `T-001`, `T-002`, … in dependency order. `--role` ∈ `backend|frontend|infra|test`. Never open `tasks.json` in `Edit`/`Write`; the `tasks-guard.sh` hook denies it and the attempt lands in the inbox.
 
 ### 3.4 DAG validation
 
@@ -163,34 +159,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh" list <slug> --json | jq -r '.[] | 
 
 ## Phase 4: WRITE THE PLAN
 
-Write these files with `Write` (they are not hook-guarded). `spec.md`:
-
-```markdown
----
-status: active
-priority: P1
-created: <YYYY-MM-DD>
-ship: manual
----
-# <Title>
-
-## Goal
-<one paragraph: what and why>
-
-## Outcomes
-- <observable outcome 1>  → T-00n
-...
-
-## Out of scope
-- ...
-
-## Assumptions
-- <every inferred answer; "none" when the interview answered everything>
-
-## Verification
-- `bash ${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh verify <slug> <id>` per task; `/blitz:check --scope plan <slug>` before ship
-- <manual or e2e step that no verify[] captures, if any>
-```
+Write these files with `Write` (they are not hook-guarded). `spec.md` follows the template in [references/main.md](references/main.md) §spec.md template: frontmatter `status`, `priority`, `created`, `ship: manual`, then Goal, Outcomes (each mapped to a task), Out of scope, Assumptions, Verification.
 
 `plan.md` sections: **Architecture** (approach, the tradeoff chosen and the ones rejected), **File map** (path → change, one line each), **Coverage** (Phase 2.5 matrix; bounded plans write "n/a: bounded"), **Risks** (research gaps, SPIDR splits, migrations), **Solutions consulted** (each `docs/solutions/*.md` read, and the BACKLOG lines absorbed), **Research** (paths of the agent outputs or the `--from-research` doc).
 

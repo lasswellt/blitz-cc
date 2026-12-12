@@ -82,6 +82,8 @@ Input: every `sprints/sprint-N/stories/*.md` whose frontmatter `status` is not `
 | `done`, `epic`, `points`, `research_refs`, `github_issue` | `notes` | one line each, so nothing is lost; `github_issue: N` also sets `--origin issue:N` |
 | everything else | dropped | `registry_entries`, `design_quality`, `source_finding`, `carry_forward` |
 
+Reuse gate: a story whose files do not exist yet is migrated with `--reuse '{"decision":"create","searched":"migrated from <story file>"}'`; the original story did its own design work, and the next plan-review judges it.
+
 Non-test rule: `tasks.sh add` refuses a `verify[]` made only of test runners. When the story's `verify` and `acceptance_checks` yield nothing else, derive one check from the title: take the first word of the title longer than 3 chars that is not in `{create, add, update, implement, fix, remove}` as `<kw>`, and add `--verify-cmd "grep -cE '<kw>' <first file> | awk '\$1>=1'::10"`. When there is no file to grep, pass `--test-only-ok` and write `notes: "v2 story had test-only verification; add a structural check"`.
 
 `spec.md` for the plan:

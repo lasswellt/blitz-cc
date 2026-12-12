@@ -8,6 +8,10 @@
 #                   [--files a,b] [--depends T-000,T-002] [--origin plan|audit|check|learn|issue:N]
 #                   --verify-cmd "cmd"[::timeout] (repeatable) [--test-only-ok] [--notes "..."]
 #                   [--fingerprint <hex>]   check findings: a fingerprint already in the plan exits 4
+#                   [--reuse '<json>']      required for origin plan|issue:N when a --files path does not
+#                                           exist yet: {decision: reuse|extend|generalize|consolidate|
+#                                           compose|create, candidates:[{path,symbol?,verdict}], searched?}
+#                                           (create needs candidates or searched; loop.reference.md §Reuse)
 #   tasks.sh set    <plan> <id> key=value ...   keys: status blocked_reason notes role title attempts (N or +1)
 #                                               depends_on (T-001,T-003; empty clears; unknown id, self, cycle rejected)
 #   tasks.sh add-verify <plan> <id> 'cmd[::timeout]' ...   append verify entries; resets passes/last_verify,
@@ -117,16 +121,48 @@ verify_entries_json() {
   printf '%s' "$vjson"
 }
 
+# Reuse-first gate (research 2026-12-12 §4): a planned task that creates a path must
+# record what existing code it evaluated. Fix tasks (check, audit, learn) are exempt;
+# they repair what exists. The critic's plan-review pr-07/pr-08 judge the content.
+check_reuse() {
+  local origin="$1" files="$2" reuse="$3" root p missing=""
+  if [ -n "$reuse" ]; then
+    printf '%s' "$reuse" | jq -e 'type == "object"' >/dev/null 2>&1 || die "--reuse must be a JSON object"
+    local err; err=$(printf '%s' "$reuse" | jq -r '
+      if (.decision | IN("reuse","extend","generalize","consolidate","compose","create") | not)
+        then "decision must be reuse|extend|generalize|consolidate|compose|create"
+      elif (.candidates // [] | type) != "array" then "candidates must be an array"
+      elif any(.candidates[]?; (type != "object") or ((.path // "") == "") or ((.verdict // "") == "") or ((.verdict | tostring | length) > 200))
+        then "every candidate needs path and verdict (<=200 chars)"
+      elif .decision == "create" and ((.candidates // []) | length) == 0 and ((.searched // "") | tostring | length) == 0
+        then "decision create needs candidates[] or searched: name what was evaluated"
+      elif .decision != "create" and ((.candidates // []) | length) == 0
+        then "decision \(.decision) needs the candidate it reuses in candidates[]"
+      else empty end')
+    [ -z "$err" ] || die "--reuse: $err"
+    return 0
+  fi
+  case "$origin" in plan|issue:*) ;; *) return 0;; esac
+  [ -n "$files" ] || return 0
+  root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+  local IFS=,
+  for p in $files; do
+    [ -n "$p" ] || continue
+    [ -e "$root/$p" ] || missing="$missing $p"
+  done
+  [ -z "$missing" ] || die "add creates$missing: pass --reuse '{\"decision\":…,\"candidates\":[…]}' naming the existing code evaluated (reuse-first gate)"
+}
+
 cmd_add() {
   local plan="$1"; shift
-  local id="" title="" role="backend" files="" depends="" origin="plan" notes="" test_only_ok=0 fp=""
+  local id="" title="" role="backend" files="" depends="" origin="plan" notes="" test_only_ok=0 fp="" reuse=""
   local -a verify=()
   while [ $# -gt 0 ]; do
     case "$1" in
       --id) id="$2"; shift 2;; --title) title="$2"; shift 2;; --role) role="$2"; shift 2;;
       --files) files="$2"; shift 2;; --depends) depends="$2"; shift 2;; --origin) origin="$2"; shift 2;;
       --notes) notes="$2"; shift 2;; --verify-cmd) verify+=("$2"); shift 2;; --test-only-ok) test_only_ok=1; shift;;
-      --fingerprint) fp="$2"; shift 2;;
+      --fingerprint) fp="$2"; shift 2;; --reuse) reuse="$2"; shift 2;;
       *) die "unknown flag $1";;
     esac
   done
@@ -140,6 +176,7 @@ cmd_add() {
     for v in "${verify[@]}"; do printf '%s' "${v%%::*}" | grep -qEi "$TEST_RUNNER_RX" || non_test=1; done
     [ "$non_test" -eq 1 ] || die "all verify commands are test runners; add a non-test check (grep/shell/e2e) or pass --test-only-ok (tests alone get gamed; see quality.md)"
   fi
+  check_reuse "$origin" "$files" "$reuse"
   local f; f=$(cmd_init "$plan")
   if jq -e --arg id "$id" '.tasks[] | select(.id == $id)' "$f" >/dev/null; then die "task $id already exists in $plan"; fi
   # check files its advisories as tasks; building them triggers a re-check, and the
@@ -167,13 +204,15 @@ cmd_add() {
   local vjson; vjson=$(verify_entries_json "${verify[@]}")
   local task
   task=$(jq -nc --arg id "$id" --arg title "$title" --arg role "$role" --arg files "$files" --arg dep "$depends" \
-    --arg origin "$origin" --arg notes "$notes" --arg fp "$fp" --argjson verify "$vjson" '
+    --arg origin "$origin" --arg notes "$notes" --arg fp "$fp" --argjson verify "$vjson" \
+    --argjson reuse "${reuse:-null}" '
     {id:$id, title:$title, role:$role,
      files: (if $files == "" then [] else ($files | split(",") | map(select(length>0))) end),
      depends_on: (if $dep == "" then [] else ($dep | split(",") | map(select(length>0))) end),
      verify:$verify, passes:false, status:"open", blocked_reason:null, attempts:0,
      last_verify:null, origin:$origin, notes:$notes}
-    + (if $fp == "" then {} else {fingerprint:$fp} end)')
+    + (if $fp == "" then {} else {fingerprint:$fp} end)
+    + (if $reuse == null then {} else {reuse:$reuse} end)')
   atomic_write "$f" "$(jq --argjson t "$task" '.tasks += [$t]' "$f" | bump)"
   echo "added $id to $plan"
 }

@@ -378,6 +378,8 @@ Runs once, after `plan` writes `spec.md`, `plan.md` and `tasks.json` and before 
 | `pr-04` | the plan contradicts or ignores the research `## Recommendation` without an `## Assumptions` line saying why |
 | `pr-05` | `depends_on` leaves a task that consumes another's output without depending on it, or `files[]` overlap between tasks marked parallel-safe |
 | `pr-06` | a task's `verify[]` would pass on the repository as it is now (run it `--dry` mentally against the current tree; when cheap and read-only, run it): it proves nothing about the change |
+| `pr-07` | a task whose `files[]` names a path that does not exist yet has no `reuse`, or has `decision: create` while your own `rg`/LSP search for the concept finds code that already does it (name the path and symbol), or `searched` only looks for the new file's own name |
+| `pr-08` | a `reuse.candidates[]` entry is dismissed without a concrete reason, or a candidate the task marks rejected already satisfies the need; also a plan that consolidates code which only looks alike (same syntax, different reasons to change) |
 
 Advisory only (`authority: "advisory"`): sizing, naming, task granularity, nice-to-have outcomes.
 

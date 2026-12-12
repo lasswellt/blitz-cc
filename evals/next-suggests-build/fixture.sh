@@ -29,6 +29,7 @@ if [ -x "$TASKS_SH" ]; then
   bash "$TASKS_SH" init demo
   bash "$TASKS_SH" add demo --id T-001 --title "GET /health handler" --role backend \
     --files src/health.ts --origin plan \
+    --reuse '{"decision":"create","searched":"rg -n health src/"}' \
     --verify-cmd "test -f src/health.ts::10" \
     --verify-cmd "grep -q 'export function health' src/health.ts::10"
 else

@@ -15,6 +15,7 @@ How blitz decides that work is done, what `check` runs, and what can flip a verd
 | `tasks.sh verify <plan> <id>` runs every `verify[].cmd` under its `timeout`, writes `passes` and `last_verify {ts, ok, failed, tail, runs[]}` (200-char evidence tail; one `runs[]` entry per command that ran) | the only path to `passes: true` |
 | `status: done ⇒ passes ∧ last_verify.ok` | `tasks.sh set … status=done` refuses otherwise; `startup-validate.sh` flags a violating row |
 | `verify[]` non-empty; behavior tasks carry ≥1 non-test check | `plan` rejects the task; `tasks.sh add` refuses a task with no `--verify-cmd` and, without `--test-only-ok`, one whose only checks are test runs |
+| A planned task that creates a path records the existing code it evaluated (`reuse`: reuse, extend, generalize, consolidate, compose or create) | `tasks.sh add` refuses it without `--reuse`; critic plan-review pr-07/pr-08 judge it ([loop.reference.md](/_shared/loop.reference.md) §Reuse-first gate) |
 | Dev agents never edit `tasks.json` or `progress.md` | never-edit list in [agents.md](/_shared/agents.md); `build` writes both at task boundaries on the main branch |
 | A plan reaches PASS only after `critic --mode reject` returns `LGTM` on the diff | `check` Phase 4.3; fresh context, no Write/Edit, `omitClaudeMd: true` |
 | Stop is gated on tsc + selected tests while `gate.json` is armed | `hooks/scripts/stop-gate.sh`, contract in [loop.reference.md](/_shared/loop.reference.md) §Stop gate |

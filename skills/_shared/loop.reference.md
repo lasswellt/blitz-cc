@@ -37,6 +37,17 @@ Ruling: blocked circuit-breaker; three attempts failed on the same assertion and
 
 ---
 
+## Reuse-first gate
+
+A task with `origin: plan` or `issue:N` whose `--files` names a path that does not exist yet carries `reuse`, or `tasks.sh add` refuses it (exit 2). Fix tasks (`check`, `audit`, `learn`) are exempt.
+
+```json
+"reuse": {"decision": "extend", "searched": "rg -n 'formatDate|fmtDate' src/",
+          "candidates": [{"path": "src/utils/date.ts", "symbol": "formatDate", "verdict": "extend with a locale option"}]}
+```
+
+`decision` is the first of reuse → extend → generalize → consolidate → compose → create that fits. `create` needs `candidates[]` or `searched`; every other decision names its candidate. Each `verdict` (≤200 chars) says why that candidate was taken or rejected. The planner searches names with `rg` and callers with LSP references where a server is configured; the plan-review critic re-searches and rejects an unjustified `create` (pr-07) or a candidate dismissed without a reason (pr-08). Existing duplication found along the way is debt for a later plan, not scope for this one. Research: [2026-12-12_autonomous-sdlc-redesign.md](../../docs/research/2026-12-12_autonomous-sdlc-redesign.md) §4.
+
 ## Structural rules: detail
 
 | Rule | Enforced by |

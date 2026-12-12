@@ -35,6 +35,7 @@ teardown() { teardown_fake_repo; }
 }
 
 @test "add stores verify commands with timeouts and defaults" {
+  touch a.ts b.ts
   bash "$TASKS" add demo --id T-001 --title "first" --files a.ts,b.ts --verify-cmd "true::30" --verify-cmd "! grep -q TODO a.ts"
   [ "$(jq -r '.tasks[0].verify[0].timeout' "$BLITZ_PLANS_DIR/demo/tasks.json")" = "30" ]
   [ "$(jq -r '.tasks[0].verify[1].timeout' "$BLITZ_PLANS_DIR/demo/tasks.json")" = "120" ]
@@ -248,6 +249,7 @@ teardown() { teardown_fake_repo; }
 # --- selective post-merge re-verify -----------------------------------------
 
 @test "verify --changed re-verifies only tasks whose files the paths touch" {
+  mkdir -p src py docs; touch src/a.rs py/b.py docs/c.md
   bash "$TASKS" add demo --id T-001 --title a --files src/a.rs --verify-cmd 'true' --origin plan >/dev/null
   bash "$TASKS" add demo --id T-002 --title b --files py/b.py --verify-cmd 'true' --origin plan >/dev/null
   bash "$TASKS" add demo --id T-003 --title c --files docs/c.md --verify-cmd 'true' --origin plan >/dev/null
@@ -259,6 +261,7 @@ teardown() { teardown_fake_repo; }
 }
 
 @test "verify --changed catches a break that survived a clean merge" {
+  mkdir -p src; touch src/a.rs
   bash "$TASKS" add demo --id T-001 --title a --files src/a.rs \
     --verify-cmd 'test -f ok.flag' --origin plan >/dev/null
   touch ok.flag
@@ -274,6 +277,7 @@ teardown() { teardown_fake_repo; }
 }
 
 @test "verify --changed matches by directory prefix in both directions" {
+  mkdir -p src/api
   bash "$TASKS" add demo --id T-001 --title a --files src/api --verify-cmd 'true' --origin plan >/dev/null
   bash "$TASKS" verify demo T-001 >/dev/null
   run bash "$TASKS" verify demo --changed src/api/handler.rs
@@ -281,6 +285,7 @@ teardown() { teardown_fake_repo; }
 }
 
 @test "verify --changed is a no-op when no done task owns the paths" {
+  mkdir -p src; touch src/a.rs
   bash "$TASKS" add demo --id T-001 --title a --files src/a.rs --verify-cmd 'true' --origin plan >/dev/null
   bash "$TASKS" verify demo T-001 >/dev/null
   run bash "$TASKS" verify demo --changed unrelated/x.txt
@@ -493,4 +498,34 @@ seed_dep_plan() {
 @test "holdout refuses a missing plan" {
   run bash "$TASKS" holdout nope 'true'
   [ "$status" -eq 3 ]
+}
+
+# --- reuse-first gate -------------------------------------------------------
+
+@test "add refuses a planned task that creates a path without --reuse" {
+  run bash "$TASKS" add demo --id T-001 --title a --files src/new.ts --verify-cmd 'grep -q x src/new.ts'
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"reuse-first gate"* ]]
+}
+
+@test "add accepts existing paths and fix-task origins without --reuse" {
+  mkdir -p src; touch src/old.ts
+  run bash "$TASKS" add demo --id T-001 --title a --files src/old.ts --verify-cmd 'grep -q x src/old.ts'
+  [ "$status" -eq 0 ]
+  run bash "$TASKS" add demo --id T-002 --title b --files src/new.ts --origin check --verify-cmd 'grep -q x src/new.ts'
+  [ "$status" -eq 0 ]
+}
+
+@test "add validates --reuse and stores it on the task" {
+  run bash "$TASKS" add demo --id T-001 --title a --files src/new.ts --verify-cmd 'grep -q x src/new.ts' --reuse '{"decision":"create"}'
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"candidates[] or searched"* ]]
+  run bash "$TASKS" add demo --id T-001 --title a --files src/new.ts --verify-cmd 'grep -q x src/new.ts' --reuse '{"decision":"extend"}'
+  [ "$status" -eq 2 ]
+  run bash "$TASKS" add demo --id T-001 --title a --files src/new.ts --verify-cmd 'grep -q x src/new.ts' --reuse '{"decision":"copy"}'
+  [ "$status" -eq 2 ]
+  run bash "$TASKS" add demo --id T-001 --title a --files src/new.ts --verify-cmd 'grep -q x src/new.ts' \
+    --reuse '{"decision":"extend","candidates":[{"path":"src/old.ts","symbol":"fmt","verdict":"extend with an options arg"}]}'
+  [ "$status" -eq 0 ]
+  [ "$(jq -r '.tasks[0].reuse.candidates[0].symbol' "$BLITZ_PLANS_DIR/demo/tasks.json")" = "fmt" ]
 }

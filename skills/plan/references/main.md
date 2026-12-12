@@ -8,6 +8,13 @@ Variables the main thread substitutes before spawning: `${SLUG}`, `${GOAL}` (the
 
 ## Research-agent prompts
 
+| Agent | Spawn when | Output |
+|---|---|---|
+| domain | the goal touches an external API, protocol, or standard | `${OUT_DIR}/research-domain.md` |
+| library | new packages or version changes are likely | `${OUT_DIR}/research-library.md` |
+| codebase | always (architectural) | `${OUT_DIR}/research-codebase.md` |
+| infra | Firestore rules, Cloud Functions, CI, env vars, or deploy config change | `${OUT_DIR}/research-infra.md` |
+
 **Workload class for every plan researcher: Medium** ([agents.reference.md](/_shared/agents.reference.md) §3.3). Every prompt below opens with this block:
 
 ```
@@ -215,7 +222,48 @@ Every `--verify-cmd` takes the form `"<cmd>::<timeout-seconds>"`. Substitute rea
 
 ---
 
+## Reuse assessment
+
+Run before every `tasks.sh add` that names a path not yet in the tree. The gate is mechanical (`add` refuses without `--reuse`); the assessment is the planner's job and the plan-review critic re-checks it (pr-07, pr-08).
+
+1. List what the task must provide: the exported symbols, routes, schemas, components or helpers.
+2. Search for each: `rg -n '<name>|<synonym>' <src dirs>` on names and nouns, `rg -l '<import path fragment>'` for modules, and LSP `references`/`workspaceSymbol` where `.lsp.json` covers the language. Read the top hits, not just their names.
+3. For each candidate, write one `verdict` (≤200 chars): what it already does, and why it is or is not the home for this work.
+4. Pick the first decision that fits: `reuse` (call it unchanged), `extend` (add to it), `generalize` (lift shared behavior out of two or more call sites), `consolidate` (merge overlapping implementations into one), `compose` (combine existing pieces), `create` (none of these). `extend`, `generalize` and `consolidate` keep the candidate's existing callers working; when a consolidation moves callers, list them in `--files`.
+5. Never consolidate code that only looks alike; same syntax with different reasons to change stays separate. Never create a shared helper for a single caller.
+
+`create` with an empty `candidates[]` is allowed only when `searched` shows a real search for the concept (not just the new file's name). Duplication found that this plan does not need to touch goes under `plan.md` §Risks as debt, not into a task.
+
 ## Moved from SKILL.md (body size)
+
+### spec.md template
+
+```markdown
+---
+status: active
+priority: P1
+created: <YYYY-MM-DD>
+ship: manual
+---
+# <Title>
+
+## Goal
+<one paragraph: what and why>
+
+## Outcomes
+- <observable outcome 1>  → T-00n
+...
+
+## Out of scope
+- ...
+
+## Assumptions
+- <every inferred answer; "none" when the interview answered everything>
+
+## Verification
+- `bash ${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh verify <slug> <id>` per task; `/blitz:check --scope plan <slug>` before ship
+- <manual or e2e step that no verify[] captures, if any>
+```
 
 Detail moved out of the skill body so it stays under the compaction re-attach cap (the platform keeps only the first 5,000 tokens of a re-attached skill). Behaviour is unchanged; the body links each block at its original position.
 
