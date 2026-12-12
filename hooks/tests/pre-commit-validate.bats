@@ -6,7 +6,7 @@
 # caps, section refs) run only when the repo being committed is blitz itself, and
 # resolve against that repo, never CLAUDE_PLUGIN_ROOT. The throwaway repo is not
 # blitz, so most cases exercise the staged-file checks and the guard contract; the
-# validators have their own suites. The cap cases below cover the scoping.
+# validators have their own suites. The cap cases below cover the scoping; the section-ref cases cover that gate.
 load '_helpers'
 
 setup() {
@@ -99,4 +99,37 @@ oversized_loop_md() {
   run_hook "pre-commit-validate.sh" "$(commit_input)"
   [ "$status" -eq 2 ]
   [[ "$output" == *"loop.md is"*"over its 9500B contract cap"* ]]
+}
+
+# blitz_protocol_tree <dir> <agents-line>: a blitz-shaped tree that passes the
+# caps and reference-sibling checks, with the real check-section-refs.sh, so only
+# the section-reference gate can fire. <agents-line> goes into agents.md, and
+# §11.1 exists only in agents.reference.md.
+blitz_protocol_tree() {
+  local d="$1" n
+  mkdir -p "$d/skills/_shared" "$d/scripts" "$d/hooks/scripts"
+  printf '{"name":"blitz","version":"0.0.0"}\n' > "$d/.claude-plugin/plugin.json"
+  cp "$HOOKS_DIR/../../scripts/check-section-refs.sh" "$d/scripts/"
+  chmod +x "$d/scripts/check-section-refs.sh"
+  : > "$d/README.md"; : > "$d/SECURITY.md"; : > "$d/hooks/scripts/README.md"
+  for n in loop agents quality sessions security output; do
+    printf '# %s\n\n## 1. Head\n\nDetail: [%s.reference.md](%s.reference.md).\n' "$n" "$n" "$n" > "$d/skills/_shared/$n.md"
+    printf '# %s reference\n\n## 11. Tail\n\n### 11.1 Detail\n\nText.\n' "$n" > "$d/skills/_shared/$n.reference.md"
+  done
+  printf '%s\n' "$2" >> "$d/skills/_shared/agents.md"
+}
+
+@test "a blitz commit with a bare section citation that resolves only in the reference is blocked" {
+  blitz_protocol_tree "$PWD" 'Kept out for the same reason (§11.1).'
+  git add -A
+  run_hook "pre-commit-validate.sh" "$(commit_input)"
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"bare §11 resolves only in agents.reference.md"* ]]
+  [[ "$output" == *"unresolved section citation"* ]]
+}
+
+@test "a blitz commit whose section citation links the reference is allowed" {
+  blitz_protocol_tree "$PWD" 'Kept out for the same reason ([agents.reference.md](agents.reference.md) §11.1).'
+  git add -A
+  assert_allows "pre-commit-validate.sh" "$(commit_input)"
 }
