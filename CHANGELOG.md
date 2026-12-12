@@ -8,6 +8,21 @@ Bump `.claude-plugin/plugin.json` (`version`, `description`) and `.claude-plugin
 
 ## [Unreleased]
 
+## [3.20.0] · 2026-12-12 · risk paths, structured loop ticks, cross-language detectors
+
+Second release from the autonomous-SDLC redesign research ([docs/research/2026-12-12_autonomous-sdlc-redesign.md](docs/research/2026-12-12_autonomous-sdlc-redesign.md) §8 items 5–7). Small, low-risk plans stop paying for full-depth review, the headless loop reads a typed tick result instead of grepping output, and secrets, vulnerable dependencies, SAST findings and complexity are checked in every language.
+
+### Added
+- **Risk paths.** `tasks.sh risk <plan>` and `tasks.sh risk --diff <base>` print `{risk: fast|standard|deep, signals}` from risky paths (one `RISK_PATH_RX`: auth, payments, migrations, secrets, schema, CI, infra, the loop's own guards), fan-in, file count and task count (`BLITZ_RISK_*`). `plan` writes `risk:` into `spec.md`; `next-state.sh` reports it. Fast plans get a sonnet plan-review critic; deep plans start `dev` at effort high and get a high-effort check critic plus the survey fan-out. The critic, held-out checks and locks run on every path. `check` promotes a plan to deep on a P0/P1, a lock violation or `check-recurring`; nothing lowers it. Detail: `skills/_shared/loop.reference.md` §Risk paths.
+- **det-22…25, cross-language detectors** (`stacks: ["*"]`): gitleaks on `BLITZ_BASE..HEAD` (P1 reject), osv-scanner vulnerability count (ratchet `dep_vulns`), semgrep findings new since the merge base (advisory; `BLITZ_SEMGREP_CONFIG`), lizard functions over CCN 15 (ratchet `complexity_hotspots`, advisory). Each tool is optional.
+- **`skip` exit codes.** The exit-code contract gains `"skip":[3]`: a missing tool is reported skipped, never passed. `check-registry-validate.sh` rejects a skip code that also means pass, finding or error. det-21 adopts it.
+- **`loop-run.sh --total-budget USD`** stops (exit 7) once the ticks' summed `total_cost_usd` reaches it.
+
+### Changed
+- **`loop-run.sh` reads a structured tick result.** Each tick runs with `--output-format json --json-schema` (`{marker, row, summary}`); the marker comes from `structured_output`, else the final `.result` text, never from tool output or stderr. A tick killed with exit 143, or an `is_error` result, counts toward the three-in-a-row stop and is never replayed. SIGINT/SIGTERM stop the running tick. `--output-format`, `--json-schema` and `-p/--print` are refused as extra flags.
+- **Claude Code floor 2.1.304** (`cc_min`): the subagent resume fix that `build`'s fix rounds rely on, `-p` Manual default (2.1.302), and `--json-schema`.
+- `check`'s critic-effort rule calls `tasks.sh risk --diff` instead of its own path regex.
+
 ## [3.19.0] · 2026-12-12 · reuse-first plans, duplication gate, plan-review remediation, test locks
 
 First release from the autonomous-SDLC redesign research ([docs/research/2026-12-12_autonomous-sdlc-redesign.md](docs/research/2026-12-12_autonomous-sdlc-redesign.md) §8 items 1–4). A plan now has to show what existing code it evaluated before creating anything, a check fails on duplication a change adds, plan review fixes its own rejections within a bound, and builders can no longer pass by editing the tests that judge them.

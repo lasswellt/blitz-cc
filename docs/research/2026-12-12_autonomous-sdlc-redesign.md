@@ -3,7 +3,7 @@ title: blitz as a language-agnostic autonomous SDLC platform, research and redes
 date: 2026-12-12
 basis: blitz 3.18.0 (main f6cbaa8), cc_min 2.1.296
 method: deep-research workflow (5 angles, 25 sources, 125 claims, 25 verified by 3-vote adversarial review, 23 confirmed, 2 refuted) + repo inventory. Claims marked (U) were extracted from a primary source but not adversarially verified.
-status: partially implemented (3.19.0 shipped §8 items 1–4)
+status: implemented (3.19.0 shipped §8 items 1–4; 3.20.0 shipped items 5–7)
 ---
 
 # blitz as an autonomous SDLC platform
@@ -160,9 +160,9 @@ Each row is optional through `toolchain.sh` and ratcheted against a baseline the
 | 2 | 3.19 ✅ | jscpd duplicate check with diff-aware ratchet (shipped as det-21, `scripts/dup-scan.sh`); retire DUP1 | `check-registry.json`, `scripts/dup-scan.sh`, `skills/check/references/main.md` |
 | 3 | 3.19 ✅ | Plan-review auto-remediation, at most 2 rounds (`tasks.sh reset-verify`; no `next-state.sh` change was needed) | `skills/plan/*`, `scripts/tasks.sh`, `agents/critic.md` |
 | 4 | 3.19 ✅ | Test-file hash lock (`tasks.sh holdout --lock`) | `scripts/tasks.sh holdout`, `skills/check/*` |
-| 5 | 3.20 | Risk paths + escalation ladder | `next-state.sh`, `skills/build/*`, `skills/check/*` |
-| 6 | 3.20 | `loop-run.sh --json-schema` tick result, exit-143 re-drive; `cc_min` 2.1.304 | `scripts/loop-run.sh`, `compat.json` |
-| 7 | 3.20 | `*` rows: gitleaks, osv-scanner, semgrep, lizard | registry, `toolchain.sh` |
+| 5 | 3.20 ✅ | Risk paths (`tasks.sh risk`, `spec.md` `risk:`); the existing fix ladder starts at effort high on deep plans | `next-state.sh`, `skills/build/*`, `skills/check/*` |
+| 6 | 3.20 ✅ | `loop-run.sh --json-schema` tick result, `--total-budget`, exit 143 counted as a failed tick (re-derived, not replayed); `cc_min` 2.1.304 | `scripts/loop-run.sh`, `compat.json` |
+| 7 | 3.20 ✅ | `*` rows det-22…25: gitleaks, osv-scanner, semgrep, lizard, with a `skip` exit code | registry, `quality.reference.md` |
 | 8 | 3.21 | Slash-only for rarely auto-invoked skills; Read guard on `check-registry.json` | skill frontmatter, `tasks-guard.sh` |
 | 9 | 3.21 | Discovery cache keyed by content; LSP servers per detected stack | `detect-stack.sh`, `.lsp.json` |
 | 10 | later | Merge research-critic and design-critic into critic modes, if evals hold | `agents/*`, `evals/` |
