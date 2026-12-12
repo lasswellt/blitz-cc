@@ -194,6 +194,20 @@ for c in checks:
                 f"it must declare pass:[0], finding:[2] (impeccable exits 2 on findings)"
             )
 
+    # 5a'. skip codes: a detector whose tool is missing exits with a `skip` code and is
+    #     reported skipped, never passed. The codes must be ints and must not also mean
+    #     pass, finding or error, or a missing tool could read as a clean run.
+    ex = det.get("exit")
+    if isinstance(ex, dict) and "skip" in ex:
+        sk = ex["skip"]
+        if not isinstance(sk, list) or not sk or not all(isinstance(x, int) and not isinstance(x, bool) for x in sk):
+            errors.append(f"{cid}: detection.exit.skip must be a non-empty list of ints, got {sk!r}")
+        else:
+            for k in ("pass", "finding", "error"):
+                both = sorted(set(sk) & set(ex.get(k) or []))
+                if both:
+                    errors.append(f"{cid}: detection.exit.skip {both} also listed under {k}")
+
     # 5b. command executability (advisory WARNINGS; never fails the gate, so
     #     prose-described regex/counter rows and out-of-package script gaps don't
     #     hard-block; surfaces the R3-CR-01/02 class: bare binaries that don't

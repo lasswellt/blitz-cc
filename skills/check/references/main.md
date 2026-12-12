@@ -406,6 +406,8 @@ done
 | tests | selected run, then one full run (below); `toolchain.sh run test` outside the JS/TS ecosystems | pass, total/passed/failed, `escaped_failures`, `selection_ratio` |
 | build | `toolchain.sh run build` | pass, error tail |
 
+Registry `det-*` rows with `stacks: ["*"]` run on every stack and are read through their `detection.exit` ([quality.reference.md](/_shared/quality.reference.md) §Exit-code contract): an exit listed under `skip` (the optional tool is not installed: jscpd, gitleaks, osv-scanner, semgrep, lizard) is recorded as `skipped: <tool> not installed`, never as a pass; `error` is reported as error. A `det-22` finding is P1, so a secret in a new commit fails the check.
+
 A lane with no resolving row for a stack is **skipped, not passed**: record it as `skipped` with the reason, and say so in the report. A stack with no `typecheck` row has no ratchet (`doctor` D-316). The TIA selected/full split below is vitest/jest-specific; other ecosystems run the full suite once.
 
 Tests are two runs, both journaled, so TIA is calibrated at every check ([tia.md](/docs/guides/tia.md)):

@@ -224,3 +224,17 @@ mutate() { jq "$1" "$REGISTRY" > "$TMPDIR/bad.json"; }
   [ "$status" -eq 1 ]
   echo "$output" | grep -q 'sem-perf: drift_category rows must be lane deterministic'
 }
+
+@test "a skip code that also means pass, finding or error fails" {
+  mutate '(.checks[] | select(.id=="det-22") | .detection.exit.skip) = [7]'
+  run bash "$VALIDATOR" "$TMPDIR/bad.json"
+  [ "$status" -eq 1 ]
+  echo "$output" | grep -q 'det-22: detection.exit.skip \[7\] also listed under finding'
+}
+
+@test "a non-list or non-int skip fails" {
+  mutate '(.checks[] | select(.id=="det-21") | .detection.exit.skip) = "3"'
+  run bash "$VALIDATOR" "$TMPDIR/bad.json"
+  [ "$status" -eq 1 ]
+  echo "$output" | grep -q 'det-21: detection.exit.skip must be a non-empty list of ints'
+}

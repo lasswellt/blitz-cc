@@ -15,10 +15,10 @@
     "rows": "every checks[] row with owner == impeccable; each carries a source tag that starts with impeccable@2.3.2 and names the Apache-2.0 license and docs/integrations/impeccable/ATTRIBUTION.md"
   },
   "detector_count": {
-    "catalogued": 21,
-    "note": "det-01..21; det-20 appended 2026-05-16 as the audit-FP check; det-21 appended 2026-12-12 as the jscpd duplication check. NOT '19 blocking + 1 advisory'.",
-    "reject_authority": 14,
-    "advisory_authority": 7,
+    "catalogued": 25,
+    "note": "det-01..25; det-20 appended 2026-05-16 as the audit-FP check; det-21 appended 2026-12-12 as the jscpd duplication check; det-22..25 appended 2026-12-12 as the cross-language gitleaks, osv-scanner, semgrep and lizard rows. NOT '19 blocking + 1 advisory'.",
+    "reject_authority": 16,
+    "advisory_authority": 9,
     "advisory_ids": [
       "det-05",
       "det-08",
@@ -26,12 +26,14 @@
       "det-10",
       "det-16",
       "det-17",
-      "det-20"
+      "det-20",
+      "det-24",
+      "det-25"
     ],
     "whole_registry": {
-      "rows": 106,
-      "reject": 18,
-      "advisory": 88
+      "rows": 110,
+      "reject": 20,
+      "advisory": 90
     },
     "design": {
       "rows": 66,
@@ -746,6 +748,12 @@
         "command": "bash \"${CLAUDE_PLUGIN_ROOT}\"/scripts/dup-scan.sh",
         "exit": {
           "verdict": "stdout",
+          "skip": [
+            3
+          ],
+          "error": [
+            2
+          ],
           "note": "stdout is the count of jscpd clone pairs with a side on a line added since BLITZ_BASE; exit 3 = jscpd unavailable, recorded as skipped, never as a pass"
         }
       },
@@ -758,6 +766,155 @@
       "escape_hatch": "inline // blitz:dup-allowed: <reason> on or just above the copied lines",
       "source": "docs/research/2026-12-12_autonomous-sdlc-redesign.md §4 (GitClear 2024-2026 duplication trend; jscpd v5 MIT, token-based, 200+ formats)",
       "notes": "Replaces the Vue/Firebase-gated DUP1 window match. Diff-aware: duplication in untouched code is debt and not counted, so the check blocks net-new copies without widening scope. --json lists up to 20 clones for the report."
+    },
+    {
+      "id": "det-22",
+      "name": "secret-in-new-commits",
+      "lane": "deterministic",
+      "stacks": [
+        "*"
+      ],
+      "pillar": "security",
+      "base_confidence": 0.9,
+      "severity": "P1",
+      "verdict_authority": "reject",
+      "detection": {
+        "type": "command",
+        "command": "command -v gitleaks >/dev/null 2>&1 || exit 3; gitleaks git --no-banner --redact --exit-code 7 --log-opts \"${BLITZ_BASE:-origin/main}..HEAD\" .",
+        "exit": {
+          "pass": [
+            0
+          ],
+          "finding": [
+            7
+          ],
+          "error": [
+            1,
+            2
+          ],
+          "skip": [
+            3
+          ]
+        }
+      },
+      "enforcement": [
+        "check"
+      ],
+      "owner": "check",
+      "consolidated_target": "both",
+      "escape_hatch": "`gitleaks:allow` comment on the line, or a .gitleaksignore fingerprint with a reason",
+      "source": "gitleaks v8 (MIT), https://github.com/gitleaks/gitleaks; docs/research/2026-12-12_autonomous-sdlc-redesign.md §8 item 7",
+      "notes": "Scans only the commits since BLITZ_BASE, with ~150 provider-specific rules plus entropy; complements det-07's regex. --redact keeps the secret out of the report. gitleaks missing → skipped, never passed."
+    },
+    {
+      "id": "det-23",
+      "name": "known-vulnerable-dependencies",
+      "lane": "deterministic",
+      "stacks": [
+        "*"
+      ],
+      "pillar": "security",
+      "base_confidence": 0.9,
+      "severity": "P2",
+      "verdict_authority": "reject",
+      "detection": {
+        "type": "counter",
+        "command": "command -v osv-scanner >/dev/null 2>&1 || exit 3; out=$(osv-scanner scan source -r --format json . 2>/dev/null); rc=$?; case $rc in 0|1) ;; 128) echo 0; exit 0;; *) exit 2;; esac; printf '%s' \"$out\" | jq -e '[.results[]?.packages[]?.vulnerabilities[]?] | length' || exit 2",
+        "exit": {
+          "verdict": "stdout",
+          "skip": [
+            3
+          ],
+          "error": [
+            2
+          ],
+          "note": "stdout is the number of known vulnerabilities (OSV.dev) across every lockfile and manifest; 128 = no package sources = 0; needs network to api.osv.dev, offline is error"
+        }
+      },
+      "enforcement": [
+        "ratchet:dep_vulns",
+        "check"
+      ],
+      "owner": "check",
+      "consolidated_target": "both",
+      "escape_hatch": "osv-scanner.toml [[IgnoredVulns]] entry with id, ignoreUntil and reason",
+      "source": "osv-scanner v2 (Apache-2.0), https://google.github.io/osv-scanner/; docs/research/2026-12-12_autonomous-sdlc-redesign.md §8 item 7",
+      "notes": "Every ecosystem osv-scanner reads (npm, PyPI, Go, crates, Maven, RubyGems, NuGet, Packagist, Pub…). Ratcheted from a baseline: a change may not add a vulnerable dependency; existing ones are debt for audit."
+    },
+    {
+      "id": "det-24",
+      "name": "semgrep-new-findings",
+      "lane": "deterministic",
+      "stacks": [
+        "*"
+      ],
+      "pillar": "security",
+      "base_confidence": 0.7,
+      "severity": "P3",
+      "verdict_authority": "advisory",
+      "detection": {
+        "type": "command",
+        "command": "command -v semgrep >/dev/null 2>&1 || exit 3; semgrep scan --config \"${BLITZ_SEMGREP_CONFIG:-p/default}\" --baseline-commit \"$(git merge-base \"${BLITZ_BASE:-origin/main}\" HEAD)\" --error --metrics off --quiet; rc=$?; [ \"$rc\" -eq 3 ] && exit 2; exit \"$rc\"",
+        "exit": {
+          "pass": [
+            0
+          ],
+          "finding": [
+            1
+          ],
+          "error": [
+            2,
+            4,
+            5,
+            7
+          ],
+          "skip": [
+            3
+          ]
+        }
+      },
+      "enforcement": [
+        "check"
+      ],
+      "owner": "check",
+      "consolidated_target": "both",
+      "escape_hatch": "`nosemgrep: <rule-id>` comment with a reason",
+      "source": "Semgrep Community Edition (LGPL-2.1; registry rules under the Semgrep Rules License), https://semgrep.dev/docs/cli-reference; docs/research/2026-12-12_autonomous-sdlc-redesign.md §8 item 7",
+      "notes": "Only findings new since the merge base (--baseline-commit). Advisory: rule packs are not zero-false-positive. p/default is fetched from the registry (network); set BLITZ_SEMGREP_CONFIG to a local rules dir offline. Semgrep's own exit 3 (target parse error) is mapped to 2 so it never reads as skipped."
+    },
+    {
+      "id": "det-25",
+      "name": "complexity-hotspots",
+      "lane": "deterministic",
+      "stacks": [
+        "*"
+      ],
+      "pillar": "maintainability",
+      "base_confidence": 0.8,
+      "severity": "P3",
+      "verdict_authority": "advisory",
+      "detection": {
+        "type": "counter",
+        "command": "command -v lizard >/dev/null 2>&1 || exit 3; lizard -C \"${BLITZ_CCN_MAX:-15}\" -w -x './node_modules/*' -x './vendor/*' -x './dist/*' -x './build/*' -x './.git/*' . 2>/dev/null | grep -c ' warning: '",
+        "exit": {
+          "verdict": "stdout",
+          "skip": [
+            3
+          ],
+          "error": [
+            2
+          ],
+          "note": "stdout is the number of functions over cyclomatic complexity BLITZ_CCN_MAX (15); grep -c exits 1 on 0, which is a count, not an error"
+        }
+      },
+      "enforcement": [
+        "ratchet:complexity_hotspots"
+      ],
+      "owner": "check",
+      "consolidated_target": "both",
+      "escape_hatch": "#lizard forgives comment in the function",
+      "source": "lizard (MIT), https://github.com/terryyin/lizard; docs/research/2026-12-12_autonomous-sdlc-redesign.md §8 item 7",
+      "notes": "Language-agnostic (C/C++, Java, C#, JS/TS, Python, Go, Rust, Ruby, PHP, Swift, Kotlin, Scala, Lua…). Ratcheted from a baseline; the count may not grow."
     },
     {
       "id": "sem-arch",

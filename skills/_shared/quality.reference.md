@@ -35,7 +35,9 @@ A deterministic row's verdict comes from its `detection.exit`, never from "non-z
 | Command (`git diff`, `cargo check`, a script) | `{"pass":[0],"finding":[1],"error":[2]}` | Exit 0 passes; 1 is a finding; anything else is a broken detector, reported as `error`, never as a pass |
 | Grep-family tail (`grep`, `git grep`, `rg`) | `{"pass":[1],"finding":[0],"error":[2]}` | Exit 1 (no match) passes; exit 0 (matched) is the finding |
 | impeccable (`impeccable detect --json`) | `{"pass":[0],"finding":[2],"error":[1]}` | Exit 0 prints `[]`; exit 2 prints the findings JSON, a result rather than a failure. It inverts the Command shape, which is why these rows carry their own contract and `check-registry-validate.sh` rejects one that does not |
-| Counter (`… \| wc -l`, `jq` of a metric) | `{"verdict":"stdout", "note":"…"}` | Ignore the exit code entirely; the number on stdout is the verdict, compared against the ratchet |
+| Counter (`… \| wc -l`, `jq` of a metric) | `{"verdict":"stdout", "note":"…"}` | The number on stdout is the verdict, compared against the ratchet; the exit code counts only when it is listed under `skip` or `error`. Empty or non-numeric stdout is `error` |
+
+Any shape may add `"skip":[3]`: the row's tool is not installed (`command -v <tool> \|\| exit 3`). A skipped row is listed under the report's skipped rows and never counts as a pass; `check-registry-validate.sh` rejects a `skip` code that also appears under `pass`, `finding` or `error`. Optional tools (det-21…25) use it so a project without jscpd, gitleaks, osv-scanner, semgrep or lizard still runs every other gate.
 
 A row with no `exit` key is not evaluated by running it: `det-17` and `det-18` describe operational signals a hook raises, not commands to execute.
 
@@ -114,7 +116,7 @@ Before adding a quality skill, ask: distinct scope (change vs repo)? distinct te
 
 ## Detectors
 
-21 catalogued autonomous-coder shortcuts, `det-01…det-21`. 14 carry reject authority; 7 are advisory (det-05, 08, 09, 10, 16, 17, 20). Executable form is the registry row; this table is the readable view.
+25 catalogued detectors, `det-01…det-25`: autonomous-coder shortcuts plus the cross-language tool rows. 16 carry reject authority; 9 are advisory (det-05, 08, 09, 10, 16, 17, 20, 24, 25). Executable form is the registry row; this table is the readable view.
 
 | Id | Failure | Signal | Hook | Else |
 |---|---|---|---|---|
@@ -139,6 +141,10 @@ Before adding a quality skill, ask: distinct scope (change vs repo)? distinct te
 | det-19 | `git reset --hard` on a dirty tree | git command + non-empty working tree | `block-destructive-git.sh` | none |
 | det-20 | Unverified pattern-match claim | finding cites a count with no sampled excerpt or no `Confidence:` | none | critic (advisory) |
 | det-21 | New duplication on changed lines | `scripts/dup-scan.sh`: jscpd clone pairs with a side on a line added since `BLITZ_BASE`; jscpd missing → skipped, not passed | none | ratchet `dup_new_clones`, critic pr-07 |
+| det-22 | Secret in a new commit | `gitleaks git --log-opts "$BLITZ_BASE..HEAD" --redact`: exit 7 = finding; gitleaks missing → skipped | none | check (P1) |
+| det-23 | Known-vulnerable dependency added | `osv-scanner scan source -r --format json`: count of OSV vulnerabilities across every lockfile; offline → error | none | ratchet `dep_vulns` |
+| det-24 | New Semgrep finding | `semgrep scan --baseline-commit <merge-base> --error`, `BLITZ_SEMGREP_CONFIG` (default `p/default`) | none | check (advisory) |
+| det-25 | Complexity hotspot | `lizard -C 15 -w`: functions over cyclomatic complexity `BLITZ_CCN_MAX` | none | ratchet `complexity_hotspots` (advisory) |
 
 Hooks are PreToolUse unless noted (det-11/12 are PostToolUse); every hook `exit 2`s on a hit. Everything without a hook is a check-time grep or a critic checklist item.
 
@@ -177,6 +183,8 @@ Monotonic metrics so work compounds: quality only improves across plans. Stored 
 | `completeness_score` | ↑ | baseline | `/blitz:check --only completeness` |
 | `mocks_in_src` | ↓ | baseline | `grep -rEn '\b(vi\.mock\|jest\.mock\|sinon\.stub)\b' src/ --exclude-dir=__tests__ \| wc -l` |
 | `dup_new_clones` | ↓ | **absolute 0** (diff-relative: clones a change adds; old duplication is debt) | `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/dup-scan.sh` (det-21; exit 3 = skipped) |
+| `dep_vulns` | ↓ | baseline | det-23 osv-scanner count (exit 3 = skipped) |
+| `complexity_hotspots` | ↓ | baseline | det-25 lizard count (exit 3 = skipped) |
 | `todo_count` | ↓ | baseline | `grep -rEn '\b(TODO\|FIXME)\b' src/ \| wc -l` |
 | `stale_worktree_branch_count` | ↓ | baseline | `git worktree list --porcelain \| awk '/^worktree .*\/.claude\/worktrees\//{w=1} /^branch /{if(w){print $2}; w=0}' \| wc -l` (branches of `.claude/worktrees/*` checkouts the platform sweep has not removed) |
 
@@ -256,7 +264,7 @@ After each fix commit during `build` or `check --fix`:
 ```
 current = compute_metrics()
 for metric in direction-violations:
-  if metric in {type_errors, dup_new_clones, as_any_count, lint_violations, completeness_score, mocks_in_src, todo_count, stale_worktree_branch_count}:
+  if metric in {type_errors, dup_new_clones, dep_vulns, as_any_count, lint_violations, completeness_score, mocks_in_src, todo_count, stale_worktree_branch_count}:
     require clean tree                       # never `git reset --hard` on a dirty tree (det-19)
     git revert --no-edit HEAD                # the fix commit only
     scripts/tasks.sh add <plan> --id T-<next> --title "ratchet regression: <metric> <old>-><new>" \
