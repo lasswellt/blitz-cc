@@ -415,7 +415,7 @@ Detail for the SKILL.md §1.6 (deterministic lane), §2.2 (aggregation), §2.6 (
 
 ### Deterministic lane (§1.6)
 
-Load `/_shared/check-registry.json`, select `lane=="deterministic" && consolidated_target in {audit,both}`. Run each row's `detection.command` across the codebase (grep/tsc/import-graph). Zero-FP, no aggregation needed. Write findings to `${AUDIT_RUN}/findings/00-deterministic.md` tagged `lane: deterministic`. These complement the semantic pillars: the two lanes catch disjoint bug classes (a deleted-test/broken-build has no semantic signature; a wrong answer-key has no structural signature).
+Query `/_shared/check-registry.json` with `jq` (quality.reference.md §Selection contract; a whole-file Read is refused), selecting `lane=="deterministic" && consolidated_target in {audit,both}`. Run each row's `detection.command` across the codebase (grep/tsc/import-graph). Zero-FP, no aggregation needed. Write findings to `${AUDIT_RUN}/findings/00-deterministic.md` tagged `lane: deterministic`. These complement the semantic pillars: the two lanes catch disjoint bug classes (a deleted-test/broken-build has no semantic signature; a wrong answer-key has no structural signature).
 
 ### Design pillar (adapter-aware, §1.6 with `--pillar design`)
 

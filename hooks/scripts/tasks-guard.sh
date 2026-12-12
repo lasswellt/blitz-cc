@@ -10,7 +10,8 @@
 #                                  scripts/tasks.sh holdout; hidden from dev/test-writer
 #
 # Matchers: Write|Edit|NotebookEdit|Read (file_path) and Bash|PowerShell (command).
-# Read is checked only for holdout.json from a dev/test-writer subagent, then allowed.
+# Read is checked only for holdout.json from a dev/test-writer subagent and for a whole-file
+# read of check-registry.json; every other Read is allowed.
 # Blocks (exit 2) when:
 #   - a Write/Edit targets .../docs/plans/<slug>/tasks.json
 #   - a shell command redirects into, edits in place, or replaces such a file
@@ -26,6 +27,10 @@
 #   - a Write/Edit targets docs/sweeps/findings.jsonl, or a shell command writes it by any
 #     route, even when the same command also calls scripts/findings.sh (findings.sh writes
 #     the file internally, so a redirect paired with it is a bypass)
+#   - a Read of skills/_shared/check-registry.json (any copy of that file name) without a
+#     `limit`, or with a limit above BLITZ_REGISTRY_READ_LINES (300): the registry is about
+#     35K tokens and is queried with jq (quality.reference.md §Selection contract). Ranged
+#     reads stay allowed (editing the file needs one); shell reads (`jq`, `cat`) are not policed.
 # BLITZ_TASKS_GUARD_OFF=1 disables the guard (migration or repair by the operator).
 # Containment: environment-layer guard (TB-2 for tasks.json, TB-3 for progress.md).
 # Canonical posture: /_shared/security.md.
@@ -147,8 +152,25 @@ block_file() {  # block_file <file> <writer> <what>
 }
 BUILDER=0; case "$AGENT_TYPE" in blitz:dev|blitz:test-writer|dev|test-writer) BUILDER=1;; esac
 
-# Read: only holdout.json from a builder subagent is refused; every other read passes.
+# Read: holdout.json from a builder subagent, and a whole read of the check registry, are
+# refused; every other read passes.
 if [ "$TOOL" = "Read" ]; then
+  case "$FILE_PATH" in
+    check-registry.json|*/check-registry.json)
+      lim=$(printf '%s' "$INPUT" | jq -r '.tool_input.limit // empty' 2>/dev/null || true)
+      max="${BLITZ_REGISTRY_READ_LINES:-300}"
+      case "$lim" in ''|*[!0-9]*) lim=0;; esac
+      case "$max" in ''|*[!0-9]*) max=300;; esac
+      if [ "$lim" -eq 0 ] || [ "$lim" -gt "$max" ]; then
+        blitz_log_event "hook" "tasks_guard_block" "whole read of check-registry.json" "$(jq -nc --arg f "$FILE_PATH" '{tool:"Read",file:$f}')"
+        printf 'BLOCKED: Read of %s without a limit (or above %s lines).
+  The check registry is about 35K tokens of data: query it with jq instead (quality.reference.md §Selection contract), e.g.
+  jq -r --arg id det-11 '"'"'.checks[] | select(.id==$id)'"'"' "%s"
+  A ranged Read (offset + limit <= %s) is allowed.
+' "$FILE_PATH" "$max" "$FILE_PATH" "$max" >&2
+        exit 2
+      fi;;
+  esac
   if [ "$BUILDER" = 1 ] && [ -n "$FILE_PATH" ] && printf '%s' "$FILE_PATH" | grep -qE "$HOLDOUT_RX"; then
     block_file "holdout.json" "scripts/tasks.sh holdout" "$AGENT_TYPE may not read held-out checks ($FILE_PATH): they judge its work"
   fi

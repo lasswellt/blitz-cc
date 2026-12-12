@@ -224,3 +224,30 @@ critic_tool_input() {  # a Bash payload from a blitz:critic subagent
   assert_allows "tasks-guard.sh" "$(fake_tool_input "bash scripts/tasks.sh holdout demo --run")"
   assert_allows "tasks-guard.sh" "$(sub_tool_input "bash scripts/tasks.sh verify demo T-001")"
 }
+
+# --- check-registry.json read guard ------------------------------------------
+
+reg_read() {  # reg_read <path> [limit] [agent_type]
+  jq -n --arg fp "$1" --arg lim "${2:-}" --arg at "${3:-}" \
+    '{tool_name:"Read",tool_input:({file_path:$fp} + (if $lim == "" then {} else {limit:($lim|tonumber)} end)),session_id:"test-session"}
+     + (if $at == "" then {} else {agent_id:"ag1",agent_type:$at} end)'
+}
+
+@test "a whole Read of check-registry.json is blocked, main thread and subagent" {
+  run bash "$HOOKS_DIR/tasks-guard.sh" <<<"$(reg_read /plugins/blitz/skills/_shared/check-registry.json)"
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"query it with jq"* ]]
+  assert_blocks "tasks-guard.sh" "$(reg_read skills/_shared/check-registry.json '' blitz:critic)"
+}
+
+@test "a ranged Read of check-registry.json passes; an oversized range is blocked" {
+  assert_allows "tasks-guard.sh" "$(reg_read skills/_shared/check-registry.json 200)"
+  assert_blocks "tasks-guard.sh" "$(reg_read skills/_shared/check-registry.json 5000)"
+  BLITZ_REGISTRY_READ_LINES=6000 assert_allows "tasks-guard.sh" "$(reg_read skills/_shared/check-registry.json 5000)"
+}
+
+@test "other JSON reads pass, and the guard switch turns the registry rule off" {
+  assert_allows "tasks-guard.sh" "$(reg_read templates/toolchain.default.json)"
+  assert_allows "tasks-guard.sh" "$(reg_read docs/my-check-registry.json.bak)"
+  BLITZ_TASKS_GUARD_OFF=1 assert_allows "tasks-guard.sh" "$(reg_read skills/_shared/check-registry.json)"
+}

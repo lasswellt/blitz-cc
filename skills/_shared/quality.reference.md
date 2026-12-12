@@ -67,7 +67,7 @@ effective_confidence = base_confidence × fp_verification_factor
 
 ### Selection contract
 
-`check-registry.json` is about 120 KB of data. **Query it; never read it into context.** Reading the file costs about 30K tokens to obtain the handful of rows an invocation runs.
+`check-registry.json` is about 120 KB of data. **Query it; never read it into context.** Reading the file costs about 35K tokens to obtain the handful of rows an invocation runs, so `tasks-guard.sh` refuses a Read of it without a `limit` (or above 300 lines).
 
 ```
 check_checks   = checks.filter(c => c.consolidated_target in {check, both})
