@@ -3,7 +3,7 @@ title: blitz as a language-agnostic autonomous SDLC platform, research and redes
 date: 2026-12-12
 basis: blitz 3.18.0 (main f6cbaa8), cc_min 2.1.296
 method: deep-research workflow (5 angles, 25 sources, 125 claims, 25 verified by 3-vote adversarial review, 23 confirmed, 2 refuted) + repo inventory. Claims marked (U) were extracted from a primary source but not adversarially verified.
-status: implemented (3.19.0 shipped §8 items 1–4, 3.20.0 items 5–7, 3.21.0 items 8–9; item 10 measured and declined: the specialised critics stay separate)
+status: implemented (3.19.0 shipped §8 items 1–4, 3.20.0 items 5–7, 3.21.0 items 8–9, 3.22.0 items 11–14 and the §8.1 decisions; item 10 measured and declined: the specialised critics stay separate)
 ---
 
 # blitz as an autonomous SDLC platform
@@ -140,15 +140,15 @@ Risk classifier, deterministic, in `next-state.sh`. It is computed from the plan
 
 Promotion only goes up within a goal.
 
-## 7. Language-agnostic gates (licences from vendor repos, unverified here)
+## 7. Language-agnostic gates (licences checked against package metadata 2026-12-12)
 
 | Gate | Tool | Licence | Registry row |
 |---|---|---|---|
-| Duplication | jscpd | MIT | dup-01 |
-| Secrets | gitleaks | MIT | sec-xx `*` |
-| Dependency vulns | osv-scanner | Apache-2.0 | dep-xx `*` |
-| SAST | semgrep CE | LGPL-2.1 engine; rules vary by licence | sec-xx `*`, `--baseline-commit` gives diff-aware results |
-| Complexity | lizard | MIT | cx-01 `*`, ratchet on CCN > 15 count |
+| Duplication | jscpd 5.4.3 (npm) | MIT | det-21 |
+| Secrets | gitleaks v8.30.1 (Go module LICENSE) | MIT | det-22 `*` |
+| Dependency vulns | osv-scanner v1.9.2 (Go module LICENSE) | Apache-2.0 | det-23 `*` |
+| SAST | semgrep 1.189.0 (PyPI) | LGPL-2.1-or-later engine; rules vary by licence | det-24 `*`, `--baseline-commit` gives diff-aware results |
+| Complexity | lizard 1.26.1 (PyPI) | MIT | det-25 `*`, ratchet on CCN > 15 count |
 
 Each row is optional through `toolchain.sh` and ratcheted against a baseline the way det-03 and det-04 are.
 
@@ -166,10 +166,10 @@ Each row is optional through `toolchain.sh` and ratcheted against a baseline the
 | 8 | 3.21 ✅ | Slash-only `doc-gen`, `dep-health`, `perf-profile`, `onboard`; Read guard on `check-registry.json` in `tasks-guard.sh` | skill frontmatter, `tasks-guard.sh` |
 | 9 | 3.21 ✅ | Content-keyed stack-profile cache (`.cc-sessions/index/`); LSP servers for Java, Ruby, C#, PHP, Swift | `detect-stack.sh`, `.lsp.json` |
 | 10 | measured, not merged | Merge research-critic and design-critic into critic modes, if evals hold. Declined: each needs a tool the reject critic must not carry (see below) | `evals/research-critic-*`, `evals/design-critic-defect`, `agents.reference.md` §11.1 |
-| 11 | Unreleased ✅ | Goal intake (`goals.sh intake`: risk, acceptance, assumptions); `plan --goal` maps each criterion to an Outcome | `scripts/goals.sh`, `skills/research/*`, `skills/plan/*`, `agents/critic.md` |
-| 12 | Unreleased ✅ | Research fast path (`goals.sh fastpath`): a concrete, low-risk goal goes straight to `plan --goal` | `scripts/goals.sh`, `scripts/next-state.sh`, `skills/next/*` |
-| 13 | Unreleased ✅ | Plan defaults from check outcomes (`plan-defaults.sh`): recurring rules and escalations floor a new plan's risk and checks | `scripts/plan-defaults.sh`, `skills/learn/*`, `skills/plan/*`, `scripts/tasks.sh` |
-| 14 | Unreleased ✅ | Fan-out on the deep path only (`tasks.sh fanout`): waves on `risk: deep` or `--parallel` | `scripts/tasks.sh`, `skills/build/*` |
+| 11 | 3.22 ✅ | Goal intake (`goals.sh intake`: risk, acceptance, assumptions); `plan --goal` maps each criterion to an Outcome | `scripts/goals.sh`, `skills/research/*`, `skills/plan/*`, `agents/critic.md` |
+| 12 | 3.22 ✅ | Research fast path (`goals.sh fastpath`): a concrete, low-risk goal goes straight to `plan --goal` | `scripts/goals.sh`, `scripts/next-state.sh`, `skills/next/*` |
+| 13 | 3.22 ✅ | Plan defaults from check outcomes (`plan-defaults.sh`): recurring rules and escalations floor a new plan's risk and checks | `scripts/plan-defaults.sh`, `skills/learn/*`, `skills/plan/*`, `scripts/tasks.sh` |
+| 14 | 3.22 ✅ | Fan-out on the deep path only (`tasks.sh fanout`): waves on `risk: deep` or `--parallel` | `scripts/tasks.sh`, `skills/build/*` |
 
 Each item: bats coverage, an eval in `evals/` where behaviour changes, `ci-local.sh` green.
 
@@ -185,12 +185,24 @@ The first sourced-case fixture cited one domain and scored 0/3: the critic appli
 
 No merge. The critic's tools are Read, Grep, Glob and Bash. research-critic's PASS depends on WebFetch probes, and design-critic's primary path drives the live page through Playwright MCP. Agent `tools:` are per file, so one critic carrying both modes would carry both grants in every mode, including `reject`, which reads untrusted diffs. That is network egress and browser control on the role `agents.md` §1.1 holds to its read-only tools line. A design MODE limited to the static fallback would need no new tool but would drop live navigation, a loss these evals cannot measure without a browser. The cases stay in `evals/` as the baseline for any later attempt.
 
+### 8.1 Decisions on the remaining candidates (3.22)
+
+| Candidate | Decision | Why |
+|---|---|---|
+| §3 REVIEW / §6 fast path: critic only on deep or when gates disagree | Declined. Every path keeps the adversarial critic; risk changes its model and effort (`loop.reference.md` §Risk paths) | The critic is the only check that reads intent against the diff. A fast path with no critic leaves held-out checks as the sole guard against reward hacking (§5) |
+| §6 deep path: threat-model pass | Covered by the `check` survey fan-out, which runs on the deep path only and includes a `security` lens (auth, injection, secrets, rules files) | A separate per-plan threat model would repeat that lens; blitz's own threat model lives in `security.md` |
+| §6 escalation ladder keyed to attempts (default, effort high, opus) | Kept the existing fix ladder: rounds 1–3 resume the same sonnet `dev`, at effort high on deep plans; rounds 4–5 spawn fresh on opus | Same shape (cheap first, stronger later). Resuming keeps the failing context, which the attempt-keyed ladder drops. The ~40% figure (U) was never measured here |
+| §2 `--fallback-model` in `loop-run` | No dedicated flag. `loop-run.sh` passes unknown flags through to `claude -p`, so `--fallback-model sonnet` works today | A fixed default would silently change the model mid-loop and reset the prompt cache |
+| §2 PreModelSwitch guard | Prevention, not a hook: every model-invokable skill is `model: inherit`, enforced by `skill-frontmatter-validate.sh`, and slash-only skills that pin must say so | Nothing in the loop switches models on its own, so a guard would only fire on a human `/model` |
+| §1 `CLAUDE_CODE_RESUME_INTERRUPTED_TURN=1` on exit 143 | Not set. `loop-run.sh` counts 143 as a failed tick and the next tick re-derives state from `next-state.sh` (§8 item 6) | Replaying a half-finished turn can repeat a commit or a `tasks.sh` write; re-deriving is idempotent |
+| §9 risk threshold calibration | Data now collected: each `loop-ticks.jsonl` line carries `risk`, and `loop.reference.md` §Loop circuit breaker gives the per-class `jq` | Thresholds stay at their defaults until real runs exist |
+
 ## 9. Risks and open questions
 
-- Verified evidence for the jscpd, GitClear, efficiency and reward-hacking items is single-pass (U). Before relying on the licences and figures, check them against the tool repos.
+- Verified evidence for the GitClear, efficiency and reward-hacking items is single-pass (U). The tool licences in §7 were checked against package metadata on 2026-12-12.
 - The harness findings come from one author's web-app experiments and may not carry over to other languages or to existing codebases.
-- The risk classifier's thresholds are guesses. Calibrate them on `loop-ticks.jsonl` from real runs.
-- No measured evidence that a reuse gate improves benchmark scores. The argument rests on the GitClear trend plus the reasoning that wider context leads to more reuse.
+- The risk classifier's thresholds are guesses. Each tick now records its `risk` class; calibrate on `loop-ticks.jsonl` once real runs exist.
+- No measured evidence that a reuse gate improves benchmark scores. The `evals/` reuse cases check that the gate fires, not that it raises quality. The argument rests on the GitClear trend plus the reasoning that wider context leads to more reuse.
 
 ## Sources
 

@@ -352,12 +352,14 @@ Per-task circuit breakers stop one task; nothing else stops a loop that spins: a
 DONE_NOW=$(cat docs/plans/*/tasks.json 2>/dev/null | jq -s '[.[].tasks[]? | select(.status=="done")] | length')
 CHANGED=$(git diff --name-only "$HEAD_START" HEAD -- . ':(exclude)docs/plans' ':(exclude).cc-sessions' | wc -l)
 PROGRESS=$([ "$DONE_NOW" -gt "$DONE_START" ] || [ "$CHANGED" -gt 0 ] && echo true || echo false)
-jq -nc --argjson row "$ROW" --arg plan "${SLUG:-}" --arg task "${TASK:-}" --argjson p "$PROGRESS" --arg e "${TICK_ERROR:-}" \
-  '{ts: (now | todate), row: $row, plan: $plan, task: $task, progress: $p, error: (if $e == "" then null else $e end)}' \
+jq -nc --argjson row "$ROW" --arg plan "${SLUG:-}" --arg task "${TASK:-}" --argjson p "$PROGRESS" --arg e "${TICK_ERROR:-}" --arg r "${RISK:-}" \
+  '{ts: (now | todate), row: $row, plan: $plan, task: $task, risk: (if $r == "" then null else $r end), progress: $p, error: (if $e == "" then null else $e end)}' \
   >> .cc-sessions/loop-ticks.jsonl
 ```
 
 `next-state.sh` opens the breaker after `BLITZ_LOOP_NO_PROGRESS_MAX` (3) trailing build/check ticks without progress or `BLITZ_LOOP_SAME_ERROR_MAX` (5) trailing ticks with the same `error` (the thresholds frankbria/ralph-claude-code uses), and reports row 1: notify, `LOOP_ESCALATE`, no dispatch. Rows 0, 1, 4 and 5 never count. **Build/check convergence.** Build ticks report progress, so the breaker never stops a build ⇄ check cycle. Four rules do: a FAIL or CONDITIONAL report files its findings as tasks (`check` §File findings at plan scope) and row 2 builds them; `filed: []` on a fresh report goes to row 1; a recurring finding fingerprint blocks its task `check-recurring` (row 1); and `next-state.sh` counts row-3 ticks per plan since the last reset (`check_rounds`), sending the plan to row 1 at `BLITZ_MAX_CHECK_ROUNDS` (default 5) without a PASS.
+
+`RISK` is the `risk` field of this tick's `next-state.sh` output. It feeds threshold calibration: `jq -s 'map(select(.risk)) | group_by(.risk) | map({risk: .[0].risk, ticks: length, escalations: map(select(.row == 1)) | length, no_progress: map(select(.progress == false)) | length})' .cc-sessions/loop-ticks.jsonl` shows, per class, how often a plan stalled or escalated. A `fast` class that escalates as often as `deep` means `BLITZ_RISK_*` is set too low.
 
 After a human rules (fixes the spec, unblocks the task), `printf '{"reset":true}\n' >> .cc-sessions/loop-ticks.jsonl` discards the earlier ticks.
 
