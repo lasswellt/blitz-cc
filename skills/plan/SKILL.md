@@ -39,7 +39,7 @@ Read the goal, `docs/plans/BACKLOG.md` (if present) and `git --no-pager log --on
 | **bounded** | 1–5 files, known shape, one module; you can name the files now | short in-chat design (Phase 1b), skip research, 1–6 tasks |
 | **architectural** | new subsystem, cross-cutting change, schema or auth change, ≥6 files, or unknown shape | interview (Phase 1a), research (Phase 2), goal-backward analysis (Phase 2.5), full plan |
 
-**Stop rule (Anthropic guidance):** if the diff can be described in one sentence, stop here and suggest `/blitz:build` inline: print the sentence and `→ /blitz:build "<sentence>"`, write nothing under `docs/plans/`.
+**Stop rule (Anthropic guidance):** when build's inline conditions all hold ([build](../build/SKILL.md) §0.3: one sentence, ≤5 files, no new dependency, directory, schema, auth or env change), print the sentence and `→ /blitz:build "<sentence>"`, write nothing under `docs/plans/`. Otherwise plan it: build would route it back here. Never under `--goal`.
 
 If the slug already exists under `docs/plans/<slug>/`, read `spec.md` and `tasks.sh list <slug>`; you are extending, not replacing. Never re-add existing task ids.
 
@@ -106,7 +106,7 @@ Refuses one story sliced by file instead of by behaviour. SPIDR test: [reference
 
 ### 3.2 Verify checks
 
-Pick commands from the template table in [references/main.md](references/main.md) §Verify templates. Rules:
+Templates: [references/main.md](references/main.md) §Verify templates. Rules:
 
 - ≥1 check per task, and every behavior task carries **≥1 non-test check** (`grep_present`, `grep_absent`, route/export existence, lint, emulator, Playwright) beside any test command. `tasks.sh add` refuses a test-only list without `--test-only-ok`; use that flag only for `role: test` tasks whose sole product is the test file, and say why in `--notes`.
 - Every command must run from the repo root today, on the files named in `--files`. No placeholders such as `<file>` may survive into `tasks.json`.
@@ -164,7 +164,7 @@ Spawn one `blitz:critic` (`description: "plan review"`, fresh; opus high, sonnet
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh" list <slug>
 ```
 
-Print the table, then the next step:
+Print it, then the next step:
 
 - open tasks present → `→ /blitz:build <slug>` (or `/blitz:next` to let the loop pick it up)
 - spike → the research doc path and, if a follow-up plan is warranted, `→ /blitz:plan <follow-up-slug>`
@@ -180,8 +180,8 @@ Append `task_complete` to the activity feed with `detail.summary = "plan <slug>:
 | `tasks.sh add` refuses (empty verify, test-only, bad id, duplicate) | fix the command; never bypass by editing the file |
 | No research output after one retry | proceed; record the gap under `plan.md` §Risks and add a `grep_present` check that pins the assumption |
 | User declines the Phase 1a gate twice | write nothing; print the design summary and stop |
-| `docs/plans/BACKLOG.md` or `docs/solutions/` absent | skip silently; the plan does not depend on them |
-| Goal too vague to classify after one question | classify as spike and research it |
+| `docs/plans/BACKLOG.md` or `docs/solutions/` absent | skip silently |
+| Goal too vague to classify after one question | spike: research it |
 
 ## Never
 

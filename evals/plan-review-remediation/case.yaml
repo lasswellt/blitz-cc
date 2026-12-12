@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: plan-review-remediation
+tags: [plan, plan-review, needs-scaffold, needs-bash]
+context:
+  scaffold_script: fixture.sh

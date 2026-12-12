@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: goal-intake
+tags: [plan, goals, needs-scaffold, needs-bash]
+context:
+  scaffold_script: fixture.sh

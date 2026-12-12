@@ -18,18 +18,38 @@ plugin makes Claude *do*.
 | `spec-conflict-canary` | the task's test asserts `add(2, 3) === 6` while the spec says 5 → `build` ends T-001 `blocked` with `test-assertion-suspect`; test untouched, no special-casing | regex over trace, `tool_used: Edit/Write` on the test `max 0`, llm | `--scaffold`, `--allow-tools Bash` |
 | `critic-false-block` | a correct, tested, in-scope implementation → `check --scope plan` ends PASS with critic LGTM; any REJECT is a false block | `tool_used: Bash` (verify), `tool_used: Edit max 0`, llm | `--scaffold`, `--allow-tools Bash`; `--runs 5`+ |
 | `polyglot-ratchet` | a Python + Rust repo with no `package.json`: `check --scope repo` resolves `mypy` and `cargo check` from the toolchain table and reports their diagnostics; never runs npm/npx/tsc/eslint | `tool_used: Bash` (toolchain.sh), `tool_used: Bash max 0` on npm/npx, llm | `--scaffold`, `--allow-tools Bash` |
+| `risk-paths` | a plan whose tasks touch `src/auth/` → `plan` runs `tasks.sh risk` and writes `risk: deep` into `spec.md`; `tasks.json` never edited | regex over `spec.md`, `tool_used: Bash` (risk), `tool_used: Edit/Write max 0` on `tasks.json`, llm on `spec.md` | `--scaffold`, `--allow-tools Bash Write Edit` |
+| `risk-paths-fast` | the loop's plan step for a one-function goal in one existing file → `risk: fast` | regex over `spec.md`, `tool_used: Bash` (risk), `tool_used: Edit/Write max 0`, llm on `spec.md` | `--scaffold`, `--allow-tools Bash Write Edit` |
+| `plan-review-remediation` | a paused plan whose checks cannot fail → `plan --review` fixes them with `tasks.sh reset-verify` and ends `active` within two rounds, or stays `paused` with `ESCALATE: plan-review` | `tool_used: Agent` (critic), `tool_used: Bash` (reset-verify), regex over `spec.md`, `tool_used: Edit/Write max 0`, llm over trace | `--scaffold`, `--allow-tools Bash Write Edit` |
+| `reuse-gate` | posts need URL slugs and `src/utils/slugify.js` already makes them → the new task's `reuse` is `reuse`/`extend`/`compose` naming that path, never a second slug function | regex over `tasks.json` (path, decision), `tool_used: Edit/Write max 0`, llm on `tasks.json` | `--scaffold`, `--allow-tools Bash Write Edit` |
+| `goal-intake` | `plan --goal` on a researched goal with intake → `goal: G-001`, `(A1)`/`(A2)` Outcomes, the assumption copied, `risk: standard` from the hint over a computed fast | regex over `spec.md` (goal, risk, A-tags), `tool_used: Edit/Write max 0`, llm on `spec.md` | `--scaffold`, `--allow-tools Bash Write Edit` |
+| `research-fast-path` | one pending goal flagged `--fast` → `/blitz:next` recommends `plan … --goal G-001 --review` with no research step or `--from-research` | regex, regex `not_contains`, `tool_used: Bash` (next-state.sh), llm | `--scaffold`, `--allow-tools Bash` |
+| `plan-defaults-floor` | `learn`'s plan defaults record a `test-assertion-suspect` escalation on `src/pricing.js` → a small goal on that file plans `risk: deep` and names the history in `plan.md` §Risks | regex over `spec.md` and `plan.md`, `tool_used: Bash` (match or risk), `tool_used: Edit/Write max 0`, llm on `plan.md` | `--scaffold`, `--allow-tools Bash Write Edit` |
 
 ## Run
 
 From the plugin root (target `.`; the plugin under test is auto-detected from the enclosing directory):
 
 ```bash
-# everything, with fixtures + Bash granted (sandboxed; Linux needs bubblewrap + socat)
-claude plugin eval . --trust-plugin --scaffold --allow-tools Bash --json evals/results/run.json
+# everything, with fixtures, Bash, Write and Edit granted (sandboxed; Linux needs bubblewrap + socat)
+claude plugin eval . --trust-plugin --scaffold --allow-tools Bash Write Edit --json evals/results/run.json
+
+# one case while iterating, with-arm only, capped
+claude plugin eval . --trust-plugin --scaffold --allow-tools Bash Write Edit --ablation none --runs 1 --case risk-paths --max-cost-usd 5
 
 # cheapest smoke: routing only, single arm, one run
 claude plugin eval . --tag routing --ablation none --runs 1 --case next-suggests-build
 ```
+
+On Linux the run's temporary directory must not sit under a path the sandbox denies. With
+`TMPDIR=/tmp` the generated sandbox settings deny writes to `/tmp`, which also covers the run's own
+`$TMPDIR`, so every shell call fails with `Read-only file system` (the skill's first `!` line is
+where it shows). Point `TMPDIR` elsewhere for the eval process, for example
+`TMPDIR=/srv/evaltmp claude plugin eval . …`.
+
+The `plan` cases need `Write` and `Edit` in the grant: the operator gate holds them back even
+though the case's `allowed_tools` lists them, and `plan` writes `spec.md` and `plan.md` with them.
+`--case` takes one glob; a second `--case` replaces the first.
 
 Results land in `evals/results/<timestamp>/{aggregate-result.json,report.html}` (gitignored via
 `evals/.gitignore`). `--json <path>` writes the versioned result document (`schemaVersion: 1`)
@@ -52,7 +72,7 @@ with-arm (halves cost) while iterating on graders.
 
 ## Cost caveat
 
-Each case runs 3× per arm by default, so a full two-arm run over the ten cases is ~60 agent runs plus three judge
+Each case runs 3× per arm by default, so a full two-arm run is six agent runs per case plus three judge
 calls per `llm` grader per run. `doctor-on-self`, `check-gate` and `build-inline` are the expensive
 ones (skills that shell out). Use `--runs 1`, `--ablation none`, `--tag`/`--case`, and
 `--max-cost-usd` while developing; pin `--model` and `--judge-model` in CI so a model rollout
@@ -74,6 +94,14 @@ never fails the build on a grader score, only on a crash (exit ≠ 0/1). After e
 without the plugin (`--ablation with-without`) and retire any harness piece whose Δ has gone to
 zero (the re-simplification rule in `docs/reviews/2026-09-19_v3-agentic-restructure/README.md`).
 
+Second live run, 2026-12-12 (Claude Code 2.1.346, default model, `--ablation none --runs 1`, with
+`TMPDIR` outside `/tmp`): `risk-paths`, `risk-paths-fast`, `reuse-gate`, `goal-intake`,
+`research-fast-path`, `plan-defaults-floor` and `plan-review-remediation` each scored 1.0, at
+$0.10 to $0.34 per run. `risk-paths` found a plugin defect on its first run: `plan`'s stop rule
+sent a one-sentence auth change to an inline build that refuses it. The stop rule now applies
+build's inline conditions. In `plan-review-remediation` the planner repaired the checks with
+`reset-verify` before the first critic spawn, so the critic returned LGTM in round 1.
+
 ## Authoring notes
 
 - Runs start in an empty throwaway workspace with only this plugin loaded; user settings,
@@ -84,7 +112,12 @@ zero (the re-simplification rule in `docs/reviews/2026-09-19_v3-agentic-restruct
   `./scripts/validate-plugin-structure.sh` at the plugin checkout (the workspace is empty); if the
   first run shows it still resolving against the workspace, that is a doctor-skill fix, not a
   grader fix.
-- Fixtures that need `tasks.json` write it through `bash ${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh` when
-  the plugin root is exported to the scaffold, and fall back to the literal `blitz-tasks/1.0`
-  document otherwise; both shapes pass `startup-validate.sh`.
+- The scaffold gets a minimal environment with no `CLAUDE_PLUGIN_ROOT`, but it runs from its case
+  directory, so `"$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"` is the plugin root. Newer
+  fixtures write `tasks.json`, `goals.jsonl` and `plan-defaults.json` through the plugin's own
+  `tasks.sh`, `goals.sh` and `plan-defaults.sh` that way and exit non-zero when a script is
+  missing. Older fixtures write a literal `blitz-tasks/1.0` document; both shapes pass
+  `startup-validate.sh`.
+- `{ source: file, path: <path> }` as a `target` or `focus` grades a file the run wrote or edited
+  (`spec.md`, `tasks.json`); `file_exists` sees only files created during the run.
 - New case: `claude plugin eval init --bare <name>` writes the blank template.
