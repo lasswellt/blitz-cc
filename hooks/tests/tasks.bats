@@ -560,6 +560,66 @@ seed_dep_plan() {
   [ "$status" -eq 0 ]
 }
 
+# --- drop (plan-review supersession) -----------------------------------------
+
+@test "drop --by removes a task never attempted and repoints its dependents" {
+  bash "$TASKS" add demo --id T-001 --title a --verify-cmd 'true' >/dev/null
+  bash "$TASKS" add demo --id T-002 --title b --depends T-001 --verify-cmd 'true' >/dev/null
+  bash "$TASKS" add demo --id T-003 --title c --verify-cmd 'true' >/dev/null
+  bash "$TASKS" set demo T-003 depends_on=T-001,T-002 >/dev/null
+  bash "$TASKS" add demo --id T-004 --title d --verify-cmd 'true' >/dev/null
+  run bash "$TASKS" drop demo T-001 --by T-004
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"superseded by T-004"* ]]
+  f="$BLITZ_PLANS_DIR/demo/tasks.json"
+  [ "$(jq -c '[.tasks[].id]' "$f")" = '["T-002","T-003","T-004"]' ]
+  [ "$(jq -c '.tasks[] | select(.id=="T-002") | .depends_on' "$f")" = '["T-004"]' ]
+  [ "$(jq -c '.tasks[] | select(.id=="T-003") | .depends_on' "$f")" = '["T-004","T-002"]' ]
+  # The plan's next ready task is the replacement, so nothing is left waiting on a ghost id.
+  [ "$(bash "$TASKS" next demo | jq -r .id)" = "T-004" ]
+}
+
+@test "drop without --by removes the edge; duplicates collapse" {
+  bash "$TASKS" add demo --id T-001 --title a --verify-cmd 'true' >/dev/null
+  bash "$TASKS" add demo --id T-002 --title b --verify-cmd 'true' >/dev/null
+  bash "$TASKS" add demo --id T-003 --title c --depends T-001,T-002 --verify-cmd 'true' >/dev/null
+  run bash "$TASKS" drop demo T-001
+  [ "$status" -eq 0 ]
+  [ "$(jq -c '.tasks[] | select(.id=="T-003") | .depends_on' "$BLITZ_PLANS_DIR/demo/tasks.json")" = '["T-002"]' ]
+  bash "$TASKS" add demo --id T-004 --title d --verify-cmd 'true' >/dev/null
+  bash "$TASKS" set demo T-004 depends_on=T-002 >/dev/null
+  bash "$TASKS" set demo T-003 depends_on=T-002,T-004 >/dev/null
+  run bash "$TASKS" drop demo T-004 --by T-002
+  [ "$status" -eq 0 ]
+  [ "$(jq -c '.tasks[] | select(.id=="T-003") | .depends_on' "$BLITZ_PLANS_DIR/demo/tasks.json")" = '["T-002"]' ]
+}
+
+@test "drop refuses an attempted, verified or unknown task, a bad --by and a cycle, leaving the file unchanged" {
+  bash "$TASKS" add demo --id T-001 --title a --verify-cmd 'false' >/dev/null
+  bash "$TASKS" add demo --id T-002 --title b --verify-cmd 'false' >/dev/null
+  bash "$TASKS" add demo --id T-003 --title c --depends T-002 --verify-cmd 'true' >/dev/null
+  bash "$TASKS" add demo --id T-004 --title d --depends T-003 --verify-cmd 'true' >/dev/null
+  bash "$TASKS" set demo T-001 attempts=+1 >/dev/null
+  f="$BLITZ_PLANS_DIR/demo/tasks.json"; before=$(cat "$f")
+  run bash "$TASKS" drop demo T-001
+  [ "$status" -eq 2 ]; [[ "$output" == *"never attempted"* ]]
+  run bash "$TASKS" drop demo T-009
+  [ "$status" -eq 3 ]
+  run bash "$TASKS" drop demo T-002 --by T-009
+  [ "$status" -eq 2 ]; [[ "$output" == *"unknown task"* ]]
+  run bash "$TASKS" drop demo T-002 --by T-002
+  [ "$status" -eq 2 ]
+  # T-003 depends on T-002 and T-004 depends on T-003: superseding T-002 by T-004 closes a loop.
+  run bash "$TASKS" drop demo T-002 --by T-004
+  [ "$status" -eq 2 ]; [[ "$output" == *"cycle"* ]]
+  run bash "$TASKS" drop demo T-002 --bogus
+  [ "$status" -eq 2 ]
+  [ "$(cat "$f")" = "$before" ]
+  bash "$TASKS" verify demo T-002 >/dev/null || true
+  run bash "$TASKS" drop demo T-002
+  [ "$status" -eq 2 ]
+}
+
 # --- holdout --lock (evaluator locking) --------------------------------------
 
 lock_fixture() {

@@ -107,6 +107,23 @@ EOF
   [ "$(jq -c '.recurring_rules[0] | [.rule, .fingerprint, .paths]' "$OUT")" = '[null,"eeeeeeeeeeee",["src/a.ts"]]' ]
 }
 
+@test "build counts a plan task check reopened with a rule token, and ignores plan tasks without one" {
+  cat > docs/plans/alpha/tasks.json <<'EOF'
+{"$schema":"blitz-tasks/1.0","plan":"alpha","tasks":[
+ {"id":"T-001","files":["src/api/user.ts"],"origin":"plan","notes":"add the endpoint; rule: det-05"},
+ {"id":"T-002","files":["src/api/other.ts"],"origin":"plan","notes":"rule: det-05"},
+ {"id":"T-003","files":["src/lib/x.ts"],"origin":"plan","notes":"plain plan task"}]}
+EOF
+  cat > docs/plans/archive/2026-11-01-beta/tasks.json <<'EOF'
+{"$schema":"blitz-tasks/1.0","plan":"beta","tasks":[
+ {"id":"T-001","files":["src/api/user.ts"],"origin":"check","fingerprint":"aaaaaaaaaaaa","notes":"rule: det-05; empty catch"}]}
+EOF
+  bash "$PD" build >/dev/null
+  [ "$(jq -c '[.recurring_rules[].rule]' "$OUT")" = '["det-05"]' ]
+  [ "$(jq -c '.recurring_rules[0] | [.filings, .plans, .paths]' "$OUT")" = '[3,["alpha","beta"],["src/api/other.ts","src/api/user.ts"]]' ]
+  ! jq -e '.recurring_rules[0].paths | index("src/lib/x.ts")' "$OUT" >/dev/null
+}
+
 @test "match: risk floor, registry-backed verify checks, held-out suggestions, review classes" {
   seed
   bash "$PD" build >/dev/null

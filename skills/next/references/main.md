@@ -240,6 +240,10 @@ fi
 
 Each lane resolves through the toolchain table, one row per detected stack; row 3's lint lane also runs `{file}` rows once per changed file matching the row's `match` (`git diff --name-only --diff-filter=AM`); otherwise selection and skip rules are build's ([build/references/main.md](../../build/references/main.md) §Gate commands). No resolving row for a lane → no check for it; empty `checks` → no file. The dispatched skill re-arms its own gate with the same label; that is expected. `rm -f` the file before every marker (§4).
 
+### 3.3 Session-conflict pre-check
+
+`ListAgents` (rows per [sessions.reference.md](/_shared/sessions.reference.md) §3). If another live `build` / `check` session (overlay `state ∈ {working, blocked}`, not stale) holds the same plan, do NOT abort; message it and defer per [sessions.reference.md](/_shared/sessions.reference.md) §5 (`SendMessage(to, "blitz: next --loop deferring to your build <slug>", notify_when_idle: true)` when the tool is available; WARN-only text otherwise). A peer with `waitingFor ≠ null` is never messaged; that is row 0.
+
 ## Self-scheduling
 
 ```bash

@@ -19,6 +19,9 @@
 #   tasks.sh reset-verify <plan> <id> [--test-only-ok] 'cmd[::timeout]' ...   replace verify[]; only for a
 #                                               task never attempted (open, attempts 0, passes false):
 #                                               plan-review remediation, never a way to soften a built task
+#   tasks.sh drop <plan> <id> [--by <new-id>]   remove a task never attempted (same test as reset-verify);
+#                                               each depends_on entry naming it becomes <new-id>, or is
+#                                               removed without --by; refuses a cycle (plan-review supersession)
 #   tasks.sh verify <plan> <id> [--dry]         runs verify[] in order; writes passes + last_verify
 #   tasks.sh verify <plan> --changed <paths>    re-verifies only the done tasks whose files[] the
 #                                               paths touch (post-merge selective re-verify)
@@ -331,6 +334,47 @@ cmd_reset_verify() {
   local vjson; vjson=$(verify_entries_json "$@")
   atomic_write "$f" "$(jq --arg id "$id" --argjson v "$vjson" '(.tasks[] | select(.id == $id)) |= (.verify = $v)' "$f" | bump)"
   echo "replaced verify[] of $id with $(printf '%s' "$vjson" | jq 'length') check(s)"
+}
+
+cmd_drop() {
+  local plan="$1" id="$2"; shift 2
+  local by=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --by) [ $# -ge 2 ] || die "--by needs a task id"; by="$2"; shift 2;;
+      *) die "unknown flag $1";;
+    esac
+  done
+  local f; f=$(plan_file "$plan"); require_file "$f"
+  jq -e --arg id "$id" '.tasks[] | select(.id == $id)' "$f" >/dev/null || { echo "tasks.sh: no task $id in $plan" >&2; exit 3; }
+  # Dropping is plan repair, like reset-verify: a task a builder has tried keeps its record.
+  jq -e --arg id "$id" '.tasks[] | select(.id == $id) | .status == "open" and (.attempts // 0) == 0 and .passes == false and .last_verify == null' "$f" >/dev/null \
+    || die "drop refuses $id: only a task never attempted (open, attempts 0, never verified) may be dropped"
+  if [ -n "$by" ]; then
+    [ "$by" != "$id" ] || die "drop: $id cannot be superseded by itself"
+    jq -e --arg b "$by" '.tasks[] | select(.id == $b)' "$f" >/dev/null || die "drop: unknown task '$by' in $plan"
+  fi
+  local json
+  json=$(jq --arg id "$id" --arg by "$by" '
+    .tasks |= (map(select(.id != $id))
+      | map(.id as $self
+            | .depends_on = ([(.depends_on // [])[] | if . == $id then (if $by == "" then empty else $by end) else . end
+                              | select(. != $self)]
+                             | reduce .[] as $d ([]; if index([$d]) then . else . + [$d] end))))' "$f")
+  # The replacement inherits the dropped task's dependents; one it already waits on would be a cycle.
+  if printf '%s' "$json" | jq -e '
+      ([.tasks[] | {(.id): (.depends_on // [])}] | add // {}) as $g
+      | any(.tasks[].id as $s
+            | {seen: [], q: ($g[$s] // [])}
+            | until(.q | length == 0;
+                .q[0] as $n | .q = .q[1:]
+                | if (.seen | index([$n])) then . else .seen += [$n] | .q += ($g[$n] // []) end)
+            | .seen | index([$s]) != null; .)' >/dev/null; then
+    die "drop: superseding $id by $by would create a dependency cycle"
+  fi
+  local deps; deps=$(jq -r --arg id "$id" '[.tasks[] | select((.depends_on // []) | index([$id])) | .id] | join(",")' "$f")
+  atomic_write "$f" "$(printf '%s' "$json" | bump)"
+  echo "dropped $id from $plan${by:+ (superseded by $by)}${deps:+; depends_on rewritten in $deps}"
 }
 
 cmd_verify() {
@@ -674,6 +718,7 @@ case "$cmd" in
   set)    [ $# -ge 3 ] || usage; cmd_set "$@";;
   add-verify) [ $# -ge 3 ] || usage; cmd_add_verify "$@";;
   reset-verify) [ $# -ge 3 ] || usage; cmd_reset_verify "$@";;
+  drop)   [ $# -ge 2 ] || usage; cmd_drop "$@";;
   verify)
     [ $# -ge 2 ] || usage
     if [ "${2:-}" = "--changed" ]; then

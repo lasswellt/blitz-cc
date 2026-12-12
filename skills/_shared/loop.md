@@ -20,7 +20,7 @@ Siblings: [sessions.md](/_shared/sessions.md), [agents.md](/_shared/agents.md), 
 | `docs/plans/<slug>/progress.md` | `build` (task boundaries), `check`, `next --loop` (rulings), main thread only | `build` (recovery map), `learn`, humans | tracked |
 | `docs/plans/<slug>/check-report.md` | `check` | `next-state.sh` (row 3/4 freshness), `ship`, `learn` | tracked |
 | `docs/plans/<slug>/check-report.json` | `check` | CI, evals, `next` | tracked; schema `blitz-check-report/1.0` |
-| `docs/plans/archive/<date>-<slug>/` | `ship` or `learn` (move on done) | `learn`, humans | tracked |
+| `docs/plans/archive/<date>-<slug>/` | `next --loop` row 4 or `ship` (move on done) | `learn`, humans | tracked |
 | `docs/plans/BACKLOG.md` | `todo` | `plan` | tracked |
 | `docs/plans/goals.jsonl` | **`scripts/goals.sh` only** (`next --goal`, `next --loop` goal steps) | `next-state.sh` | tracked |
 | `docs/plans/<slug>/holdout.json` | **`tasks.sh holdout` only** (`plan`: checks, test locks) | `check`; hidden from `dev`/`test-writer` | tracked |
@@ -61,10 +61,10 @@ Top level: `"$schema": "blitz-tasks/1.0"`, `plan` (slug), `updated` (ISO-8601), 
 | `verify[]` | executable checks; `timeout` in seconds; `tasks.sh verify` runs them in order and stops at the first failure. Post-merge `--changed`, `add-verify` and `set … depends_on=`: reference §Scripts. |
 | `passes` | written only by `tasks.sh verify`; mirrors `last_verify.ok` |
 | `last_verify.tail` | ≤200 chars of the failing command's output (evidence, not a summary) |
-| `last_verify.runs[]` | one entry per command that ran; the critic adjudicates from it, not a re-run (reference §`last_verify.runs[]`) |
+| `last_verify.runs[]` | one entry per command that ran; the critic judges from it, not a re-run (reference §`last_verify.runs[]`) |
 | `blocked_reason` | vocabulary below |
 | `origin` | provenance; `tasks.sh add` and `startup-validate.sh` reject a value outside the enum above |
-| `fingerprint` | optional, check-filed only (reference §Finding fingerprints) |
+| `fingerprint` | check-filed only (reference §Finding fingerprints) |
 | `notes` | free-text `key: value` tokens; `tasks.sh set … notes=` replaces the whole string. `build` passes it verbatim into the `dev` prompt, so `startup-validate.sh` injection-scans it. Format and vocabulary: reference §`notes` tokens. |
 
 ### `blocked_reason` vocabulary
@@ -76,7 +76,7 @@ Top level: `"$schema": "blitz-tasks/1.0"`, `plan` (slug), `updated` (ISO-8601), 
 | `test-assertion-suspect` | the agent replied `ESCALATE:` because the test itself looks wrong | `next` row 1 → `LOOP_ESCALATE` (operator reviews the test) |
 | `check-recurring` | a check finding's fingerprint was already filed: the fix did not hold | `next` row 1 → `LOOP_ESCALATE` |
 | `scope-expansion-needed` | the agent needs a file outside `files` | `build` re-dispatches with expanded `files` (not a loop escalation) |
-| `circuit-breaker` | third failed attempt with no specific classifier | `check` surfaces it; the loop continues with the next task |
+| `circuit-breaker` | third failed attempt with no specific classifier | other ready tasks run first; then `next` row 1 (stalled plan) |
 | `dependency-missing` | an upstream task did not deliver the expected exports | blocked until the dependency is `done` |
 | `ratchet:<metric>` | the task's diff regressed a ratchet metric | `check --fix`, then `build` |
 

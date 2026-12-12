@@ -32,6 +32,8 @@
 # for a task blocked `check-recurring`, and for a plan that has run BLITZ_MAX_CHECK_ROUNDS (5)
 # check ticks without a PASS (build/check convergence cap; build ticks reset the breaker, not this).
 # A fresh FAIL report without a `filed:` key (older check) stays row 3 so check --fix retries.
+# Row 1 also fires, after rows 2-4 found nothing, for a stalled plan: active, not all done, no task
+# in_progress and none ready, because what is left is blocked (any reason) or waits on a blocked task.
 #
 # Loop circuit breaker (row 1): reads .cc-sessions/loop-ticks.jsonl, one line per
 # `next --loop` tick ({row, plan, task, progress, error}), written by next Phase 4.
@@ -175,6 +177,7 @@ if [ -d "$PLANS_DIR" ]; then
        blocked:[.tasks[] | select(.status=="blocked") | {id, reason:(.blocked_reason // "unknown")}],
        open_ready:([.tasks[] | select(.status=="open")] as $open | (.tasks | map(select(.status=="done") | .id)) as $done
                    | [$open[] | select(all(.depends_on[]?; . as $x | $done | index($x) != null))] | map({id,title,role,files,verify,attempts})),
+       open_waiting:[.tasks[] | select(.status=="open") | .id],
        all_done:((.tasks | length) > 0 and all(.tasks[]; .status=="done"))}' "$d/tasks.json" 2>/dev/null) || continue
     plans_rows+="$row"$'\n'
   done
@@ -193,6 +196,8 @@ printf '%s' "$plans_rows" | jq -sc --argjson inbox "$inbox_pending" --argjson wa
   | ([$active[] | select(.check_rounds >= $crmax and ((.all_done and (.check_stale | not) and .check_result == "PASS") | not))] | .[0]) as $capped
   | ([$active[] | select(.all_done and (.check_stale or (.check_result | IN("PASS","CONDITIONAL") | not)))] | .[0]) as $needs_check
   | ([$active[] | select(.all_done and (.check_stale | not) and .check_result == "PASS")] | .[0]) as $verified
+  | ([$active[] | select((.tasks | length) > 0 and (.all_done | not) and (.in_progress | length) == 0 and (.open_ready | length) == 0
+                         and ((.blocked | length) > 0 or (.open_waiting | length) > 0))] | .[0]) as $stalled
   | ($work // $needs_check // $verified // $ruling) as $pick
   | (if $work == null then null
      elif ($work.in_progress | length) > 0 then ($work.tasks[] | select(.id == $work.in_progress[0]) | {id,title,role,files,verify,attempts})
@@ -219,6 +224,11 @@ printf '%s' "$plans_rows" | jq -sc --argjson inbox "$inbox_pending" --argjson wa
           in_progress:$work.in_progress, check_stale:$work.check_stale, check_result:$work.check_result}
     elif $needs_check != null then . + {row:3, reason:"all tasks done in \($needs_check.slug); check report missing, stale, or not PASS", active_plan:$needs_check.slug, plan_priority:$needs_check.priority, next_task:null, in_progress:[], check_stale:true, check_result:$needs_check.check_result}
     elif $verified != null then . + {row:4, reason:"\($verified.slug) verified PASS; mark done, learn, archive; ship is slash-only", active_plan:$verified.slug, plan_priority:$verified.priority, next_task:null, in_progress:[], check_stale:false, check_result:"PASS"}
+    elif $stalled != null then . + {plan_priority:$stalled.priority, row:1, active_plan:$stalled.slug, next_task:null, in_progress:[], check_stale:false, check_result:"none",
+          reason:(def safe: tostring | gsub("[^A-Za-z0-9_.:/ -]"; "") | .[0:80];
+                  if ($stalled.blocked | length) > 0
+                  then "plan \($stalled.slug) stalled: only blocked tasks remain (\($stalled.blocked[0].id | safe) \($stalled.blocked[0].reason | safe))"
+                  else "plan \($stalled.slug) stalled: no task is ready (\($stalled.open_waiting[0] | safe) waits on a task that is not done)" end)}
     elif $goal != null and $goal.status == "pending" and $goal.fast_path then . + {plan_priority:null, row:5, reason:"goal \($goal.id) pending, fast path (\($goal.fast_reason)): skip research, plan it with --review", active_plan:null, next_task:null, in_progress:[], check_stale:false, check_result:"none", goal_step:"plan"}
     elif $goal != null and $goal.status == "pending" then . + {plan_priority:null, row:5, reason:"goal \($goal.id) pending: research it\(if ($goal.fast_reason // "not flagged --fast") == "not flagged --fast" then "" else " (fast path refused: \($goal.fast_reason))" end)", active_plan:null, next_task:null, in_progress:[], check_stale:false, check_result:"none", goal_step:"research"}
     elif $goal != null and $goal.status == "researched" then . + {plan_priority:null, row:5, reason:"goal \($goal.id) researched: plan it with --review", active_plan:null, next_task:null, in_progress:[], check_stale:false, check_result:"none", goal_step:"plan"}

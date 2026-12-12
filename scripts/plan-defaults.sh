@@ -129,7 +129,10 @@ cmd_build() {
     ([$plans[] as $p
       | ([$p.tasks[] | select(.blocked_reason != null) | {task: .id, reason: .blocked_reason}] + $p.blocked)
       | unique[] | . + {plan: $p.plan, files: files_of($p; .task)}]) as $esc
-    | ([$plans[] as $p | $p.tasks[] | select(.origin == "check" and ((.rule | rid) != null or (.fingerprint | rid) != null))
+    # check files tasks (origin check) and reopens done ones with add-verify plus a rule: token.
+    | ([$plans[] as $p | $p.tasks[]
+        | select((.origin == "check" or (.rule | rid) != null or .blocked_reason == "check-recurring")
+                 and ((.rule | rid) != null or (.fingerprint | rid) != null))
         | {key: (if (.rule | rid) != null then .rule else "fp:" + .fingerprint end),
            rule: (.rule | rid), fingerprint: .fingerprint, plan: $p.plan, ref: ($p.ref + ":" + .id),
            files: .files, regression: false,

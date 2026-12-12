@@ -43,15 +43,16 @@ HEAD_START=$(git rev-parse HEAD); DONE_START=$(cat docs/plans/*/tasks.json 2>/de
 | `row` / `reason` | the decision row (0–5, tie-break 0 > 1 > … > 5) and a one-line why |
 | `active_plan` | first `spec.md` with `status: active` (by `priority`, then `created`), or `null` |
 | `next_task` | `{id, title, role, files, verify, attempts}`: first `in_progress`, else first `open` task whose `depends_on` are all `done` |
-| `blocked` / `escalate` | every `blocked` task with its reason; `escalate` is the subset with reason ∈ {`hard_spec`, `oracle-underivable`, `test-assertion-suspect`} |
+| `blocked` / `escalate` | every `blocked` task with its reason; `escalate` is the subset with reason ∈ {`hard_spec`, `oracle-underivable`, `test-assertion-suspect`, `check-recurring`} |
 | `paused_plans` | plans skipped (`audit` output stays paused until a human activates it) |
 | `inbox_pending` | `pending` lines in `.cc-sessions/inbox.jsonl` |
 | `sessions_waiting` | live session records with `waitingFor ≠ null` |
 | `kill_switch` | `.cc-sessions/STOP` exists: row 0; every tool call is already denied, print `LOOP_DEFER` and exit |
-| `check_stale` | no `check-report.md` with PASS newer than the last `tasks.json` change |
+| `check_stale` | freshness only, independent of the result: report missing or older than the last `tasks.json` change |
 | `loop_breaker` | `{open, reason}` from `.cc-sessions/loop-ticks.jsonl`: open after 3 build/check ticks with no progress or 5 with the same error → row 1 |
 | `check_rounds` | row-3 ticks for the plan since the last reset; `BLITZ_MAX_CHECK_ROUNDS` (5) without PASS → row 1 |
 | `goal` / `goal_step` | first open queued goal; row 5's step (`research`, `plan`, `close`) |
+| `risk` | the active plan's `spec.md` `risk:` (`fast`, `standard`, `deep`) or `null` |
 
 `--plan <slug>` overrides `active_plan` for rows 2–4; if that plan is `paused` or `done`, say so and fall through to row 5. Re-run the script after Phase 0.5 so `inbox_pending` reflects triage.
 
@@ -68,13 +69,13 @@ Pick the lowest matching row; `next-state.sh` already computed it, this phase on
 | # | Condition | Default prints | `--loop` does |
 |---|---|---|---|
 | 0 | `inbox_pending > 0` after triage, or `sessions_waiting > 0`, or `kill_switch` | the pending items | `LOOP_DEFER` |
-| 1 | `escalate[]` non-empty (`blocked_reason` ∈ {`hard_spec`, `oracle-underivable`, `test-assertion-suspect`, `check-recurring`}), `loop_breaker.open`, the check-round cap, or all tasks `done` with a fresh `CONDITIONAL` or `FAIL` report that filed nothing | the escalation (plan, id, reason, `last_verify.tail`) | notify (Phase 4 order), then `LOOP_ESCALATE` |
+| 1 | `escalate[]` non-empty (`blocked_reason` ∈ {`hard_spec`, `oracle-underivable`, `test-assertion-suspect`, `check-recurring`}), `loop_breaker.open`, the check-round cap, all tasks `done` with a fresh `CONDITIONAL` or `FAIL` report that filed nothing, or a stalled plan (rows 2–4 match nothing; only blocked tasks, or tasks waiting on them, remain) | the escalation (plan, id, reason, `last_verify.tail`) | notify (Phase 4 order), then `LOOP_ESCALATE` |
 | 2 | active plan has an `in_progress` task or an `open` task whose deps are `done` | `/blitz:build <slug>` | `Skill({ skill: "blitz:build", args: "<slug> --autonomous" })` for `next_task` |
-| 3 | all tasks `done`; report missing or stale | `/blitz:check --scope plan <slug> --fix` | `Skill({ skill: "blitz:check", args: "--scope plan <slug> --fix" })` |
+| 3 | all tasks `done`; report missing, stale, or FAIL without a `filed:` key (older check) | `/blitz:check --scope plan <slug> --fix` | `Skill({ skill: "blitz:check", args: "--scope plan <slug> --fix" })` |
 | 4 | `check-report.md` PASS and fresh | `Ready: /blitz:ship --plan <slug>` | set spec `status: done`; `Skill({ skill: "blitz:learn", args: "<slug>" })`; move to `docs/plans/archive/<date>-<slug>/`; print `Ready: /blitz:ship --plan <slug>` |
 | 5 | nothing open; `goal_step` set when a queued goal is open | `goal_step` ? the goal step : `LOOP_DONE` | `goal_step`: run it (§3.5); else `ScheduleWakeup stop:true` (self-paced only) + `LOOP_DONE` |
 
-Rows beyond these do not exist: `blocked` tasks with any other reason (`scope-expansion-needed`, `circuit-breaker`, `dependency-missing`, `ratchet:<metric>`) are `build`'s or `check`'s business and never stop the loop; the tick moves on to the next ready task and lists them in the report. `ship` is never in a dispatch column: row 4 prints the ready line and stops.
+Rows beyond these do not exist: `blocked` tasks with any other reason (`scope-expansion-needed`, `circuit-breaker`, `dependency-missing`, `ratchet:<metric>`) do not stop the loop while another task is ready: the tick builds it and lists them in the report. Once nothing else is ready the plan is stalled and row 1 escalates it. `ship` is never in a dispatch column: row 4 prints the ready line and stops.
 
 ---
 
@@ -117,7 +118,7 @@ Writes `gate.json` for the tick so the Stop hook can hold the turn until verific
 
 ### 3.3 Session-conflict pre-check (soft fail)
 
-`ListAgents` (rows per [sessions.reference.md](/_shared/sessions.reference.md) §3). If another live `build` / `check` session (overlay `state ∈ {working, blocked}`, not stale) holds the same plan, do NOT abort; message it and defer per [sessions.reference.md](/_shared/sessions.reference.md) §5 (`SendMessage(to, "blitz: next --loop deferring to your build <slug>", notify_when_idle: true)` when the tool is available; WARN-only text otherwise). A peer with `waitingFor ≠ null` is never messaged; that is row 0.
+`ListAgents`; another live `build` / `check` session on the same plan means message it and defer, never abort: [references/main.md](references/main.md) §3.3 Session-conflict pre-check.
 
 Tick shape: [references/main.md](references/main.md) §Tick report examples.
 

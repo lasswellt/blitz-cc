@@ -14,7 +14,7 @@ The `notes` field of a task is one free-text string of `key: value` (or `key:val
 |---|---|---|
 | `design_quality: skip`, `standard` or `high` | the planner or an operator, through `tasks.sh add --notes` or `tasks.sh set … notes=`; nothing sets it automatically | read by `ui-build` references §5.4.2; absent means `standard` |
 | `issue:#<n>` | `plan --issues` | |
-| `rule: <id>` | `check`, on every task it files (the registry id, critic rule or gate name it passed to `tasks.sh fp`) | `plan-defaults.sh build` groups recurring findings by it; a task without it is grouped by `fingerprint` |
+| `rule: <id>` | `check`, on every task it files or reopens with `add-verify` (the registry id, critic rule or gate name it passed to `tasks.sh fp`) | `plan-defaults.sh build` groups recurring findings by it; a task without it is grouped by `fingerprint` |
 | `scope+<path>` | `build`, on a `scope-expansion-needed` re-dispatch | |
 | `test-only: <why>` | `plan`, beside `--test-only-ok` | |
 
@@ -91,7 +91,7 @@ Every path keeps the adversarial critic, the held-out checks and the locks; risk
 
 | Field | Built from | Recurs when (`--min`, `BLITZ_DEFAULTS_MIN`, default 2) |
 |---|---|---|
-| `recurring_rules[]` `{rule, fingerprint, paths, filings, regressions, plans, refs, signals}` | check-filed tasks, keyed by their `rule:` notes token (else `fingerprint`); ledger rows whose `reconcile` is `regression` | filed ≥ min times across plans, its task was blocked `check-recurring`, or the ledger saw it regress |
+| `recurring_rules[]` `{rule, fingerprint, paths, filings, regressions, plans, refs, signals}` | tasks `check` filed (`origin: check`) or reopened (a `rule:` notes token) and tasks blocked `check-recurring`, keyed by their `rule:` token (else `fingerprint`); ledger rows whose `reconcile` is `regression` | filed ≥ min times across plans, its task was blocked `check-recurring`, or the ledger saw it regress |
 | `escalations[]` `{reason, risk_floor, count, plans, paths}` | each task's `blocked_reason` and every `progress.md` line that says `blocked` with a vocabulary value | always recorded; `risk_floor` deep for `hard_spec`, `oracle-underivable`, `test-assertion-suspect`, `check-recurring`; standard for `circuit-breaker`, `scope-expansion-needed`, `ratchet:*`; none for `dependency-missing` |
 | `risk_promotions[]` `{reason, risk_floor, count, plans, paths}` | `Ruling: risk promoted to deep (<reason>)`, classed `p0-p1`, `lock`, `check-recurring` or `other`; paths are the plan's check-filed files | always deep |
 | `review_rejects[]` `{class, count, recurring, plans}` | `Ruling: plan-review … REJECT pr-0n …` lines | rejected for the class in ≥ min plans |
@@ -121,6 +121,7 @@ Atomic (write to temp, `mv`). Exit 0 ok, 1 verify failed, 2 usage or contract er
 | `tasks.sh set <plan> <id> key=value …` | updates `status`, `blocked_reason`, `notes`, `title`, `role`, `attempts=N` or `attempts=+1`; refuses `status=done` unless `passes ∧ last_verify.ok`; refuses `passes` and `last_verify`; bumps `updated`. The unblock recipe after a circuit-breaker is `set … status=open attempts=0` |
 | `tasks.sh add-verify <plan> <id> 'cmd::timeout' …` | appends checks after `add`; resets `passes` and reopens a `done` task; rejects a missing or empty command and an unknown task |
 | `tasks.sh reset-verify <plan> <id> [--test-only-ok] 'cmd::timeout' …` | replaces `verify[]`; only for a task that is `open`, has 0 attempts and `passes: false` (plan-review remediation, never a way to soften a built task) |
+| `tasks.sh drop <plan> <id> [--by <new-id>]` | removes a task never attempted (the `reset-verify` test); every `depends_on` entry naming it becomes `<new-id>`, or is removed without `--by`; refuses an unknown `<new-id>` and a cycle. Plan-review supersession: a superseded task is dropped, never parked as `blocked` |
 | `tasks.sh set <plan> <id> depends_on=T-001,T-003` | rewrites the dependency edges (empty clears them); refuses an unknown id, a self-dependency and a cycle, leaving the file unchanged |
 | `tasks.sh verify <plan> <id> [--dry]` | runs `verify[]` in order under each timeout; writes `passes` and `last_verify {ts, ok, failed, tail, runs[]}`; flips `status` to `done` on pass and back to `in_progress` when a previously done task fails; exit 0 when all pass, 1 otherwise |
 | `tasks.sh next <plan>` | prints the first `in_progress` task, else the first `open` task whose `depends_on` are all `done`, as one JSON object; empty when none |
@@ -167,12 +168,12 @@ Flags: `--plans-dir <dir>`, `--sessions-dir <dir>`, `--no-agent-view` (skip `cla
 | Field | Meaning |
 |---|---|
 | `row`, `reason` | the lowest matching row (table below) and why |
-| `active_plan`, `plan_priority` | first `spec.md` with `status: active` (by `priority`, then `created`, then slug). Rows 2-4 set both. Row 0 with an inbox pending or a session waiting reports what rows 2-4 would pick, as information only; the kill-switch row 0 leaves both `null`. Row 1 carries the plan's priority for the check-cycle cap, the unfileable FAIL and the CONDITIONAL ruling, and `null` otherwise. Row 5 is `null` |
+| `active_plan`, `plan_priority` | first `spec.md` with `status: active` (by `priority`, then `created`, then slug). Rows 2-4 set both. Row 0 with an inbox pending or a session waiting reports what rows 2-4 would pick, as information only; the kill-switch row 0 leaves both `null`. Row 1 carries the plan's priority for the check-cycle cap, the unfileable FAIL, the CONDITIONAL ruling and a stalled plan, and `null` otherwise. Row 5 is `null` |
 | `next_task` | first `in_progress` task, else first `open` task whose `depends_on` are all `done`, as an object; set on row 2 and, as information only, on the inbox or waiting row 0; `null` otherwise |
 | `in_progress` | ids in progress in the active plan |
 | `blocked`, `escalate` | every `blocked` task across active plans with its reason; `escalate` is the subset whose reason needs a human |
 | `paused_plans`, `done_plans_unarchived` | plans `next` skips (`audit` output stays paused until a human activates it); done plans still under `docs/plans/` |
-| `check_stale`, `check_result` | no `check-report.md` with PASS at or after the last task change; the report's `result` or `none` |
+| `check_stale`, `check_result` | freshness only: no `check-report.md`, no `ts`, or a `ts` older than the last `tasks.json` change, independent of the result; the report's `result` or `none` |
 | `inbox_pending` | pending `inbox.jsonl` lines after triage |
 | `sessions_waiting` | live session records with `waitingFor ≠ null` ([sessions.md](/_shared/sessions.md)) |
 | `kill_switch` | `.cc-sessions/STOP` exists |
@@ -229,7 +230,7 @@ Interactive runs never write the file. Never wire a prompt-type Stop hook in the
 | # | Condition | Default prints | `--loop` does |
 |---|---|---|---|
 | 0 | `kill_switch`, or `inbox_pending > 0` after triage, or `sessions_waiting > 0` | the pending items, plus the plan and task rows 2–4 would pick (null under the kill switch) | `LOOP_DEFER` |
-| 1 | a task is `blocked` with reason ∈ {`hard_spec`, `oracle-underivable`, `test-assertion-suspect`, `check-recurring`}; the loop breaker is open; the plan ran `BLITZ_MAX_CHECK_ROUNDS` (5) check ticks without PASS; or all tasks `done` with a fresh `CONDITIONAL` report, or a fresh `FAIL` report whose `filed:` is `[]` (`check` filed nothing to build) | the escalation | notify, then `LOOP_ESCALATE` |
+| 1 | a task is `blocked` with reason ∈ {`hard_spec`, `oracle-underivable`, `test-assertion-suspect`, `check-recurring`}; the loop breaker is open; the plan ran `BLITZ_MAX_CHECK_ROUNDS` (5) check ticks without PASS; all tasks `done` with a fresh `CONDITIONAL` report, or a fresh `FAIL` report whose `filed:` is `[]` (`check` filed nothing to build); or, when rows 2–4 match nothing, a plan is stalled: not all `done`, nothing `in_progress` or ready, because what is left is `blocked` (any reason) or waits on a blocked task | the escalation | notify, then `LOOP_ESCALATE` |
 | 2 | active plan has an `in_progress` task or an `open` task whose deps are `done` | `/blitz:build <slug>` | dispatch `build <slug>` for `next_task` |
 | 3 | all tasks `done` and the report is missing, stale, or `FAIL` without a `filed:` key (older check) | `/blitz:check --scope plan <slug> --fix` | dispatch `check` |
 | 4 | `check-report.md` PASS and fresh | `Ready: /blitz:ship --plan <slug>` | set spec `status: done`, dispatch `learn <slug>`, archive the plan, print `Ready: /blitz:ship --plan <slug>` |

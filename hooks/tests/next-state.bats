@@ -307,3 +307,50 @@ GOALS() { bash "$HOOKS_DIR/../../scripts/goals.sh" "$@"; }
   sed -i 's/^risk: deep$/risk: extreme/' "$BLITZ_PLANS_DIR/demo/spec.md"
   ns; [ "$(printf '%s' "$output" | jq -r .risk)" = "null" ]
 }
+
+# --- stalled plans: only blocked tasks left, or open tasks waiting on them ---
+@test "stalled: a non-escalating blocked task with the rest done escalates instead of LOOP_DONE" {
+  spec demo active 3
+  bash "$TASKS" add demo --id T-001 --title "a" --verify-cmd "true" >/dev/null
+  bash "$TASKS" add demo --id T-002 --title "b" --verify-cmd "true" >/dev/null
+  bash "$TASKS" verify demo T-001 >/dev/null
+  bash "$TASKS" set demo T-002 blocked_reason=circuit-breaker >/dev/null
+  ns; [ "$status" -eq 0 ]
+  [ "$(printf '%s' "$output" | jq -r .row)" = "1" ]
+  [ "$(printf '%s' "$output" | jq -r .active_plan)" = "demo" ]
+  [ "$(printf '%s' "$output" | jq -r .plan_priority)" = "3" ]
+  [ "$(printf '%s' "$output" | jq -r .reason)" = "plan demo stalled: only blocked tasks remain (T-002 circuit-breaker)" ]
+  [ "$(printf '%s' "$output" | jq -c .escalate)" = "[]" ]
+}
+
+@test "stalled: an open task that depends on a blocked one escalates" {
+  spec demo active
+  bash "$TASKS" add demo --id T-001 --title "a" --verify-cmd "true" >/dev/null
+  bash "$TASKS" add demo --id T-002 --title "b" --depends T-001 --verify-cmd "true" >/dev/null
+  bash "$TASKS" set demo T-001 blocked_reason=dependency-missing >/dev/null
+  ns; [ "$(printf '%s' "$output" | jq -r .row)" = "1" ]
+  printf '%s' "$output" | jq -r .reason | grep -qF "plan demo stalled: only blocked tasks remain (T-001 dependency-missing)"
+  [ "$(printf '%s' "$output" | jq -r .next_task)" = "null" ]
+}
+
+@test "stalled: a blocked task does not stop other ready work or another plan" {
+  spec demo active 1; spec other active 2
+  bash "$TASKS" add demo --id T-001 --title "a" --verify-cmd "true" >/dev/null
+  bash "$TASKS" add demo --id T-002 --title "b" --verify-cmd "true" >/dev/null
+  bash "$TASKS" set demo T-001 blocked_reason=scope-expansion-needed >/dev/null
+  ns; [ "$(printf '%s' "$output" | jq -r .row)" = "2" ]; [ "$(printf '%s' "$output" | jq -r .next_task.id)" = "T-002" ]
+  bash "$TASKS" verify demo T-002 >/dev/null
+  bash "$TASKS" add other --id T-001 --title "c" --verify-cmd "true" >/dev/null
+  ns; [ "$(printf '%s' "$output" | jq -r .row)" = "2" ]; [ "$(printf '%s' "$output" | jq -r .active_plan)" = "other" ]
+}
+
+@test "stalled: a goal plan with only blocked tasks names the stall, not 'no open work'" {
+  GOALS add "Add CSV export" >/dev/null
+  GOALS set G-001 research_doc=docs/research/x.md status=researched slug=csv-export status=active >/dev/null
+  spec csv-export active
+  bash "$TASKS" add csv-export --id T-001 --title "a" --verify-cmd "true" >/dev/null
+  bash "$TASKS" set csv-export T-001 blocked_reason=ratchet:coverage >/dev/null
+  ns; [ "$(printf '%s' "$output" | jq -r .row)" = "1" ]
+  [ "$(printf '%s' "$output" | jq -r .active_plan)" = "csv-export" ]
+  [ "$(printf '%s' "$output" | jq -r .reason)" = "plan csv-export stalled: only blocked tasks remain (T-001 ratchet:coverage)" ]
+}
