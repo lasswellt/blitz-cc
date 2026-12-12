@@ -1,6 +1,6 @@
 ---
 name: build
-description: "Implements work: a one-sentence change inline, or the next task from docs/plans/<slug>/tasks.json with a fresh dev agent per task, verify gate, and fix loop. Use for 'build', 'implement', 'fix issue #N', 'make this change', 'work the plan'. --parallel fans out disjoint tasks."
+description: "Implements work: a one-sentence change inline, or the next task from docs/plans/<slug>/tasks.json with a fresh dev agent per task, verify gate, and fix loop. Use for 'build', 'implement', 'fix issue #N', 'make this change', 'work the plan'. Deep plans or --parallel fan out disjoint tasks."
 argument-hint: "[<slug>|<task-id>|--issue <n>|\"<change>\"] [--parallel] [--autonomous]"
 allowed-tools: Read, Glob, Grep, ToolSearch, Agent, SendMessage, ListAgents, Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/test-selector.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/toolchain.sh *), Bash(git status *), Bash(git diff *), Bash(git --no-pager diff *), Bash(git log *), Bash(git --no-pager log *), Edit(docs/plans/**), Edit(.cc-sessions/**)
 model: inherit
@@ -44,9 +44,9 @@ One skill, three modes. `build` writes `tasks.json` only through `scripts/tasks.
 | Argument | Mode |
 |---|---|
 | quoted `"<change>"`, or `--issue N` with no `docs/plans/*/tasks.json` carrying `origin: issue:N` | **inline** (§Inline), if §0.3 holds; otherwise say so and route to `/blitz:plan` |
-| `<slug>` (a directory under `docs/plans/`) | **task**: loop over ready tasks |
+| `<slug>` (a directory under `docs/plans/`) | **task**: loop over ready tasks; **parallel** when §0.4 selects waves |
 | `<task-id>` (`T-nnn`; resolve the slug by grepping `docs/plans/*/tasks.json` for the id; ambiguous → ask) | **task**: that one task only |
-| `<slug> --parallel` | **parallel** (§Parallel) if §0.4 holds; otherwise sequential with a one-line reason |
+| `<slug> --parallel` | **parallel** (§Parallel) if §0.4 holds, on any plan risk; otherwise sequential with a one-line reason |
 | none | `scripts/next-state.sh` → `active_plan`; none active → print `LOOP_DONE` and stop |
 
 `--autonomous` (or `BLITZ_AUTONOMOUS=1`, set by `next --loop`) keeps looping without a review pause and arms the Stop gate (§Gate). Without it, every task boundary is a stopping point where the user may review.
@@ -57,9 +57,9 @@ One skill, three modes. `build` writes `tasks.json` only through `scripts/tasks.
 2. ≤5 files change.
 3. No new dependency, no new directory, no schema/auth/env change (Tier 4 in [agents.reference.md](/_shared/agents.reference.md) §9).
 
-### 0.4 Parallel preconditions ([agents.reference.md](/_shared/agents.reference.md) §5.2)
+### 0.4 Fan-out gate and parallel preconditions ([agents.reference.md](/_shared/agents.reference.md) §5.2)
 
-Fall back to sequential, printing the reason, unless all hold: `worktree.baseRef: "head"`; no stale agent branch ahead of `origin/HEAD`; no `WorktreeCreate` hook in project settings; ≥3 open ready tasks with pairwise-disjoint `files`; no other live session on the plan; `--parallel` passed. Cap 4 per wave. Checks: [references/main.md](references/main.md) §0.4 Parallel preconditions.
+`tasks.sh fanout <slug> [--parallel]` decides: `waves` on a `risk: deep` plan or when the user passed `--parallel`, else `sequential` (one `dev` per task, no `build-wave`). The flag is a human decision and wins; on `override: true` append `Ruling: waves by user flag; --parallel overrides risk: <risk>` to `progress.md`. Then fall back to sequential, printing the reason, unless all hold: `worktree.baseRef: "head"`; no stale agent branch ahead of `origin/HEAD`; no `WorktreeCreate` hook; ≥3 ready tasks with pairwise-disjoint `files`; no other live session on the plan. Cap 4 per wave. Checks: [references/main.md](references/main.md) §0.4.
 
 ## Inline mode
 
@@ -101,17 +101,17 @@ Disarm the gate. Commit plan state (`progress.md`, `tasks.json`) on the main bra
 
 ## Parallel mode
 
-Only after §0.4 passed. Everything in Task mode still applies per task; what changes is dispatch and merge. Mechanics in [references/main.md](references/main.md) §Wave mechanics.
+Only after §0.4 selected waves and its preconditions passed. Everything in Task mode still applies per task; what changes is dispatch and merge. Mechanics in [references/main.md](references/main.md) §Wave mechanics.
 
 ### P.1 Waves
 
-Kahn layering on `depends_on` over open tasks: wave 0 = no unmet deps; wave N = deps all in waves < N or already `done`. Print the wave plan and the critical path. Drop from a wave any task whose `files` intersect another task's in the same wave (the later id waits); cap 4 per wave, overflow queues by `schema/type > server > store > component > test`. The layering is a pure function of `tasks.json`; recomputing it after compaction gives the same waves.
+Kahn layering on `depends_on` over open tasks; a task whose `files` intersect another's in the same wave waits for the next (later id waits); cap 4. Print the wave plan and the critical path. The layering is a pure function of `tasks.json`, so compaction recomputes the same waves. Detail: [references/main.md](references/main.md) §Layering.
 
 ### P.2 Dispatch one wave
 
 Mark every task in the wave `in_progress` and append its start line. Then:
 
-- **Workflow path** when the `Workflow` tool is present and `BLITZ_DISPATCH != agent`: call `/blitz:build-wave` with `args: { plan, wave, tasks: [{id, role, prompt}], replySchema }`: `prompt` is the 11-item spec, `replySchema` the §4.2 JSON. It returns `{ wave, tasks: [{id, ok, result}] }`; `result: null` = the agent died → treat as `BLOCKED circuit-breaker`. Any failure (tool absent, not allowed in `-p`, script error) → Agent path, never hard-fail. Feed `task_start.detail.dispatch: "workflow"|"agent"`.
+- **Workflow path** when the `Workflow` tool is present and `BLITZ_DISPATCH != agent`: call `/blitz:build-wave` (`prompt` is the 11-item spec, `replySchema` the §4.2 JSON; shapes in [references/main.md](references/main.md) §Dispatch paths); `result: null` = the agent died → `BLOCKED circuit-breaker`. Any failure (tool absent, not allowed in `-p`, script error) → Agent path, never hard-fail. Feed `task_start.detail.dispatch: "workflow"|"agent"`.
 - **Agent path**: one `Agent(subagent_type: "blitz:dev", description: "build <ID>", name: "dev-<ID>", model: "sonnet", effort: "medium" (`"high"` at `risk: deep`), isolation: "worktree", run_in_background: true, prompt: <spec>)` per task, all launched before waiting. Item 9 adds: branch label `build/<slug>/<ID>` (per task, so two same-role tasks in one wave never share a branch); commit inside the worktree.
 
 Arm the gate under `--autonomous` with `until: "build <slug> wave <N>"`.
@@ -136,11 +136,11 @@ Append `## <ISO> build wave <N> <done>/<n> done` and the phase one-liner `build 
 
 ### P.7 Selective re-verify and fix rounds
 
-Full sweep once (type-check, build, selected tests, lint). Failing → fix rounds ≤5, types first, then imports, then logic, then tests; re-runs use the selective strategy in [references/main.md](references/main.md) §Selective re-verify (tsc and build always full; tests and lint scoped to changed packages/files); the final round gets one full sweep. Commit each round `fix(<slug>): integration round <n>`. Still red after 5 → `BLOCKED: <slug> integration` with the remaining errors listed.
+Full sweep once (type-check, build, selected tests, lint). Failing → fix rounds ≤5, types first, then imports, then logic, then tests; re-runs use [references/main.md](references/main.md) §Selective re-verify; the final round gets one full sweep. Commit each round `fix(<slug>): integration round <n>`. Still red after 5 → `BLOCKED: <slug> integration` with the remaining errors listed.
 
 ### P.8 Cleanup
 
-Blitz removes nothing. The platform locks a worktree while its agent runs and sweeps unlocked ones by `cleanupPeriodDays`; `/blitz:sessions worktrees` lists what is left. Never delete a worktree that `claude agents --json` still reports.
+Blitz removes nothing; never delete a worktree that `claude agents --json` still reports. Platform facts: [references/main.md](references/main.md) §Cleanup.
 
 ---
 

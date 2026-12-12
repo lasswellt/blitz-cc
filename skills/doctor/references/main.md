@@ -73,7 +73,7 @@ Input: every `sprints/sprint-N/stories/*.md` whose frontmatter `status` is not `
 |---|---|---|
 | `id` (`S1-003`, `G001`) | `--id` | verbatim; the plan slug is `sprint-N` |
 | `title` | `--title` | verbatim, ≤80 chars |
-| `files[]` | `--files a,b` | comma-joined; empty list → task gets `files: []` and a `notes` line "no files declared in v2" (build --parallel will exclude it) |
+| `files[]` | `--files a,b` | comma-joined; empty list → task gets `files: []` and a `notes` line "no files declared in v2" (build waves will exclude it) |
 | `depends_on[]` | `--depends` | ids within the same sprint only; a cross-sprint id goes into `notes` |
 | `assigned_agent` | `--role` | `backend-dev→backend`, `frontend-dev→frontend`, `infra-dev→infra`, `test-writer→test`; unknown → omitted |
 | `verify[]` | `--verify-cmd "<cmd>::120"` | each entry verbatim, 120 s timeout (300 s when it matches the test-runner regex) |
@@ -252,7 +252,7 @@ Read `.claude/settings.json` (project) with `.claude/settings.local.json` overla
 
 | Id | Key | Expected | Severity | Remediation |
 |---|---|---|---|---|
-| D-304 | `worktree.baseRef` | `"head"` | **FAIL** when absent or `"fresh"` | `build --parallel` spawns `isolation: worktree` agents; the platform default branches them from `origin/<default>`, so every wave starts without the plan's own commits and the sequential merge conflicts. Add to `.claude/settings.json`: `{"worktree": {"baseRef": "head"}}` (`fix:auto`, merged with `jq -s '.[0] * .[1]'`). |
+| D-304 | `worktree.baseRef` | `"head"` | **FAIL** when absent or `"fresh"` | `build` waves (deep plans or `--parallel`) spawn `isolation: worktree` agents; the platform default branches them from `origin/<default>`, so every wave starts without the plan's own commits and the sequential merge conflicts. Add to `.claude/settings.json`: `{"worktree": {"baseRef": "head"}}` (`fix:auto`, merged with `jq -s '.[0] * .[1]'`). |
 | D-305 | `subagentPromptCacheTtl` | `"1h"` | WARN | `build` and `check` spawn `dev` and `critic` repeatedly; the 1 h TTL keeps their system prompt cached across tasks. Add `{"subagentPromptCacheTtl": "1h"}` (`fix:auto`). |
 | D-306 | `crossSessionInbound` | `accept` when `claude -p` loop workers are used; `hold` for Routines | WARN when a shell-loop script, a Routine prompt or `.claude/loop.md` exists and the key is absent | `-p` workers cannot read a held message before `dialogExpiry`, so a BLOCK from the conflict matrix never reaches them. Add `{"crossSessionInbound": "accept"}` for shell-loop workers, `"hold"` for Routine sessions ([sessions.reference.md](/_shared/sessions.reference.md) §5). Not auto-fixed: the right value depends on the runtime. |
 

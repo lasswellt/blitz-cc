@@ -133,8 +133,8 @@ Examples:
 ```
 [plan]    ├─ DECISION: Classified as architectural; writing spec.md
 [plan]    │  Reason: touches auth flow and two packages; one-sentence diff not possible
-[build]   ├─ DECISION: Task path, sequential (no --parallel)
-[build]   │  Reason: 4 open tasks, only 2 have disjoint files
+[build]   ├─ DECISION: Task path, sequential (risk: standard, no --parallel)
+[build]   │  Reason: tasks.sh fanout: fan-out runs only on the deep path
 ```
 
 ### Agent Spawning

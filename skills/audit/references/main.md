@@ -577,6 +577,8 @@ echo "[audit] dispatch=${BLITZ_DISPATCH:-auto} use_workflow=${USE_WORKFLOW}" >&2
 
 - **`USE_WORKFLOW` truthy AND `Workflow` tool available** → §1.2 (Workflow path).
 - **else, or on ANY `Workflow` failure** → fall back to §1.1 (`Agent()` path). Never hard-fail.
+
+**No risk gate here.** `build` and `check` fan out only on the deep path ([loop.reference.md](/_shared/loop.reference.md) §Risk paths). `audit` keeps its fan-out on every run, on either dispatch path: it has no plan and so no `risk:`, the user invokes it by name, and the two independent passes per pillar are the agreement signal §2.2 scores confidence from. A smaller roster would turn every finding into a one-pass `low`. Scope stays the lever: a path argument or `--pillar` narrows the audit, and neither drops the second pass. The §0.2 gate already refuses a project under 5 source files.
 - Log the chosen path to the activity-feed: `detail.dispatch: "workflow"|"agent"`.
 - All filesystem I/O (Phase 0 inventory, Phase 2 report, ratchet.json, activity-feed) stays in this skill's main-thread Bash; the `Workflow` script touches none of it (hybrid wrapper boundary).
 
@@ -750,7 +752,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh" add "$PLAN" --id T-001 \
   --notes "det-17 + sec-a/sec-b agreed; Critical; report §Security #3"
 ```
 
-- `--depends` only for a real ordering (a schema task before the handler that consumes it); default none so `build --parallel` can fan out on disjoint `files`.
+- `--depends` only for a real ordering (a schema task before the handler that consumes it); default none so `build` waves can fan out on disjoint `files`.
 - Same-day rerun: `tasks.sh list "$PLAN"` first; skip a theme whose title already exists, continue ids from max+1, never rewrite `spec.md` frontmatter (a human may have flipped `status`).
 - Append to `docs/plans/BACKLOG.md` nothing; the notes in `spec.md` are the parking lot.
 

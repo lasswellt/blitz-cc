@@ -509,7 +509,7 @@ Create the files from G2 in order. Every file is complete (this file §File Temp
 { "worktree": { "baseRef": "head" }, "subagentPromptCacheTtl": "1h" }
 ```
 
-`worktree.baseRef: "head"` is required for `/blitz:build --parallel`; the default `fresh` branches from `origin/<default>` and drops uncommitted state.
+`worktree.baseRef: "head"` is required for `/blitz:build` waves (deep plans, or `--parallel`); the default `fresh` branches from `origin/<default>` and drops uncommitted state.
 
 - **Project rules**: write `CLAUDE.md` (or append to `AGENTS.md` when the repo already uses one; Claude Code reads `AGENTS.md` when `CLAUDE.md` is absent) with the stack line, the three commands (`type-check`, `test`, `lint`), and this `## Testing` block verbatim. One sentence of mocking policy in the agent config file is what drove agent-authored mock additions to near zero in the field:
 

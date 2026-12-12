@@ -65,6 +65,9 @@ Fan-in counts the files that mention a changed file's stem (`git grep -l -F`); s
 | plan-review critic | sonnet, `medium` | opus, `high` | opus, `high` |
 | `dev` fix rounds 1–3 | sonnet, `medium` | sonnet, `medium` | sonnet, `high` |
 | `check` reject critic | the effort table | the effort table | `high`, plus the survey fan-out |
+| multi-agent fan-out (`build-wave`, `review-fanout`) | none: one `dev` per task, one reject critic | none | `build` waves (`tasks.sh fanout`); `check` survey lenses at plan scope |
+
+Fan-out multiplies tokens, so it runs on the deep path only. A user's `--parallel` is a human decision and runs `build` waves on any plan; `build` logs `Ruling: waves by user flag; --parallel overrides risk: <risk>` when the plan is not deep. `next --loop` never passes the flag. `BLITZ_FANOUT=off` keeps a deep plan sequential. `audit` keeps `audit-sweep` on every run: it has no plan risk, the user invokes it by name, and its two independent passes per pillar are the agreement signal its confidence scoring rests on. `--pillar` and a scope path narrow what the passes read; they never drop a pass.
 
 Every path keeps the adversarial critic, the held-out checks and the locks; risk changes depth, never whether a gate runs. Promotion only goes up: at plan scope, `check` rewrites `risk: deep` on any P0/P1 finding, a lock violation or `check-recurring`, and logs `Ruling: risk promoted to deep (<reason>)`. Nothing lowers it. Research: [2026-12-12_autonomous-sdlc-redesign.md](../../docs/research/2026-12-12_autonomous-sdlc-redesign.md) §8 item 5.
 
@@ -73,7 +76,7 @@ Every path keeps the adversarial critic, the held-out checks and the locks; risk
 | Rule | Enforced by |
 |---|---|
 | Fix rounds ≤3 on the same `dev` (sonnet); rounds 4–5 spawn a fresh `dev` on opus only under `--autonomous` or `next --loop` while `BLITZ_FIX_ROUNDS_MAX` (default 5) allows, after `build` re-opens the task past the breaker; round 5 adjudicates to `blocked` with a `Ruling:` | `build` ([agents.reference.md](agents.reference.md) §8) |
-| Parallel builds are opt-in: sequential `dev` per task by default; `--parallel` only when ≥3 open tasks have disjoint `files`, cap 4, worktree isolation, sequential merge behind `git merge-tree` | `build`; see [agents.md](/_shared/agents.md) |
+| Parallel builds are deep-path only: sequential `dev` per task by default; waves when `tasks.sh fanout` says so (a `risk: deep` plan or the user's `--parallel`) and ≥3 open tasks have disjoint `files`, cap 4, worktree isolation, sequential merge behind `git merge-tree` | `build` (`tasks.sh fanout`, `hooks/tests/tasks.bats`); see [agents.md](/_shared/agents.md) |
 
 ## Finding fingerprints
 

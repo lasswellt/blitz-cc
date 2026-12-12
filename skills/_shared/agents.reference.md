@@ -163,7 +163,7 @@ Under `Workflow`, `schema:` validation plus `null`-on-throw and `.filter(Boolean
 
 ## 5. Sequential by default; the parallel exception
 
-**Why sequential is the default.** The platform docs put agent teams at roughly 7× the tokens of a single session when teammates run in plan mode, and recommend a single session or subagents for sequential work, same-file edits, or many dependencies. A 33,596-agent-PR study put cross-agent conflicts at 41.7% against 19.8% intra-agent, 42% of them structural. The defenses that worked were file scoping, worktrees, sequential merge and `merge-tree` preflight, which is exactly what `--parallel` requires before it will run.
+**Why sequential is the default.** The platform docs put agent teams at roughly 7× the tokens of a single session when teammates run in plan mode, and recommend a single session or subagents for sequential work, same-file edits, or many dependencies. A 33,596-agent-PR study put cross-agent conflicts at 41.7% against 19.8% intra-agent, 42% of them structural. The defenses that worked were file scoping, worktrees, sequential merge and `merge-tree` preflight, which is exactly what waves require before they run. Waves are also gated by risk: `tasks.sh fanout` selects them only for a `risk: deep` plan or when the user passed `--parallel` ([loop.reference.md](loop.reference.md) §Risk paths).
 
 
 ### 5.1 Default: one `dev` per task, fresh context
@@ -172,9 +172,9 @@ Under `Workflow`, `schema:` validation plus `null`-on-throw and `.filter(Boolean
 
 Why sequential: superpowers SDD ("never dispatch multiple implementers in parallel"); merge-conflict study of 33,596 agent PRs: cross-agent conflicts 41.7% vs 19.8% intra-agent, 42% structural and not mechanically resolvable.
 
-### 5.2 `--parallel` preconditions
+### 5.2 Wave preconditions
 
-All of the following, checked by `build` Phase 0; any miss falls back to sequential with a one-line reason:
+All of the following, checked by `build` Phase 0 after `tasks.sh fanout` returned `waves`; any miss falls back to sequential with a one-line reason:
 
 1. ≥3 open tasks whose `files[]` are pairwise disjoint (exact path match; a shared barrel or config file disqualifies both).
 2. `worktree.baseRef: "head"` in project settings (default `fresh` branches from `origin/<default>` and silently drops uncommitted main-branch state; `doctor` warns).
@@ -239,9 +239,9 @@ Files under `workflows/` at the plugin root, invoked as `/blitz:<meta.name>` wit
 
 | File | Command | Invoked by | `args` |
 |---|---|---|---|
-| `workflows/build-wave.js` | `/blitz:build-wave` | `build --parallel`, one call per wave | `{ plan, wave, tasks:[{id, role, prompt}], replySchema }` |
-| `workflows/review-fanout.js` | `/blitz:review-fanout` | `check` | `{ lenses:[{name, prompt}], sequential, criticPrompt, surveySchema, criticSchema }` |
-| `workflows/audit-sweep.js` | `/blitz:audit-sweep` | `audit` | `{ roster:[{name, prompt}], findingsSchema }` |
+| `workflows/build-wave.js` | `/blitz:build-wave` | `build` waves (`risk: deep` or the user's `--parallel`), one call per wave | `{ plan, wave, tasks:[{id, role, prompt}], replySchema }` |
+| `workflows/review-fanout.js` | `/blitz:review-fanout` | `check`, survey lenses at plan scope with `risk: deep` | `{ lenses:[{name, prompt}], sequential, criticPrompt, surveySchema, criticSchema }` |
+| `workflows/audit-sweep.js` | `/blitz:audit-sweep` | `audit`, every run (no plan risk; [loop.reference.md](loop.reference.md) §Risk paths) | `{ roster:[{name, prompt}], findingsSchema }` |
 
 ### 7.4 Hybrid wrapper boundary
 
@@ -276,7 +276,7 @@ Identical to `Agent()`: the 11-item spec for dev/test-writer, the OUTPUT STYLE l
 | `BLITZ_DISPATCH` | `auto` | `workflow` forces `Workflow` (error if absent); `agent` forces `Agent()` |
 | `CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS` | `min(16, cores-2)` | Platform concurrency cap (1–256) |
 | `CLAUDE_CODE_DISABLE_WORKFLOWS` | unset | `1` disables workflows platform-wide; every skill takes `Agent()` |
-| `worktree.baseRef` | `fresh` | `head` required for `--parallel` |
+| `worktree.baseRef` | `fresh` | `head` required for `build` waves |
 | `worktree.bgIsolation` | platform default | `none` stops background-session auto-isolation |
 | `disableAgentView` / `CLAUDE_CODE_DISABLE_AGENT_VIEW=1` | off | Agent view off; `sessions` falls back to `.cc-sessions/sessions/*.json` |
 
@@ -378,7 +378,7 @@ Cost controls that apply to every spawn:
 - The invariant half of the `dev`/`test-writer` spawn spec (never-edit list, reply contract, commit format, output style, stop conditions, mock policy) is injected by `hooks/scripts/subagent-context.sh` through `SubagentStart.additionalContext`, not pasted into the prompt. It is byte-identical per spawn and the platform leaves the subagent's cache intact when it re-injects after auto-compaction. Anything that varies per call stays in the prompt: [spawn-invariant.md](spawn-invariant.md).
 - Agent bodies ≥1024 tokens are static-prefix-first (role, protocol, output style) with dynamic content (task, files, feed slice) last, so the cached prefix survives across tasks.
 - Lazy tool loading: `ToolSearch` on demand, never bulk-enable MCP servers in an agent.
-- Effort: routing skills run `effort: low`; multi-phase orchestrators (`build --parallel`) keep the session effort; every spawn names its own (table above).
+- Effort: routing skills run `effort: low`; multi-phase orchestrators (`build` waves) keep the session effort; every spawn names its own (table above).
 - `autoCompactWindow` (agent frontmatter, ≥2.1.296) lets a subagent compact earlier than the main thread. Blitz agents leave it unset: their budgets ([agents.reference.md](agents.reference.md) §3.3) keep them far below 1M, and an early compaction only buys a cache rewrite mid-task.
 - `skills:` preload is capped at 32 per subagent (≥2.1.295); blitz preloads none.
 - Usage: `hooks/scripts/subagent-usage.sh` (SubagentStop, async) reads each finished subagent's transcript and appends its exact input, cache-read, 5m/1h cache-write and output tokens and their cost to `.cc-sessions/agent-usage.jsonl`, attributed by the prompt's `PLAN:` line and first task id; `/blitz:sessions dashboard` sums them per task. Transcript output counts are streaming snapshots, so a row without a final line is a lower bound (`output_final: false`); the optional `blitz-guard` mod records the final counts from `turn.complete` and the dashboard prefers them. `/usage` and the status line cover the main conversation only.
@@ -392,14 +392,14 @@ Blitz fan-outs run where the operator can watch them in Claude Code's own views 
 | `/tasks`, VS Code agent map, agents view (`claude agents`) | One row per background agent: status icon, label, live token count, transcript on Enter | Every spawn passes a `description` of the form `<skill> <unit>` (`research web-researcher`, `build T-004`, `audit security`), ≤5 words, unique within the fan-out. With agent teams on, also `name: <skill>-<unit>` (lowercase, hyphens) so the row is addressable. |
 | Background agents | Spawns return immediately and notify on completion; the main thread is free to talk | Fan-outs set `run_in_background: true` (the interactive default since 2.1.232; stated so `-p` and SDK runs behave the same). The main thread waits on completion notifications, then applies the fan-out gate ([agents.reference.md](agents.reference.md) §4.4). It never sleeps or polls output files in a loop. |
 | `/workflows` and the background workflow row (≥2.1.281) | Run name, progress bar, phase boxes, agent count, elapsed time, tokens | Workflow scripts name every `phase()` in `meta.phases`, give each `agent()` a `label` matching the Agent-path `description` unit, and `log()` one line per dropped or failed agent. |
-| Monitor rows (≥2.1.284) | What each event printed | `build --parallel` greps the wave log for `DONE`/`BLOCKED`/`NEEDS_CONTEXT` lines that start with the task id, so each row reads `T-004 DONE`. |
+| Monitor rows (≥2.1.284) | What each event printed | `build` waves grep the wave log for `DONE`/`BLOCKED`/`NEEDS_CONTEXT` lines that start with the task id, so each row reads `T-004 DONE`. |
 | Phase one-liner | One status line per boundary in the transcript and the agents-view preview | Orchestrators print `<skill> <phase> N/M · k/n done` at each boundary (`build wave 2/3 · 3/4 done`). |
 
 **Names are for resume and visibility, not teams.** `SendMessage(to: "<name>")` resumes a completed named subagent in the background with its context intact, and it does not need agent teams. `build` names every `dev` `dev-<ID>` so fix rounds 1–3 and `NEEDS_CONTEXT` answers go back to the same agent.
 
 **Agent teams (opt-in, and a trap for named spawns).** With `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` an `Agent()` call that passes `name` launches a *teammate* instead of a subagent, unless it is a fork or passes `isolation`. A teammate does not get the agent definition's `skills` preload and an in-process teammate cannot be resumed. So:
 
-- `build --parallel` passes `isolation: "worktree"` with `name`, which keeps every wave `dev` a subagent whether or not teams are on.
+- `build` waves pass `isolation: "worktree"` with `name`, which keeps every wave `dev` a subagent whether or not teams are on.
 - Every other named spawn (sequential `build`, fix rounds) checks the flag: when it is `1`, omit `name` and address the agent by the agent id the `Agent()` result returns. `session-start.sh` prints a one-line notice when the flag is set.
 - `research`, `audit`, `check` and `doc-gen` do not pass `name`; their `description` label carries the row.
 

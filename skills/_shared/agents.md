@@ -49,7 +49,7 @@ Visibility (was §1.5): [agents.reference.md](agents.reference.md) §12.
 |---|---|---|
 | Diff describable in one sentence, ≤5 files | Inline on the main thread (`build` inline path) | Spawning `dev` for a one-liner |
 | One open task with `files[]` and `verify[]` | One `dev` with fresh context, sequential | Batching several tasks into one agent |
-| ≥3 open tasks, pairwise-disjoint `files[]`, `worktree.baseRef: head` | `build --parallel` → `build-wave.js` or `Agent()` fan-out, cap 4 | Parallel dispatch on overlapping files |
+| `tasks.sh fanout` says `waves` (`risk: deep`, or the user's `--parallel`), ≥3 open tasks with pairwise-disjoint `files[]`, `worktree.baseRef: head` | `build` waves → `build-wave.js` or `Agent()` fan-out, cap 4 | Fan-out on a standard or fast plan the user did not flag; parallel dispatch on overlapping files |
 | Independent read-only surveys (audit pillars, review lenses, research refuters) | `Workflow` `parallel()` when present, else `Agent()` pool | Sequential single-agent scan of everything |
 | Verdict before PASS | `critic --mode reject` (opus), fresh context | Main thread grading its own diff |
 | Codebase lookup returned as text | `Explore` | `general-purpose` on haiku-class work |
@@ -60,6 +60,6 @@ Rules of thumb:
 1. The main thread owns state. Only it edits `docs/plans/*/tasks.json` (through `scripts/tasks.sh`) and `progress.md`; dev agents carry both in their never-edit list.
 2. If the agent needs Write or Edit, it is `general-purpose` or a blitz role that lists Write. Anything else returns text and the main thread writes the file.
 3. Never retry the same prompt after `error_max_turns`; narrow the scope or stop.
-4. Multi-agent is the exception; sequential single-agent with fresh context is the default. The evidence, and the `--parallel` preconditions that override it, are in [agents.reference.md](agents.reference.md) §5.
+4. Multi-agent is the exception; sequential single-agent with fresh context is the default. Fan-out is a deep-path tool ([loop.reference.md](loop.reference.md) §Risk paths). The evidence, and the wave preconditions, are in [agents.reference.md](agents.reference.md) §5.
 
 ---

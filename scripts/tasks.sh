@@ -42,6 +42,13 @@
 #   tasks.sh risk   <plan> | --diff <base>      prints {risk: fast|standard|deep, signals{files, tasks,
 #                                               risky[], max_fanin, fanin_file}} from the plan's files[]
 #                                               (or the paths changed since <base>); loop.reference.md §Risk
+#   tasks.sh fanout <plan> [--parallel]         prints {fanout: waves|sequential, risk, risk_source:
+#                                               spec|computed, override, reason}: waves only on a deep
+#                                               plan or with --parallel (override true when the flag
+#                                               wins over a non-deep plan); risk from spec.md `risk:`,
+#                                               else computed as `risk` does (loop.reference.md §Risk);
+#                                               BLITZ_FANOUT=off keeps a deep plan sequential (the flag
+#                                               still wins)
 #
 # Contract (loop.md §Structural rules):
 #   - verify[] is never empty; a task whose checks are all test runners needs --test-only-ok.
@@ -584,6 +591,46 @@ cmd_risk() {
        signals: {files: $files, tasks: $tasks, risky: $r, max_fanin: $max, fanin_file: (if $maxf == "" then null else $maxf end)}}'
 }
 
+# Multi-agent fan-out is a deep-path tool (loop.reference.md §Risk paths): build
+# runs waves on a deep plan, or when the user passed --parallel. The flag is a
+# human decision and wins; `override` tells build to log a Ruling line for it.
+cmd_fanout() {
+  local plan="$1" flag=false spec risk src
+  shift
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --parallel) flag=true;;
+      *) die "fanout: unknown option '$1'";;
+    esac
+    shift
+  done
+  require_file "$(plan_file "$plan")"
+  spec="$PLANS_DIR/$plan/spec.md"
+  risk=""
+  if [ -f "$spec" ]; then
+    risk=$(awk 'NR==1 && $0 != "---" {exit} NR>1 && $0=="---" {exit} NR>1 && index($0, "risk:")==1 {sub("^risk:[ ]*",""); gsub(/^"|"$/,""); print; exit}' "$spec")
+  fi
+  case "$risk" in
+    fast|standard|deep) src=spec;;
+    *) risk=$(cmd_risk "$plan" | jq -r .risk); src=computed;;
+  esac
+  local off=false
+  [ "${BLITZ_FANOUT:-}" = off ] && off=true
+  jq -nc --arg risk "$risk" --arg src "$src" --argjson flag "$flag" --argjson off "$off" '
+    if $risk == "deep" and $flag then
+      {fanout: "waves", override: false, reason: "--parallel on a deep plan"}
+    elif $risk == "deep" and $off then
+      {fanout: "sequential", override: false, reason: "risk: deep, but BLITZ_FANOUT=off"}
+    elif $risk == "deep" then
+      {fanout: "waves", override: false, reason: "risk: deep"}
+    elif $flag then
+      {fanout: "waves", override: true, reason: ("--parallel overrides risk: " + $risk)}
+    else
+      {fanout: "sequential", override: false, reason: ("risk: " + $risk + "; fan-out runs only on the deep path")}
+    end
+    | {fanout, risk: $risk, risk_source: $src, override, reason}'
+}
+
 [ $# -ge 1 ] || usage
 cmd="$1"; shift
 case "$cmd" in
@@ -605,6 +652,7 @@ case "$cmd" in
   fp)     cmd_fp "$@";;
   holdout) [ $# -ge 2 ] || usage; cmd_holdout "$@";;
   risk)   [ $# -ge 1 ] || usage; cmd_risk "$@";;
+  fanout) [ $# -ge 1 ] || usage; cmd_fanout "$@";;
   -h|--help|help) sed -n '2,/^# Contract/p' "$0"; exit 0;;
   *) die "unknown command '$cmd'";;
 esac

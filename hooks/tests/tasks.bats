@@ -652,3 +652,75 @@ risk_repo() { git init -q . && git config user.email t@t && git config user.name
   [ "$(printf '%s' "$output" | jq -r .risk)" = "deep" ]
   [ "$(printf '%s' "$output" | jq -r .signals.tasks)" = "0" ]
 }
+
+# --- fanout (waves only on the deep path) ------------------------------------
+
+fanout_plan() {  # fanout_plan <risk|-> : a one-task plan, spec.md risk set unless "-"
+  risk_repo; mkdir -p src; echo x > src/widget.ts
+  bash "$TASKS" add demo --id T-001 --title a --files src/widget.ts --verify-cmd 'grep -q x src/widget.ts' >/dev/null
+  if [ "$1" != "-" ]; then printf -- '---\nslug: demo\nstatus: active\nrisk: %s\n---\n# demo\n' "$1" > "$BLITZ_PLANS_DIR/demo/spec.md"; fi
+}
+
+@test "fanout: a deep plan runs waves without the flag" {
+  fanout_plan deep
+  run bash "$TASKS" fanout demo
+  [ "$status" -eq 0 ]
+  [ "$(printf '%s' "$output" | jq -r .fanout)" = "waves" ]
+  [ "$(printf '%s' "$output" | jq -r .risk_source)" = "spec" ]
+  [ "$(printf '%s' "$output" | jq -r .override)" = "false" ]
+}
+
+@test "fanout: a standard or fast plan stays sequential without the flag" {
+  fanout_plan standard
+  run bash "$TASKS" fanout demo
+  [ "$(printf '%s' "$output" | jq -r .fanout)" = "sequential" ]
+  [[ "$(printf '%s' "$output" | jq -r .reason)" == *"deep path"* ]]
+  sed -i 's/^risk: standard$/risk: fast/' "$BLITZ_PLANS_DIR/demo/spec.md"
+  run bash "$TASKS" fanout demo
+  [ "$(printf '%s' "$output" | jq -r .fanout)" = "sequential" ]
+  [ "$(printf '%s' "$output" | jq -r .risk)" = "fast" ]
+}
+
+@test "fanout: --parallel wins over a non-deep plan and reports the override" {
+  fanout_plan standard
+  run bash "$TASKS" fanout demo --parallel
+  [ "$status" -eq 0 ]
+  [ "$(printf '%s' "$output" | jq -r .fanout)" = "waves" ]
+  [ "$(printf '%s' "$output" | jq -r .override)" = "true" ]
+  [ "$(printf '%s' "$output" | jq -r .reason)" = "--parallel overrides risk: standard" ]
+}
+
+@test "fanout: BLITZ_FANOUT=off keeps a deep plan sequential; --parallel still wins" {
+  fanout_plan deep
+  BLITZ_FANOUT=off run bash "$TASKS" fanout demo
+  [ "$(printf '%s' "$output" | jq -r .fanout)" = "sequential" ]
+  [[ "$(printf '%s' "$output" | jq -r .reason)" == *"BLITZ_FANOUT=off"* ]]
+  BLITZ_FANOUT=off run bash "$TASKS" fanout demo --parallel
+  [ "$(printf '%s' "$output" | jq -r .fanout)" = "waves" ]
+}
+
+@test "fanout: --parallel on a deep plan is no override" {
+  fanout_plan deep
+  run bash "$TASKS" fanout demo --parallel
+  [ "$(printf '%s' "$output" | jq -r .fanout)" = "waves" ]
+  [ "$(printf '%s' "$output" | jq -r .override)" = "false" ]
+}
+
+@test "fanout: no or invalid spec.md risk falls back to the computed risk" {
+  fanout_plan -
+  run bash "$TASKS" fanout demo
+  [ "$(printf '%s' "$output" | jq -r .risk_source)" = "computed" ]
+  [ "$(printf '%s' "$output" | jq -r .risk)" = "fast" ]
+  [ "$(printf '%s' "$output" | jq -r .fanout)" = "sequential" ]
+  printf -- '---\nrisk: extreme\n---\n' > "$BLITZ_PLANS_DIR/demo/spec.md"
+  run bash "$TASKS" fanout demo
+  [ "$(printf '%s' "$output" | jq -r .risk_source)" = "computed" ]
+}
+
+@test "fanout: a missing plan exits 3 and an unknown option exits 2" {
+  run bash "$TASKS" fanout nope
+  [ "$status" -eq 3 ]
+  fanout_plan deep
+  run bash "$TASKS" fanout demo --waves
+  [ "$status" -eq 2 ]
+}

@@ -65,7 +65,7 @@
       ],
       "severity": "MEDIUM",
       "description": "User rule requires a specific branch-naming convention",
-      "fix": "build --parallel worktrees branch as the platform names them (plus a build/<slug>/<ID> label per task); ship tags on the current branch and creates none. Rename the branch before opening a PR, or run build without --parallel on your own branch."
+      "fix": "build waves (risk: deep plans, or --parallel) branch worktrees as the platform names them (plus a build/<slug>/<ID> label per task); ship tags on the current branch and creates none. Rename the branch before opening a PR, or run build without --parallel and with BLITZ_FANOUT=off on your own branch."
     },
     {
       "id": "no-auto-branch",
@@ -80,7 +80,7 @@
       ],
       "severity": "MEDIUM",
       "description": "User rule forbids automatic branch creation",
-      "fix": "Only build --parallel (worktree isolation) creates branches; ship tags on the current branch. Use the default sequential /blitz:build, which works on the current branch."
+      "fix": "Only build waves (worktree isolation, on risk: deep plans or with --parallel) create branches; ship tags on the current branch. Set BLITZ_FANOUT=off and omit --parallel to keep /blitz:build sequential on the current branch."
     },
     {
       "id": "always-pr",

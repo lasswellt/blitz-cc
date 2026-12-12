@@ -65,7 +65,7 @@ Prior-run context comes from the findings ledger (`scripts/findings.sh status`),
 
 ### 1.0 Select Dispatch Mode (capability gate)
 
-`Agent()` pool by default; the `Workflow` path only when the capability gate passes. Gate: [references/main.md](references/main.md) §1.0 Select Dispatch Mode.
+`Agent()` pool by default; the `Workflow` path only when the capability gate passes. Unlike `build` and `check`, the fan-out has no risk gate: two passes per pillar are the agreement signal. Gate and rationale: [references/main.md](references/main.md) §1.0 Select Dispatch Mode.
 
 ### 1.1 Spawn 10 Pillar Agents via Agent Tool (default path)
 

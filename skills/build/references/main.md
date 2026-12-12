@@ -6,7 +6,7 @@ Overflow for [../SKILL.md](../SKILL.md). Contracts cited here are canonical in [
 
 ## Spawn prompt template (11 items)
 
-Assembled by `build` from `tasks.json` for every `dev` spawn (`Agent(subagent_type: "blitz:dev")`, or `build-wave.js` under `--parallel`). Static prefix first (role, conventions, contract), dynamic content last (task, files, evidence tail), so the cached prefix survives across tasks. Every placeholder is resolved with Bash before the spawn; never send a literal `${…}`.
+Assembled by `build` from `tasks.json` for every `dev` spawn (`Agent(subagent_type: "blitz:dev")`, or `build-wave.js` in parallel mode). Static prefix first (role, conventions, contract), dynamic content last (task, files, evidence tail), so the cached prefix survives across tasks. Every placeholder is resolved with Bash before the spawn; never send a literal `${…}`.
 
 ```
 ROLE: <backend|frontend|infra|test>                                         # item 3
@@ -44,7 +44,7 @@ VERIFY (run each; paste each ≤200-char tail into the reply):                 #
 - <verify[0].cmd>            (timeout <verify[0].timeout>s)
 - <verify[1].cmd>            (timeout <verify[1].timeout>s)
 
-<--parallel only: work on branch build/<slug>/<ID> inside your worktree.>     # item 9 (variable half)
+<parallel mode only: work on branch build/<slug>/<ID> inside your worktree.>     # item 9 (variable half)
 
 <fix rounds 4-5 only:>
 PRIOR ATTEMPTS (from progress.md; do not repeat them):
@@ -81,7 +81,9 @@ printf '%s' "$REPLY_JSON" | jq -r '.files_changed[]?' | grep -vE '^(/|\.\./)' > 
 
 ---
 
-## Wave mechanics (`--parallel`)
+## Wave mechanics (parallel mode)
+
+Entered only when `tasks.sh fanout` returned `waves` (a `risk: deep` plan, or `--parallel` from the user) and every §0.4 precondition held. A standard or fast plan without the flag never reaches this section.
 
 ### Layering
 
@@ -216,7 +218,7 @@ SKILL.md §Gate builds `gate.json` from the toolchain table so the Stop hook run
 - `build/<slug>/<ID>` is a label on the agent's commits and branch (the platform's own `worktree-agent-<hex>` branch is the agent's starting point); blitz does not track or prune it. After a clean merge `git branch -d` is safe (refuses unmerged) but optional; leave conflicting branches for inspection.
 - `/blitz:sessions worktrees` lists what the platform left behind; `.cc-sessions/` is gitignored runtime output and the gate file is removed by `build` itself on every exit path.
 
-Escape hatches: `BLITZ_DISPATCH=agent|workflow`, `CLAUDE_CODE_DISABLE_WORKFLOWS=1`, `CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS`, `BLITZ_FIX_ROUNDS_MAX` (default 5), `BLITZ_AUTONOMOUS=1` (set by `next --loop`).
+Escape hatches: `BLITZ_FANOUT=off` (a deep plan stays sequential; `--parallel` still wins), `BLITZ_DISPATCH=agent|workflow`, `CLAUDE_CODE_DISABLE_WORKFLOWS=1`, `CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS`, `BLITZ_FIX_ROUNDS_MAX` (default 5), `BLITZ_AUTONOMOUS=1` (set by `next --loop`).
 
 ---
 
@@ -356,6 +358,14 @@ Per iteration:
 ### 0.4 Parallel preconditions ([agents.reference.md](/_shared/agents.reference.md) §5.2)
 
 ```bash
+# Fan-out gate first: waves are a deep-path tool (loop.reference.md §Risk paths).
+# Add --parallel only when the user passed it; next --loop never does.
+FANOUT=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh" fanout "$SLUG")
+[ "$(printf '%s' "$FANOUT" | jq -r .fanout)" = waves ] || echo "SEQUENTIAL: $(printf '%s' "$FANOUT" | jq -r .reason)"
+# override:true → append to progress.md before wave 0:
+#   ## <ISO> build fan-out
+#   Ruling: waves by user flag; --parallel overrides risk: <risk>
+
 BASE_REF=$(jq -r '.worktree.baseRef // "fresh"' .claude/settings.json 2>/dev/null)
 [ "$BASE_REF" = "head" ] || echo "REFUSE --parallel: worktree.baseRef is '$BASE_REF' (needs \"head\"); run /blitz:doctor and set it in .claude/settings.json"
 
@@ -377,7 +387,7 @@ jq -e '.hooks.WorktreeCreate' .claude/settings.json >/dev/null 2>&1 &&
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh" list "$SLUG" --status open --json | jq -r '.[] | .id + " " + (.files | join(","))'
 ```
 
-Fall back to sequential, with the reason printed, when any of these fails: `worktree.baseRef ≠ "head"`; a stale agent branch ahead of `origin/HEAD` (unless `BLITZ_ALLOW_WORKTREE_COLLISION=1`); a `WorktreeCreate` hook in project settings; fewer than 3 open ready tasks with pairwise-disjoint `files` (exact path match; a shared barrel or config file disqualifies both); another live session on the plan; `--parallel` absent. Cap is 4 concurrent agents per wave.
+Fall back to sequential, with the reason printed, when any of these fails: `worktree.baseRef ≠ "head"`; a stale agent branch ahead of `origin/HEAD` (unless `BLITZ_ALLOW_WORKTREE_COLLISION=1`); a `WorktreeCreate` hook in project settings; fewer than 3 open ready tasks with pairwise-disjoint `files` (exact path match; a shared barrel or config file disqualifies both); another live session on the plan; `tasks.sh fanout` returned `sequential` (a plan that is not `risk: deep`, with no `--parallel` from the user). Cap is 4 concurrent agents per wave.
 
 ### T.1 Baseline and conventions (once per invocation)
 

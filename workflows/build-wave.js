@@ -1,11 +1,11 @@
 export const meta = {
   name: 'build-wave',
-  description: 'Dispatch one wave of blitz dev agents in isolated worktrees (build --parallel §Wave)',
-  whenToUse: 'Dispatch one wave of blitz dev agents in isolated worktrees (build --parallel §Wave). Only from /blitz:build --parallel when Phase 0 selected the Workflow path. One wave per run; tasks.json, progress.md, the merge-tree pre-check and the wave-boundary commit stay in the skill (main thread).',
+  description: 'Dispatch one wave of blitz dev agents in isolated worktrees (build parallel mode §Wave)',
+  whenToUse: 'Dispatch one wave of blitz dev agents in isolated worktrees (build parallel mode §Wave). Only from /blitz:build after tasks.sh fanout returned waves (a risk: deep plan, or --parallel from the user) and Phase 0 selected the Workflow path. One wave per run; tasks.json, progress.md, the merge-tree pre-check and the wave-boundary commit stay in the skill (main thread).',
   phases: [{ title: 'Wave', detail: 'one blitz:dev per task, isolation: worktree, schema-validated reply', model: 'sonnet' }],
 }
 
-// Extracted from skills/build/references/main.md §Wave mechanics (build --parallel). Plugin workflow: runs as
+// Extracted from skills/build/references/main.md §Wave mechanics (build parallel mode). Plugin workflow: runs as
 // /blitz:build-wave. The script owns dispatch + schema validation ONLY: no filesystem, no
 // clock (timestamp and randomness calls throw here; the skill stamps timestamps after return).
 //

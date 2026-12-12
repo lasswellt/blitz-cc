@@ -93,7 +93,7 @@ D-312 FAIL: a `done` task without `passes ∧ last_verify.ok` means something by
 
 ### 3.8 Worktree readiness (D-314, D-315)
 
-`build --parallel` and `claude --worktree` both depend on platform-owned worktree creation. Blitz registers no `WorktreeCreate` hook ([agents.reference.md](/_shared/agents.reference.md) §6); a registered one replaces git creation entirely and skips `.worktreeinclude`.
+`build` waves (deep plans unless `BLITZ_FANOUT=off`, or `--parallel`) and `claude --worktree` both depend on platform-owned worktree creation. Blitz registers no `WorktreeCreate` hook ([agents.reference.md](/_shared/agents.reference.md) §6); a registered one replaces git creation entirely and skips `.worktreeinclude`.
 
 ```bash
 # D-314: stale agent branches ahead of origin/HEAD (GH#51596 collision source)
@@ -113,7 +113,7 @@ jq -e '.hooks.WorktreeCreate' .claude/settings.json >/dev/null 2>&1 && echo "D-3
 
 | Id | Check | Severity | Remediation |
 |---|---|---|---|
-| D-314 | No `worktree-agent-*` / `worktree-build-*` branch is ahead of `origin/HEAD`, and no `WorktreeCreate` hook is configured in project settings | **WARN** (FAIL when `--parallel` is about to run) | A stale agent branch is silently reused by a colliding 8-hex id, carrying a prior session's commits into a new wave. Inspect with `/blitz:sessions worktrees`, remove with `--apply`, or set `BLITZ_ALLOW_WORKTREE_COLLISION=1` to proceed. A foreign `WorktreeCreate` hook must itself create the worktree and print its path, or every worktree in this project fails to create. |
+| D-314 | No `worktree-agent-*` / `worktree-build-*` branch is ahead of `origin/HEAD`, and no `WorktreeCreate` hook is configured in project settings | **WARN** (FAIL when `build` waves are about to run) | A stale agent branch is silently reused by a colliding 8-hex id, carrying a prior session's commits into a new wave. Inspect with `/blitz:sessions worktrees`, remove with `--apply`, or set `BLITZ_ALLOW_WORKTREE_COLLISION=1` to proceed. A foreign `WorktreeCreate` hook must itself create the worktree and print its path, or every worktree in this project fails to create. |
 | D-315 | `.worktreeinclude` exists when the repo has gitignored `.env*` or secrets files | WARN | A worktree is a fresh checkout, so gitignored config does not come with it and the isolated agent starts without credentials. Write `.worktreeinclude` listing the gitignored files found (`fix:auto`, never overwrites). `.gitignore` syntax; only files that match **and** are gitignored are copied. |
 
 ### 3.9 Toolchain and code intelligence (D-316, D-317)

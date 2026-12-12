@@ -8,6 +8,9 @@ Bump `.claude-plugin/plugin.json` (`version`, `description`) and `.claude-plugin
 
 ## [Unreleased]
 
+### Changed
+- **Fan-out runs on the deep path only.** `tasks.sh fanout <slug> [--parallel]` decides whether `build` runs waves: yes on a `risk: deep` plan (from `spec.md`, else computed), or when the user passed `--parallel`; otherwise one `dev` per task and no `build-wave` call. The flag wins over a non-deep plan and `build` logs a `Ruling:` line for it. `BLITZ_FANOUT=off` keeps a deep plan sequential. `audit` keeps `audit-sweep` on every run and documents why: it has no plan risk, and its two passes per pillar are its confidence signal. `loop.reference.md` §Risk paths gains a fan-out row.
+
 ## [3.21.0] · 2026-12-12 · smaller context, content-keyed discovery, more language servers
 
 Third release from the autonomous-SDLC redesign research ([docs/research/2026-12-12_autonomous-sdlc-redesign.md](docs/research/2026-12-12_autonomous-sdlc-redesign.md) §8 items 8–9). Fewer skill descriptions ride along in every turn, the check registry can no longer be pulled into context whole, the stack profile is never stale, and the reuse gate's LSP search reaches more languages.
