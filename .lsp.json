@@ -34,5 +34,42 @@
     "extensionToLanguage": {
       ".go": "go"
     }
+  },
+  "java": {
+    "command": "${user_config.lsp_java}",
+    "args": [],
+    "extensionToLanguage": {
+      ".java": "java"
+    }
+  },
+  "ruby": {
+    "command": "${user_config.lsp_ruby}",
+    "args": [],
+    "extensionToLanguage": {
+      ".rb": "ruby",
+      ".rake": "ruby",
+      ".gemspec": "ruby"
+    }
+  },
+  "csharp": {
+    "command": "${user_config.lsp_csharp}",
+    "args": [],
+    "extensionToLanguage": {
+      ".cs": "csharp"
+    }
+  },
+  "php": {
+    "command": "${user_config.lsp_php}",
+    "args": ["language-server"],
+    "extensionToLanguage": {
+      ".php": "php"
+    }
+  },
+  "swift": {
+    "command": "${user_config.lsp_swift}",
+    "args": [],
+    "extensionToLanguage": {
+      ".swift": "swift"
+    }
   }
 }

@@ -33,6 +33,36 @@
       "title": "Go language server",
       "description": "Binary for .go code intelligence. Install it per the gopls documentation. Clear this field to opt out.",
       "default": "gopls"
+    },
+    "lsp_java": {
+      "type": "string",
+      "title": "Java language server",
+      "description": "Binary for .java code intelligence. Install it per the Eclipse JDT Language Server documentation (the launcher is jdtls). Clear this field to opt out.",
+      "default": "jdtls"
+    },
+    "lsp_ruby": {
+      "type": "string",
+      "title": "Ruby language server",
+      "description": "Binary for .rb code intelligence. Install it per the ruby-lsp documentation. Clear this field to opt out.",
+      "default": "ruby-lsp"
+    },
+    "lsp_csharp": {
+      "type": "string",
+      "title": "C# language server",
+      "description": "Binary for .cs code intelligence. Install it per the csharp-ls documentation. Clear this field to opt out.",
+      "default": "csharp-ls"
+    },
+    "lsp_php": {
+      "type": "string",
+      "title": "PHP language server",
+      "description": "Binary for .php code intelligence. Install it per the Phpactor documentation (blitz runs `phpactor language-server`). Clear this field to opt out.",
+      "default": "phpactor"
+    },
+    "lsp_swift": {
+      "type": "string",
+      "title": "Swift language server",
+      "description": "Binary for .swift code intelligence. sourcekit-lsp ships with the Swift toolchain. Clear this field to opt out.",
+      "default": "sourcekit-lsp"
     }
   },
   "keywords": [

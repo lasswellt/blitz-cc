@@ -123,10 +123,11 @@ jq -e '.hooks.WorktreeCreate' .claude/settings.json >/dev/null 2>&1 && echo "D-3
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/toolchain.sh" lanes     # lane<TAB>stack<TAB>row-id
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/toolchain.sh" stacks
 
-# D-317: LSP binaries. The plugin configures the connection; the binary is
-# yours to install. A server whose binary is missing shows as
-# "Executable not found in $PATH" in the /plugin Errors tab.
-for b in typescript-language-server pyright-langserver rust-analyzer gopls; do
+# D-317: the .lsp.json server binary for each detected stack (yours to install;
+# a missing one shows as "Executable not found in $PATH" in /plugin Errors)
+for s in $(bash "${CLAUDE_PLUGIN_ROOT}/scripts/toolchain.sh" stacks); do
+  case $s in node) b=typescript-language-server;; python) b=pyright-langserver;; rust) b=rust-analyzer;;
+    go) b=gopls;; jvm) b=jdtls;; ruby) b=ruby-lsp;; dotnet) b=csharp-ls;; php) b=phpactor;; swift) b=sourcekit-lsp;; *) continue;; esac
   command -v "$b" >/dev/null 2>&1 && echo "D-317 ok $b" || echo "D-317 missing $b"
 done
 ```
@@ -134,7 +135,7 @@ done
 | Id | Check | Severity | Remediation |
 |---|---|---|---|
 | D-316 | Every detected stack resolves a `typecheck` row | **WARN** | A stack with no typecheck row has no diagnostic ratchet: `post-edit-typecheck-block.sh` cannot block a regression it cannot measure. Install the checker (`mypy`, `cargo`, `go`, `tsc`) or add a row to `templates/toolchain.default.json`. A stack with no `format`/`lint` row is `INFO`. |
-| D-317 | Language-server binaries for the detected stacks are on `PATH` | **INFO** | Without one, the `LSP` tool stays inactive for that language and `research`/`onboard` fall back to grep. Install each server per its own documentation: `typescript-language-server`, `pyright-langserver`, `rust-analyzer`, `gopls`. Two caveats: in **cloud sessions Claude Code does not start plugin language servers**, so LSP is inactive there whatever is installed; and when another enabled plugin declares the same extension, the first server registered wins and the other never starts (clear the matching `lsp_*` option in `/config` to yield). |
+| D-317 | Language-server binaries for the detected stacks are on `PATH` | **INFO** | Without one, the `LSP` tool stays inactive for that language and `research`/`onboard` fall back to grep. Install each per its own documentation (the binary names are the `lsp_*` defaults in `plugin.json`). Cloud sessions and extension collisions: [references/main.md](references/main.md) §D-317 caveats. |
 
 ---
 

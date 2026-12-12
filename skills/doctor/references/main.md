@@ -225,6 +225,10 @@ Severity maps to the report as `HIGH → FAIL`, `MEDIUM → WARN`, `LOW → INFO
 
 ## Moved from SKILL.md (body size)
 
+### D-317 caveats
+
+In **cloud sessions Claude Code does not start plugin language servers**, so LSP is inactive there whatever is installed. When another enabled plugin declares the same extension, the first server registered wins and the other never starts; clear the matching `lsp_*` option in `/config` to yield. Deno (its server claims `.ts`) and Elixir (no single standard launcher name) are not wired; add them in your own `.lsp.json` if you need them.
+
 Detail moved out of the skill body so it stays under the compaction re-attach cap (the platform keeps only the first 5,000 tokens of a re-attached skill). Behaviour is unchanged; the body links each block at its original position.
 
 ## Phase 5: `--migrate` (v2 → v3)
