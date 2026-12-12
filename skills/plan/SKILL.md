@@ -12,11 +12,10 @@ compatibility: ">=2.1.296"
 !`bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh`
 
 ## Additional Resources
-- Artifacts, `tasks.json` schema, `spec.md` frontmatter, `progress.md` ledger, structural rules: [/_shared/loop.md](/_shared/loop.md)
-- Why tests alone are not evidence, the three verdicts: [/_shared/quality.md](/_shared/quality.md) · Definition of Done, anti-mock rules: [/_shared/quality.reference.md](/_shared/quality.reference.md)
-- When to spawn research agents: [/_shared/agents.md](/_shared/agents.md) §2 · budget block, write-as-you-go: [/_shared/agents.reference.md](/_shared/agents.reference.md) §3
-- Research-agent prompt templates and the verify-command template table: [references/main.md](references/main.md)
-- Session record and activity feed: [/_shared/sessions.md](/_shared/sessions.md)
+- Artifacts, `tasks.json` and `spec.md` schemas, `progress.md`, structural rules: [/_shared/loop.md](/_shared/loop.md)
+- Evidence and verdicts: [/_shared/quality.md](/_shared/quality.md) · Definition of Done, anti-mock: [quality.reference.md](/_shared/quality.reference.md)
+- Research agents: [/_shared/agents.md](/_shared/agents.md) §2 · budget block: [agents.reference.md](/_shared/agents.reference.md) §3
+- Research prompts, verify templates, reuse assessment, plan review: [references/main.md](references/main.md) · session record: [/_shared/sessions.md](/_shared/sessions.md)
 
 ---
 
@@ -146,14 +145,7 @@ A task naming a path that does not exist yet needs `--reuse` (the add refuses it
 
 ### 3.4 DAG validation
 
-```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh" list <slug> --json | jq -r '.[] | .id as $i | .depends_on[] | "\($i) \(.)"'
-```
-
-- No circular dependencies; every `depends_on` id exists in this plan.
-- At least one task has no dependencies.
-- `bash "${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh" next <slug>` prints a task (the first runnable one); if it prints nothing while tasks are open, the graph is wrong.
-- On a cycle, interactive: report it and ask which edge to drop; `--autonomous`: drop the edge whose target has the most dependents, append a `decision` feed line, re-validate.
+Every `depends_on` id exists in this plan, there is no cycle, and at least one task has none. `tasks.sh next <slug>` must print a task while tasks are open; printing nothing means the graph is wrong. On a cycle, interactive: ask which edge to drop; `--autonomous`: drop the edge whose target has the most dependents (`tasks.sh set <slug> <id> depends_on=…`, which rejects unknown ids, self-edges and cycles), append a `decision` feed line, re-validate.
 
 ---
 
@@ -173,7 +165,7 @@ Off by default. When set and `gh` is available and signed in: one issue per task
 
 ### 4.2 Plan review (`--review`)
 
-Spawn one `blitz:critic` (`description: "plan review"`, opus, effort high, fresh) with `MODE: plan-review`, `PLAN: <slug>`, `RESEARCH: <doc>` ([critic.md](../../agents/critic.md) §9). LGTM: store its `holdout[]` with `tasks.sh holdout <slug> '<cmd>::<timeout>' …`, flip `spec.md` to `status: active`, log `Ruling: plan-review LGTM; <n> held-out checks`. REJECT, MALFORMED twice, or an empty `holdout[]`: leave `paused`, write the findings under `spec.md` `## Review`, log the `Ruling:`, end the reply with `ESCALATE: plan-review <pr-ids>`. Detail: [references/main.md](references/main.md) §Plan review.
+Spawn one `blitz:critic` (`description: "plan review"`, opus, effort high, fresh) with `MODE: plan-review`, `PLAN: <slug>`, `RESEARCH: <doc>` ([critic.md](../../agents/critic.md) §9). LGTM: store its `holdout[]` with `tasks.sh holdout <slug> '<cmd>::<timeout>' …`, flip `spec.md` to `status: active`, log `Ruling: plan-review LGTM; <n> held-out checks`. REJECT: fix what each confirmed finding names (`tasks.sh reset-verify`, `set`, `add`, plan edits), bump `review_round` in `spec.md`, re-spawn a fresh critic with `PRIOR:`; at most 2 rounds. A REJECT at round 2, MALFORMED twice, or an empty `holdout[]`: leave `paused`, write the findings under `spec.md` `## Review`, end the reply with `ESCALATE: plan-review <pr-ids>`. Detail: [references/main.md](references/main.md) §Plan review.
 
 ### 4.3 Print and hand off
 

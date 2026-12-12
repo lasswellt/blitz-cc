@@ -208,14 +208,15 @@ flowchart LR
   Q[goal pending] -->|row 5: research| R[researched]
   R -->|row 5: plan --autonomous --review| V{plan-review critic}
   V -->|LGTM + holdout.json| A[active: rows 2-4 build ⇄ check]
-  V -->|REJECT| E[escalated: row 1]
+  V -->|REJECT: fix + re-review, ≤2 rounds| V
+  V -->|REJECT after 2 rounds| E[escalated: row 1]
   A -->|row 4 PASS: learn, archive| D[done; Ready: ship]
 ```
 
 | Status | `next-state.sh` | Tick |
 |---|---|---|
 | `pending` | row 5, `goal_step: research` | `research "<text>"`; record `research_doc` |
-| `researched` | row 5, `goal_step: plan` | `plan <slug> --autonomous --from-research <doc> --review`; the plan is written `paused` and flips `active` only on plan-review LGTM |
+| `researched` | row 5, `goal_step: plan` | `plan <slug> --autonomous --from-research <doc> --review`; the plan is written `paused` and flips `active` only on plan-review LGTM; a REJECT is fixed and re-reviewed up to 2 times before it escalates |
 | `active` | rows 2–4 on its plan; row 1 if the plan is `paused`; row 5 `close` once it is archived | build, check, learn as for any plan |
 | `done`, `escalated` | skipped | a human resets `escalated` with `goals.sh set <id> status=pending` (or `researched`) after ruling |
 

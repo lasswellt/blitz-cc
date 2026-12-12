@@ -16,6 +16,9 @@
 #                                               depends_on (T-001,T-003; empty clears; unknown id, self, cycle rejected)
 #   tasks.sh add-verify <plan> <id> 'cmd[::timeout]' ...   append verify entries; resets passes/last_verify,
 #                                               reopens a done task
+#   tasks.sh reset-verify <plan> <id> [--test-only-ok] 'cmd[::timeout]' ...   replace verify[]; only for a
+#                                               task never attempted (open, attempts 0, passes false):
+#                                               plan-review remediation, never a way to soften a built task
 #   tasks.sh verify <plan> <id> [--dry]         runs verify[] in order; writes passes + last_verify
 #   tasks.sh verify <plan> --changed <paths>    re-verifies only the done tasks whose files[] the
 #                                               paths touch (post-merge selective re-verify)
@@ -153,6 +156,16 @@ check_reuse() {
   [ -z "$missing" ] || die "add creates$missing: pass --reuse '{\"decision\":…,\"candidates\":[…]}' naming the existing code evaluated (reuse-first gate)"
 }
 
+# Tests are never the only evidence (loop.md §Structural rules): a verify list made only
+# of test runners needs --test-only-ok.
+require_non_test() {
+  local ok="$1"; shift
+  [ "$ok" -eq 0 ] || return 0
+  local non_test=0 v
+  for v in "$@"; do printf '%s' "${v%%::*}" | grep -qEi "$TEST_RUNNER_RX" || non_test=1; done
+  [ "$non_test" -eq 1 ] || die "all verify commands are test runners; add a non-test check (grep/shell/e2e) or pass --test-only-ok (tests alone get gamed; see quality.md)"
+}
+
 cmd_add() {
   local plan="$1"; shift
   local id="" title="" role="backend" files="" depends="" origin="plan" notes="" test_only_ok=0 fp="" reuse=""
@@ -171,11 +184,7 @@ cmd_add() {
   case "$role" in backend|frontend|infra|test) ;; *) die "role '$role' must be backend|frontend|infra|test";; esac
   echo "$origin" | grep -qE '^(plan|audit|check|learn|issue:[0-9]+)$' || die "origin '$origin' must be plan|audit|check|learn|issue:<n>"
   [ "${#verify[@]}" -gt 0 ] || die "add refuses a task with no --verify-cmd: every task carries an executable check"
-  if [ "$test_only_ok" -eq 0 ]; then
-    local non_test=0 v
-    for v in "${verify[@]}"; do printf '%s' "${v%%::*}" | grep -qEi "$TEST_RUNNER_RX" || non_test=1; done
-    [ "$non_test" -eq 1 ] || die "all verify commands are test runners; add a non-test check (grep/shell/e2e) or pass --test-only-ok (tests alone get gamed; see quality.md)"
-  fi
+  require_non_test "$test_only_ok" "${verify[@]}"
   check_reuse "$origin" "$files" "$reuse"
   local f; f=$(cmd_init "$plan")
   if jq -e --arg id "$id" '.tasks[] | select(.id == $id)' "$f" >/dev/null; then die "task $id already exists in $plan"; fi
@@ -285,6 +294,23 @@ cmd_add_verify() {
     (.tasks[] | select(.id == $id)) |= (.verify += $v | .passes = false | .last_verify = null | .status = (if .status == "done" then "open" else .status end))' "$f" | bump)"
   echo "added $(printf '%s' "$vjson" | jq 'length') verify check(s) to $id; passes reset"
   if [ "$was" = "done" ]; then echo "$id was done; reopened (status=open)"; fi
+}
+
+cmd_reset_verify() {
+  local plan="$1" id="$2"; shift 2
+  local test_only_ok=0
+  if [ "${1:-}" = "--test-only-ok" ]; then test_only_ok=1; shift; fi
+  local f; f=$(plan_file "$plan"); require_file "$f"
+  jq -e --arg id "$id" '.tasks[] | select(.id == $id)' "$f" >/dev/null || { echo "tasks.sh: no task $id in $plan" >&2; exit 3; }
+  [ "$#" -gt 0 ] || die "reset-verify needs at least one 'cmd[::timeout]'"
+  # Replacing checks is plan repair. Once a builder has tried the task, its checks may only
+  # grow (add-verify): swapping them then is how an agent softens the test it failed.
+  jq -e --arg id "$id" '.tasks[] | select(.id == $id) | .status == "open" and (.attempts // 0) == 0 and .passes == false and .last_verify == null' "$f" >/dev/null \
+    || die "reset-verify refuses $id: only a task never attempted (open, attempts 0, never verified) may have its checks replaced; use add-verify"
+  require_non_test "$test_only_ok" "$@"
+  local vjson; vjson=$(verify_entries_json "$@")
+  atomic_write "$f" "$(jq --arg id "$id" --argjson v "$vjson" '(.tasks[] | select(.id == $id)) |= (.verify = $v)' "$f" | bump)"
+  echo "replaced verify[] of $id with $(printf '%s' "$vjson" | jq 'length') check(s)"
 }
 
 cmd_verify() {
@@ -453,6 +479,7 @@ case "$cmd" in
   add)    [ $# -ge 1 ] || usage; cmd_add "$@";;
   set)    [ $# -ge 3 ] || usage; cmd_set "$@";;
   add-verify) [ $# -ge 3 ] || usage; cmd_add_verify "$@";;
+  reset-verify) [ $# -ge 3 ] || usage; cmd_reset_verify "$@";;
   verify)
     [ $# -ge 2 ] || usage
     if [ "${2:-}" = "--changed" ]; then
@@ -464,6 +491,6 @@ case "$cmd" in
   next)   [ $# -ge 1 ] || usage; cmd_next "$@";;
   fp)     cmd_fp "$@";;
   holdout) [ $# -ge 2 ] || usage; cmd_holdout "$@";;
-  -h|--help|help) sed -n '2,24p' "$0"; exit 0;;
+  -h|--help|help) sed -n '2,/^# Contract/p' "$0"; exit 0;;
   *) die "unknown command '$cmd'";;
 esac

@@ -317,7 +317,7 @@ Return ONLY this JSON, nothing else (no markdown fence, no preamble):
   "task": "<plan slug or task id in scope>",
   "summary": "<verdict + headline reason, ≤50 words>",
   "files_changed": [],
-  "findings": [{"severity": "critical|warning|advisory", "where": "path:line", "what": "<≤200 chars>", "confidence": 100, "evidence": "<≤200 chars>", "authority": "reject|advisory", "confirmed": true, "source": "critic|external:<provider>"}],
+  "findings": [{"severity": "critical|warning|advisory", "where": "path:line", "what": "<≤200 chars>", "confidence": 100, "evidence": "<≤200 chars>", "authority": "reject|advisory", "confirmed": true, "source": "critic|external:<provider>", "fix": "<optional, ≤200 chars: the concrete remediation; required on plan-review reject findings>"}],
   "held_out": [{"task": "T-001", "ok": true, "cmd": "<cmd>", "tail": "<≤200 chars>"}],
   "holdout": [{"cmd": "<cmd>", "timeout": 120, "proves": "<spec outcome, ≤120 chars>"}],
   "cannot_verify": [{"what": "<question>", "needs": "<command | fixture | human>"}],
@@ -366,7 +366,7 @@ Each provider needs its own CLI installed and signed in, following that tool's o
 
 ## 9. Plan review (`MODE: plan-review`)
 
-Runs once, after `plan` writes `spec.md`, `plan.md` and `tasks.json` and before the plan goes `active`; no code exists yet. The prompt carries `MODE: plan-review`, `PLAN: <slug>`, and `RESEARCH: <docs/research/*.md>` when the plan came from research. Read `spec.md` (Goal, Outcomes, Assumptions), `plan.md`, `bash ${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh list <slug> --json`, and the research doc's `## Recommendation`. Run nothing that writes; `tasks.sh verify … --dry` is allowed.
+Runs after `plan` writes `spec.md`, `plan.md` and `tasks.json` and before the plan goes `active`, once per review round (at most 3); no code exists yet. The prompt carries `MODE: plan-review`, `PLAN: <slug>`, `RESEARCH: <docs/research/*.md>` when the plan came from research, and from round 2 a `PRIOR:` block with the previous round's findings: confirm each is fixed and report any that is not as a finding of its own; judge the whole plan again, not only the fixes. Read `spec.md` (Goal, Outcomes, Assumptions), `plan.md`, `bash ${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh list <slug> --json`, and the research doc's `## Recommendation`. Run nothing that writes; `tasks.sh verify … --dry` is allowed.
 
 ### 9.1 Reject classes (each is `authority: "reject"`, `confirmed: true` when the evidence is the task JSON itself)
 
@@ -385,7 +385,7 @@ Advisory only (`authority: "advisory"`): sizing, naming, task granularity, nice-
 
 ### 9.2 Verdict
 
-Derived exactly as in §3: any `reject` + `confirmed` finding → `REJECT`. On REJECT, `summary` names the `pr-*` ids and `escalate` is `"plan-review"`; `plan` records the findings and the goal escalates to a human.
+Derived exactly as in §3: any `reject` + `confirmed` finding → `REJECT`. On REJECT, `summary` names the `pr-*` ids and `escalate` is `"plan-review"`; `plan` fixes what each confirmed finding names and re-spawns a fresh critic, at most 2 times, then escalates the goal to a human. Every reject finding names the task id in `where` and the concrete remediation in `fix`, so a round can act on it without guessing.
 
 ### 9.3 Held-out checks (LGTM only)
 

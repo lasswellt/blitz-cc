@@ -529,3 +529,33 @@ seed_dep_plan() {
   [ "$status" -eq 0 ]
   [ "$(jq -r '.tasks[0].reuse.candidates[0].symbol' "$BLITZ_PLANS_DIR/demo/tasks.json")" = "fmt" ]
 }
+
+# --- reset-verify (plan-review remediation) ----------------------------------
+
+@test "reset-verify replaces checks on a task never attempted" {
+  bash "$TASKS" add demo --id T-001 --title a --verify-cmd 'true' --verify-cmd 'grep -q x a' >/dev/null
+  run bash "$TASKS" reset-verify demo T-001 'grep -q "export function a" src/a.ts::10'
+  [ "$status" -eq 0 ]
+  [ "$(jq '.tasks[0].verify | length' "$BLITZ_PLANS_DIR/demo/tasks.json")" = "1" ]
+  [ "$(jq -r '.tasks[0].verify[0].timeout' "$BLITZ_PLANS_DIR/demo/tasks.json")" = "10" ]
+}
+
+@test "reset-verify refuses a task a builder already attempted or verified" {
+  bash "$TASKS" add demo --id T-001 --title a --verify-cmd 'false' >/dev/null
+  bash "$TASKS" set demo T-001 attempts=+1 >/dev/null
+  run bash "$TASKS" reset-verify demo T-001 'true'
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"never attempted"* ]]
+  bash "$TASKS" add demo --id T-002 --title b --verify-cmd 'false' >/dev/null
+  bash "$TASKS" verify demo T-002 >/dev/null || true
+  run bash "$TASKS" reset-verify demo T-002 'true'
+  [ "$status" -eq 2 ]
+}
+
+@test "reset-verify keeps the test-only rule" {
+  bash "$TASKS" add demo --id T-001 --title a --verify-cmd 'grep -q x a' >/dev/null
+  run bash "$TASKS" reset-verify demo T-001 'npx vitest run a.test.ts'
+  [ "$status" -eq 2 ]
+  run bash "$TASKS" reset-verify demo T-001 --test-only-ok 'npx vitest run a.test.ts'
+  [ "$status" -eq 0 ]
+}
