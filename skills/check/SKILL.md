@@ -59,7 +59,7 @@ Conditional: run when the diff adds files under `stores/|composables/|pages/|ser
 
 ### 1.5 Framework rules (`fw-firestore-vue-pinia`)
 
-Gated by `grep -E '"firebase"|"firestore"|"vuefire"|"vue"|"pinia"' package.json` (the detect-stack banner lists the stack, not per-rule flags); only detected rule sets run. Rule table with ids F1–F10, V1–V5, G1–G5, P1–P4, D1, DUP1: `references/main.md` §Framework rules. Context rules (F2 `onSnapshot` without `onUnmounted`, F6 `getDocs(collection(` without `query(`) check the whole file. Skip lines carrying `// code-doctor-ignore: <ruleId>`. `--fix` applies only `auto_fix: true` rows (F5, V3, P2) with the recipes in `references/main.md`, then re-greps the fixed rule ids; a remaining hit is `fix_partial`.
+Gated by `grep -E '"firebase"|"firestore"|"vuefire"|"vue"|"pinia"' package.json` (the detect-stack banner lists the stack, not per-rule flags); only detected rule sets run. Rule table with ids F1–F10, V1–V5, G1–G5, P1–P4, D1: `references/main.md` §Framework rules. Context rules (F2 `onSnapshot` without `onUnmounted`, F6 `getDocs(collection(` without `query(`) check the whole file. Skip lines carrying `// code-doctor-ignore: <ruleId>`. `--fix` applies only `auto_fix: true` rows (F5, V3, P2) with the recipes in `references/main.md`, then re-greps the fixed rule ids; a remaining hit is `fix_partial`.
 
 ### 1.6 Design lane (`pillar == design`)
 

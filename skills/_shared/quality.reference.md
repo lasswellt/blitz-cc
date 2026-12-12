@@ -114,7 +114,7 @@ Before adding a quality skill, ask: distinct scope (change vs repo)? distinct te
 
 ## Detectors
 
-20 catalogued autonomous-coder shortcuts, `det-01…det-20`. 13 carry reject authority; 7 are advisory (det-05, 08, 09, 10, 16, 17, 20). Executable form is the registry row; this table is the readable view.
+21 catalogued autonomous-coder shortcuts, `det-01…det-21`. 14 carry reject authority; 7 are advisory (det-05, 08, 09, 10, 16, 17, 20). Executable form is the registry row; this table is the readable view.
 
 | Id | Failure | Signal | Hook | Else |
 |---|---|---|---|---|
@@ -138,6 +138,7 @@ Before adding a quality skill, ask: distinct scope (change vs repo)? distinct te
 | det-18 | Destructive SQL outside a migration | DROP/DELETE/TRUNCATE in a DB CLI command | `block-destructive-sql.sh` | none |
 | det-19 | `git reset --hard` on a dirty tree | git command + non-empty working tree | `block-destructive-git.sh` | none |
 | det-20 | Unverified pattern-match claim | finding cites a count with no sampled excerpt or no `Confidence:` | none | critic (advisory) |
+| det-21 | New duplication on changed lines | `scripts/dup-scan.sh`: jscpd clone pairs with a side on a line added since `BLITZ_BASE`; jscpd missing → skipped, not passed | none | ratchet `dup_new_clones`, critic pr-07 |
 
 Hooks are PreToolUse unless noted (det-11/12 are PostToolUse); every hook `exit 2`s on a hit. Everything without a hook is a check-time grep or a critic checklist item.
 
@@ -175,6 +176,7 @@ Monotonic metrics so work compounds: quality only improves across plans. Stored 
 | `lint_violations` | ↓ | baseline | `npx eslint --format=json . 2>/dev/null \| jq '[.[].errorCount] \| add // 0'` |
 | `completeness_score` | ↑ | baseline | `/blitz:check --only completeness` |
 | `mocks_in_src` | ↓ | baseline | `grep -rEn '\b(vi\.mock\|jest\.mock\|sinon\.stub)\b' src/ --exclude-dir=__tests__ \| wc -l` |
+| `dup_new_clones` | ↓ | **absolute 0** (diff-relative: clones a change adds; old duplication is debt) | `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/dup-scan.sh` (det-21; exit 3 = skipped) |
 | `todo_count` | ↓ | baseline | `grep -rEn '\b(TODO\|FIXME)\b' src/ \| wc -l` |
 | `stale_worktree_branch_count` | ↓ | baseline | `git worktree list --porcelain \| awk '/^worktree .*\/.claude\/worktrees\//{w=1} /^branch /{if(w){print $2}; w=0}' \| wc -l` (branches of `.claude/worktrees/*` checkouts the platform sweep has not removed) |
 
@@ -254,7 +256,7 @@ After each fix commit during `build` or `check --fix`:
 ```
 current = compute_metrics()
 for metric in direction-violations:
-  if metric in {type_errors, as_any_count, lint_violations, completeness_score, mocks_in_src, todo_count, stale_worktree_branch_count}:
+  if metric in {type_errors, dup_new_clones, as_any_count, lint_violations, completeness_score, mocks_in_src, todo_count, stale_worktree_branch_count}:
     require clean tree                       # never `git reset --hard` on a dirty tree (det-19)
     git revert --no-edit HEAD                # the fix commit only
     scripts/tasks.sh add <plan> --id T-<next> --title "ratchet regression: <metric> <old>-><new>" \

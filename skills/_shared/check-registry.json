@@ -15,9 +15,9 @@
     "rows": "every checks[] row with owner == impeccable; each carries a source tag that starts with impeccable@2.3.2 and names the Apache-2.0 license and docs/integrations/impeccable/ATTRIBUTION.md"
   },
   "detector_count": {
-    "catalogued": 20,
-    "note": "det-01..20; det-20 appended 2026-05-16 as the audit-FP check. NOT '19 blocking + 1 advisory'.",
-    "reject_authority": 13,
+    "catalogued": 21,
+    "note": "det-01..21; det-20 appended 2026-05-16 as the audit-FP check; det-21 appended 2026-12-12 as the jscpd duplication check. NOT '19 blocking + 1 advisory'.",
+    "reject_authority": 14,
     "advisory_authority": 7,
     "advisory_ids": [
       "det-05",
@@ -29,8 +29,8 @@
       "det-20"
     ],
     "whole_registry": {
-      "rows": 105,
-      "reject": 17,
+      "rows": 106,
+      "reject": 18,
       "advisory": 88
     },
     "design": {
@@ -729,6 +729,35 @@
       "escape_hatch": null,
       "source": "audit agent false-positive prevention research (2026-05-16; two independent passes per pillar, refutation panel)",
       "notes": "det-20 is the 20th catalogued detector (appended 2026-05-16). Mechanism deterministic (grep on Evidence field) but it polices the SEMANTIC lane's self-report -> advisory. Honesty-sensitive: down-weighted under Opus 4.8 (catches model under-evidencing its own audit output)."
+    },
+    {
+      "id": "det-21",
+      "name": "new-duplication-on-changed-lines",
+      "lane": "deterministic",
+      "stacks": [
+        "*"
+      ],
+      "pillar": "maintainability",
+      "base_confidence": 0.9,
+      "severity": "P1",
+      "verdict_authority": "reject",
+      "detection": {
+        "type": "counter",
+        "command": "bash \"${CLAUDE_PLUGIN_ROOT}\"/scripts/dup-scan.sh",
+        "exit": {
+          "verdict": "stdout",
+          "note": "stdout is the count of jscpd clone pairs with a side on a line added since BLITZ_BASE; exit 3 = jscpd unavailable, recorded as skipped, never as a pass"
+        }
+      },
+      "enforcement": [
+        "ratchet:dup_new_clones",
+        "critic:plan-review pr-07"
+      ],
+      "owner": "check",
+      "consolidated_target": "both",
+      "escape_hatch": "inline // blitz:dup-allowed: <reason> on or just above the copied lines",
+      "source": "docs/research/2026-12-12_autonomous-sdlc-redesign.md §4 (GitClear 2024-2026 duplication trend; jscpd v5 MIT, token-based, 200+ formats)",
+      "notes": "Replaces the Vue/Firebase-gated DUP1 window match. Diff-aware: duplication in untouched code is debt and not counted, so the check blocks net-new copies without widening scope. --json lists up to 20 clones for the report."
     },
     {
       "id": "sem-arch",

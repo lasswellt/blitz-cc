@@ -293,12 +293,11 @@ Rule sets load only when the stack banner detects the dependency (`grep -E '"fir
 | P3 | minor | no | `useStore()` inside a non-setup function | handlers and lifecycle hooks defined outside setup |
 | P4 | minor | no | store state declared with `ref()` at the top of `defineStore` | low impact; advisory |
 
-### Dead exports and duplication
+### Dead exports
 
 | id | severity | auto_fix | signal | false-positive note |
 |---|---|---|---|---|
 | D1 | minor | no | `export (const\|function\|class\|type\|interface) X` with zero imports of `X` across the repo | exclude `export * from`, `public/`, `@public` jsdoc |
-| DUP1 | minor | no | identical normalized 5-line window in 2+ source files | trim whitespace, strip comments; cap 20 findings |
 
 ### Auto-fix recipes
 
