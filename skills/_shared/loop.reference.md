@@ -48,6 +48,26 @@ A task with `origin: plan` or `issue:N` whose `--files` names a path that does n
 
 `decision` is the first of reuse → extend → generalize → consolidate → compose → create that fits. `create` needs `candidates[]` or `searched`; every other decision names its candidate. Each `verdict` (≤200 chars) says why that candidate was taken or rejected. The planner searches names with `rg` and callers with LSP references where a server is configured; the plan-review critic re-searches and rejects an unjustified `create` (pr-07) or a candidate dismissed without a reason (pr-08). Existing duplication found along the way is debt for a later plan, not scope for this one. Research: [2026-12-12_autonomous-sdlc-redesign.md](../../docs/research/2026-12-12_autonomous-sdlc-redesign.md) §4.
 
+## Risk paths
+
+`tasks.sh risk <slug>` classifies a plan from its tasks' `files[]`; `plan` writes the result to `spec.md` `risk:` and `next-state.sh` reports it. `tasks.sh risk --diff <base>` classifies a diff the same way for `check`.
+
+| Path | Rule (any one for deep; all for fast) | Env |
+|---|---|---|
+| deep | a path matches `RISK_PATH_RX` (auth, session, payment, billing, migrations, secrets, crypto, permissions, schema, CI workflows, Dockerfile, Terraform, security rules, the loop's own guards); max fan-in ≥10; >15 files; >8 tasks | `BLITZ_RISK_FANIN_DEEP`, `_FILES_DEEP`, `_TASKS_DEEP` |
+| fast | ≤2 tasks, ≤3 files, max fan-in <3, nothing risky | |
+| standard | everything else | |
+
+Fan-in counts the files that mention a changed file's stem (`git grep -l -F`); stems under 4 characters and generic ones (`index`, `utils`, `types`, `config`…) are skipped.
+
+| | fast | standard | deep |
+|---|---|---|---|
+| plan-review critic | sonnet, `medium` | opus, `high` | opus, `high` |
+| `dev` fix rounds 1–3 | sonnet, `medium` | sonnet, `medium` | sonnet, `high` |
+| `check` reject critic | the effort table | the effort table | `high`, plus the survey fan-out |
+
+Every path keeps the adversarial critic, the held-out checks and the locks; risk changes depth, never whether a gate runs. Promotion only goes up: at plan scope, `check` rewrites `risk: deep` on any P0/P1 finding, a lock violation or `check-recurring`, and logs `Ruling: risk promoted to deep (<reason>)`. Nothing lowers it. Research: [2026-12-12_autonomous-sdlc-redesign.md](../../docs/research/2026-12-12_autonomous-sdlc-redesign.md) §8 item 5.
+
 ## Structural rules: detail
 
 | Rule | Enforced by |

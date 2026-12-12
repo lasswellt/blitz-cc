@@ -272,3 +272,13 @@ GOALS() { bash "$HOOKS_DIR/../../scripts/goals.sh" "$@"; }
   GOALS set G-002 status=done >/dev/null
   ns; [ "$(printf '%s' "$output" | jq -r .goal_step)" = "null" ]; [ "$(printf '%s' "$output" | jq -r .row)" = "5" ]
 }
+
+@test "risk reports the active plan's spec.md risk, null when absent or invalid" {
+  spec demo active
+  bash "$TASKS" add demo --id T-001 --title "a" --verify-cmd "true" >/dev/null
+  ns; [ "$(printf '%s' "$output" | jq -r .risk)" = "null" ]
+  sed -i 's/^status: active$/status: active\nrisk: deep/' "$BLITZ_PLANS_DIR/demo/spec.md"
+  ns; [ "$(printf '%s' "$output" | jq -r .risk)" = "deep" ]
+  sed -i 's/^risk: deep$/risk: extreme/' "$BLITZ_PLANS_DIR/demo/spec.md"
+  ns; [ "$(printf '%s' "$output" | jq -r .risk)" = "null" ]
+}

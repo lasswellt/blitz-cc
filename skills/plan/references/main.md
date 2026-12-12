@@ -244,6 +244,7 @@ status: active
 priority: P1
 created: <YYYY-MM-DD>
 ship: manual
+risk: <fast|standard|deep>   # tasks.sh risk <slug>; check may raise it, never lower
 ---
 # <Title>
 
@@ -295,7 +296,7 @@ After drafting each task but **before** accepting it, run the bulk-task guard (c
 `--review` is how an unattended plan replaces the human who would otherwise read it before `build`: `next --loop` passes it for every queued goal. The plan the agent wrote also holds the `verify[]` commands that will judge its own work, the point where coding agents game their checks most (METR 2025; EvilGenie 2025), so a fresh critic reviews the checks before any code exists.
 
 1. Phase 4 writes `spec.md` with `status: paused`; `next-state.sh` never dispatches a paused plan.
-2. Spawn the critic:
+2. Spawn the critic (`risk: fast` → `model: "sonnet", effort: "medium"`; otherwise as shown; [loop.reference.md](/_shared/loop.reference.md) §Risk paths):
    ```
    Agent({ subagent_type: "blitz:critic", description: "plan review", model: "opus", effort: "high",
            prompt: "MODE: plan-review\nPLAN: <slug>\nRESEARCH: <doc or none>\n" })

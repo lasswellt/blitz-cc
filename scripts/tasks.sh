@@ -39,6 +39,9 @@
 #                                               numbers do not change it)
 #   tasks.sh next   <plan>                      prints the first in_progress task, else the first open task
 #                                               whose depends_on are all done
+#   tasks.sh risk   <plan> | --diff <base>      prints {risk: fast|standard|deep, signals{files, tasks,
+#                                               risky[], max_fanin, fanin_file}} from the plan's files[]
+#                                               (or the paths changed since <base>); loop.reference.md §Risk
 #
 # Contract (loop.md §Structural rules):
 #   - verify[] is never empty; a task whose checks are all test runners needs --test-only-ok.
@@ -540,6 +543,47 @@ cmd_next() {
       else ([.tasks[] | select(.status=="open") | select(all(.depends_on[]; . as $d | $done | index($d) != null))] | .[0] // empty) end' "$f"
 }
 
+# Paths whose change makes a plan `deep` (loop.reference.md §Risk paths). One
+# definition: check's critic-effort rule calls `risk --diff` instead of its own grep.
+RISK_PATH_RX='auth|session|payment|billing|migrat|secret|crypto|permission|tasks\.sh|tasks-guard|stop-gate|\.github/workflows|Dockerfile|\.tf$|\.rules$|schema'
+# Stems too generic to count importers by.
+RISK_STEM_STOP=' index main mod lib app init __init__ utils util types config test tests spec '
+
+cmd_risk() {
+  local files tasks root
+  root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+  if [ "${1:-}" = "--diff" ]; then
+    [ -n "${2:-}" ] || die "risk --diff needs <base>"
+    files=$( { git -C "$root" diff --name-only "$2"...HEAD 2>/dev/null || git -C "$root" diff --name-only "$2" 2>/dev/null || true
+               git -C "$root" diff --name-only 2>/dev/null || true; } | sort -u | sed '/^$/d')
+    tasks=0
+  else
+    local f; f=$(plan_file "$1"); require_file "$f"
+    files=$(jq -r '[.tasks[].files[]?] | unique[]' "$f")
+    tasks=$(jq '.tasks | length' "$f")
+  fi
+  local nfiles=0 max=0 maxf="" risky="" p stem n
+  while IFS= read -r p; do
+    [ -n "$p" ] || continue
+    nfiles=$((nfiles + 1))
+    if printf '%s' "$p" | grep -Eiq "$RISK_PATH_RX"; then risky="$risky$p"$'\n'; fi
+    [ -f "$root/$p" ] || continue
+    stem=$(basename "$p"); stem="${stem%%.*}"
+    [ "${#stem}" -ge 4 ] || continue
+    case "$RISK_STEM_STOP" in *" $stem "*) continue;; esac
+    n=$( { git -C "$root" grep -l --untracked -F -e "$stem" -- . ":!$p" ":!docs/plans" ":!.cc-sessions" 2>/dev/null || true; } | wc -l | tr -d ' ')
+    if [ "$n" -gt "$max" ]; then max=$n; maxf=$p; fi
+  done <<< "$files"
+  local deep_fanin="${BLITZ_RISK_FANIN_DEEP:-10}" deep_files="${BLITZ_RISK_FILES_DEEP:-15}" deep_tasks="${BLITZ_RISK_TASKS_DEEP:-8}"
+  jq -nc --argjson files "$nfiles" --argjson tasks "$tasks" --argjson max "$max" --arg maxf "$maxf" \
+    --arg risky "$risky" --argjson df "$deep_fanin" --argjson dfl "$deep_files" --argjson dt "$deep_tasks" '
+    ($risky | split("\n") | map(select(length > 0))) as $r
+    | {risk: (if ($r | length) > 0 or $max >= $df or $files > $dfl or $tasks > $dt then "deep"
+              elif $tasks <= 2 and $files <= 3 and $max < 3 then "fast"
+              else "standard" end),
+       signals: {files: $files, tasks: $tasks, risky: $r, max_fanin: $max, fanin_file: (if $maxf == "" then null else $maxf end)}}'
+}
+
 [ $# -ge 1 ] || usage
 cmd="$1"; shift
 case "$cmd" in
@@ -560,6 +604,7 @@ case "$cmd" in
   next)   [ $# -ge 1 ] || usage; cmd_next "$@";;
   fp)     cmd_fp "$@";;
   holdout) [ $# -ge 2 ] || usage; cmd_holdout "$@";;
+  risk)   [ $# -ge 1 ] || usage; cmd_risk "$@";;
   -h|--help|help) sed -n '2,/^# Contract/p' "$0"; exit 0;;
   *) die "unknown command '$cmd'";;
 esac

@@ -569,17 +569,20 @@ Injection or pre-trust execution → FAIL. Any other non-zero → CONDITIONAL at
 |---|---|
 | `--scope plan` (what `ship` runs), `--dual` | `high` |
 | `git diff --shortstat "$BASE"` over 200 changed lines | `high` |
-| a changed path matches `auth|session|payment|billing|migrat|secret|crypto|permission|tasks\.sh|tasks-guard|stop-gate` | `high` |
+| `tasks.sh risk --diff "$BASE"` says `deep` (a risky path, high fan-in, or a wide diff; [loop.reference.md](/_shared/loop.reference.md) §Risk paths), or the plan's `spec.md` says `risk: deep` | `high`; at plan scope with `risk: deep`, also run the survey fan-out |
 | any deterministic gate (tsc, lint, tests, build, ratchet, `det-*` reject rows) not green | `high` |
 | otherwise | `medium` |
 
 ```bash
 # GATES_GREEN=1 when Phase 1 left every deterministic gate passing
 LINES=$(git diff --shortstat "$BASE" | awk '{print $4+$6}')
-RISKY=$(git diff --name-only "$BASE" | grep -ciE 'auth|session|payment|billing|migrat|secret|crypto|permission|tasks\.sh|tasks-guard|stop-gate' || true)
+RISK=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh" risk --diff "$BASE" | jq -r .risk)
+[ -n "${SLUG:-}" ] && grep -qx 'risk: deep' "docs/plans/$SLUG/spec.md" 2>/dev/null && RISK=deep
 EFFORT=medium
-{ [ "$SCOPE" = plan ] || [ "${BLITZ_DUAL_CRITIC:-0}" = 1 ] || [ "${LINES:-0}" -gt 200 ] || [ "${RISKY:-0}" -gt 0 ] || [ "$GATES_GREEN" != 1 ]; } && EFFORT=high
+{ [ "$SCOPE" = plan ] || [ "${BLITZ_DUAL_CRITIC:-0}" = 1 ] || [ "${LINES:-0}" -gt 200 ] || [ "$RISK" = deep ] || [ "$GATES_GREEN" != 1 ]; } && EFFORT=high
 ```
+
+**Risk promotion.** At plan scope, a P0/P1 finding, a `lock <path>` holdout failure or a `check-recurring` block rewrites `spec.md` `risk:` to `deep` (add the line when absent) and appends `Ruling: risk promoted to deep (<reason>)` to `progress.md`. Never lower it; the next build round and re-check run at deep depth.
 
 **`PRIOR:`.** On a re-check at plan scope, the spawn prompt carries one line per confirmed reject finding from the previous `check-report.json` (`id`, `where`, `what`, each ≤200 chars, injection-scanned), under `PRIOR: confirm fixed; not your verdict`. The critic re-derives its verdict from the diff; a prior finding it can still reproduce comes back as a fresh finding, and §File findings at plan scope then fingerprints it as recurring.
 

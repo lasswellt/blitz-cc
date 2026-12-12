@@ -112,11 +112,11 @@ Derive tasks from outcomes, not from a feature list.
 
 ### 3.1 Sizing and ordering
 
-Each task is completable by one `dev` in one fresh-context session: **1–3 files, 50–300 lines**. Order: schema/types → logic → UI → tests, declared through `--depends`. Every outcome maps to at least one task; every Phase 2.5 gap is a task. Reference the research finding a task relies on in `--notes`.
+Each task fits one fresh `dev` session: **1–3 files, 50–300 lines**. Order: schema/types → logic → UI → tests, declared through `--depends`. Every outcome maps to at least one task; every Phase 2.5 gap is a task. Reference the research finding a task relies on in `--notes`.
 
 ### 3.1.1 Bulk-task guard (SPIDR check)
 
-Refuses a task list that is one story sliced by file rather than by behaviour. SPIDR test: [references/main.md](references/main.md) §3.1.1 Bulk-task guard.
+Refuses one story sliced by file instead of by behaviour. SPIDR test: [references/main.md](references/main.md) §3.1.1 Bulk-task guard.
 
 ### 3.2 Verify checks
 
@@ -155,7 +155,7 @@ Write these files with `Write` (they are not hook-guarded). `spec.md` follows th
 
 `plan.md` sections: **Architecture** (approach, the tradeoff chosen and the ones rejected), **File map** (path → change, one line each), **Coverage** (Phase 2.5 matrix; bounded plans write "n/a: bounded"), **Risks** (research gaps, SPIDR splits, migrations), **Solutions consulted** (each `docs/solutions/*.md` read, and the BACKLOG lines absorbed), **Research** (paths of the agent outputs or the `--from-research` doc).
 
-Then `bash "${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh" holdout <slug> --lock` (every plan) locks the test files the checks run; `check` fails an edit outside the owning task.
+Then `tasks.sh holdout <slug> --lock` locks the test files the checks run, and `tasks.sh risk <slug>` gives the `risk:` to write into `spec.md` ([loop.reference.md](/_shared/loop.reference.md) §Risk paths).
 
 `progress.md` first line: `## <ISO-8601> plan created` followed by one line `Ruling: class=<spike|bounded|architectural> tasks=<n>; <one-line rationale>`.
 
@@ -167,7 +167,7 @@ Off by default. When set and `gh` is available and signed in: one issue per task
 
 ### 4.2 Plan review (`--review`)
 
-Spawn one `blitz:critic` (`description: "plan review"`, opus, effort high, fresh) with `MODE: plan-review`, `PLAN: <slug>`, `RESEARCH: <doc>` ([critic.md](../../agents/critic.md) §9). LGTM: store its `holdout[]` with `tasks.sh holdout <slug> '<cmd>::<timeout>' …`, flip `spec.md` to `status: active`, log `Ruling: plan-review LGTM; <n> held-out checks`. REJECT: fix what each confirmed finding names (`tasks.sh reset-verify`, `set`, `add`, plan edits), bump `review_round` in `spec.md`, re-spawn a fresh critic with `PRIOR:`; at most 2 rounds. A REJECT at round 2, MALFORMED twice, or an empty `holdout[]`: leave `paused`, write the findings under `spec.md` `## Review`, end the reply with `ESCALATE: plan-review <pr-ids>`. Detail: [references/main.md](references/main.md) §Plan review.
+Spawn one `blitz:critic` (`description: "plan review"`, fresh; opus high, sonnet medium at `risk: fast`) with `MODE: plan-review`, `PLAN: <slug>`, `RESEARCH: <doc>` ([critic.md](../../agents/critic.md) §9). LGTM: store its `holdout[]` with `tasks.sh holdout <slug> '<cmd>::<timeout>' …`, flip `spec.md` to `status: active`, log `Ruling: plan-review LGTM; <n> held-out checks`. REJECT: fix what each confirmed finding names (`tasks.sh reset-verify`, `set`, `add`, plan edits), bump `review_round` in `spec.md`, re-spawn a fresh critic with `PRIOR:`; at most 2 rounds. A REJECT at round 2, MALFORMED twice, or an empty `holdout[]`: leave `paused`, write the findings under `spec.md` `## Review`, end the reply with `ESCALATE: plan-review <pr-ids>`. Detail: [references/main.md](references/main.md) §Plan review.
 
 ### 4.3 Print and hand off
 

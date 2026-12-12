@@ -301,6 +301,8 @@ Applies after a `dev` or `test-writer` reply when `tasks.sh verify` fails or `cr
 | 5 | fresh `dev` on opus | same; then adjudicate | fresh |
 | after 5 | main thread | `Ruling:` line in `progress.md` naming the decision (`descope`, `split`, `spec-defect`, `defer`); task stays `blocked` with the ruling's reason; `PushNotification` if configured | n/a |
 
+Rounds 1–3 run at effort `medium`, or `high` when the plan's `spec.md` says `risk: deep` ([loop.reference.md](loop.reference.md) §Risk paths); rounds 4–5 are always opus `high`.
+
 Rules:
 
 - A `NEEDS_CONTEXT` reply is answered in place and does not consume a round. A `BLOCKED` reply with `ESCALATE:` skips straight to a ruling when the reason is Tier 3 or 4 (§9); otherwise it counts as a failed round.

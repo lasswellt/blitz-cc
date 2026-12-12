@@ -609,3 +609,46 @@ lock_fixture() {
   run bash "$TASKS" holdout demo --run
   [ "$status" -eq 1 ]
 }
+
+# --- risk (fast / standard / deep) -------------------------------------------
+
+risk_repo() { git init -q . && git config user.email t@t && git config user.name t; }
+
+@test "risk: one small task with no importers is fast" {
+  risk_repo; mkdir -p src; echo x > src/widget.ts
+  bash "$TASKS" add demo --id T-001 --title a --files src/widget.ts --verify-cmd 'grep -q x src/widget.ts' >/dev/null
+  run bash "$TASKS" risk demo
+  [ "$status" -eq 0 ]
+  [ "$(printf '%s' "$output" | jq -r .risk)" = "fast" ]
+  [ "$(printf '%s' "$output" | jq -r .signals.files)" = "1" ]
+}
+
+@test "risk: a risky path is deep" {
+  risk_repo; mkdir -p src/auth; echo x > src/auth/login.ts
+  bash "$TASKS" add demo --id T-001 --title a --files src/auth/login.ts --verify-cmd 'grep -q x src/auth/login.ts' >/dev/null
+  run bash "$TASKS" risk demo
+  [ "$(printf '%s' "$output" | jq -r .risk)" = "deep" ]
+  [ "$(printf '%s' "$output" | jq -r '.signals.risky[0]')" = "src/auth/login.ts" ]
+}
+
+@test "risk: high fan-in is deep, moderate is standard, generic stems are ignored" {
+  risk_repo; mkdir -p src; echo x > src/pricing.ts; echo x > src/index.ts
+  for i in 1 2 3 4; do echo "import { p } from './pricing'; import './index'" > "src/u$i.ts"; done
+  git add -A && git commit -qm init
+  bash "$TASKS" add demo --id T-001 --title a --files src/pricing.ts,src/index.ts --verify-cmd 'grep -q x src/pricing.ts' >/dev/null
+  run bash "$TASKS" risk demo
+  [ "$(printf '%s' "$output" | jq -r .risk)" = "standard" ]
+  [ "$(printf '%s' "$output" | jq -r .signals.fanin_file)" = "src/pricing.ts" ]
+  [ "$(printf '%s' "$output" | jq -r .signals.max_fanin)" = "4" ]
+  BLITZ_RISK_FANIN_DEEP=4 run bash "$TASKS" risk demo
+  [ "$(printf '%s' "$output" | jq -r .risk)" = "deep" ]
+}
+
+@test "risk --diff classifies the changed paths since a base" {
+  risk_repo; echo x > a.txt; git add -A && git commit -qm base
+  mkdir -p .github/workflows; echo y > .github/workflows/ci.yml; git add -A && git commit -qm ci
+  run bash "$TASKS" risk --diff HEAD~1
+  [ "$status" -eq 0 ]
+  [ "$(printf '%s' "$output" | jq -r .risk)" = "deep" ]
+  [ "$(printf '%s' "$output" | jq -r .signals.tasks)" = "0" ]
+}

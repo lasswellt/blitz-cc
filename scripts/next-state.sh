@@ -15,7 +15,8 @@
 #     "loop_breaker": {open, reason, no_progress, same_error},
 #     "check_rounds": N,           // row-3 ticks for active_plan since the last reset
 #     "goal": {id,text,status,slug,research_doc,ticks,max_ticks} | null,   // first open goal
-#     "goal_step": "research" | "plan" | "close" | null                     // row 5 only
+#     "goal_step": "research" | "plan" | "close" | null,                    // row 5 only
+#     "risk": "fast" | "standard" | "deep" | null   // active_plan's spec.md `risk:` (tasks.sh risk)
 #   }
 #
 # Goals (docs/plans/goals.jsonl, scripts/goals.sh): the first goal whose status is pending,
@@ -142,6 +143,7 @@ if [ -d "$PLANS_DIR" ]; then
     prio=$(fm_field "$d/spec.md" priority)
     case "$prio" in P0|p0) prio=0;; P1|p1) prio=1;; P2|p2) prio=2;; ''|*[!0-9]*) prio=100;; esac
     created=$(fm_field "$d/spec.md" created); [ -n "$created" ] || created="9999-12-31"
+    risk=$(fm_field "$d/spec.md" risk); case "$risk" in fast|standard|deep) ;; *) risk="";; esac
     result=$(report_result "$d")
     updated=$(jq -r '.updated // ""' "$d/tasks.json" 2>/dev/null)
     rts=$(fm_field "$d/check-report.md" ts)
@@ -151,8 +153,8 @@ if [ -d "$PLANS_DIR" ]; then
     # stale = freshness only (report older than the last tasks.json change, or no ts);
     # the result (PASS|CONDITIONAL|FAIL) is judged separately in the decision block.
     if [ -n "$rts" ] && [ ! "$rts" \< "$updated" ]; then stale=false; fi
-    row=$(jq -c --arg slug "$slug" --arg status "$status" --argjson prio "$prio" --arg created "$created" --arg result "$result" --argjson stale "$stale" --argjson filed_none "$filed_none" '
-      {slug:$slug, status:$status, priority:$prio, created:$created, check_result:$result, check_stale:$stale, filed_none:$filed_none,
+    row=$(jq -c --arg slug "$slug" --arg status "$status" --argjson prio "$prio" --arg created "$created" --arg result "$result" --argjson stale "$stale" --argjson filed_none "$filed_none" --arg risk "$risk" '
+      {slug:$slug, status:$status, risk:(if $risk == "" then null else $risk end), priority:$prio, created:$created, check_result:$result, check_stale:$stale, filed_none:$filed_none,
        tasks:.tasks,
        done:(.tasks | map(select(.status=="done") | .id)),
        in_progress:[.tasks[] | select(.status=="in_progress") | .id],
@@ -207,4 +209,5 @@ printf '%s' "$plans_rows" | jq -sc --argjson inbox "$inbox_pending" --argjson wa
     elif $goal != null and $goal.status == "researched" then . + {plan_priority:null, row:5, reason:"goal \($goal.id) researched: plan it with --review", active_plan:null, next_task:null, in_progress:[], check_stale:false, check_result:"none", goal_step:"plan"}
     elif $goal != null and $goal.status == "active" and ($gplan | IN("gone","done")) then . + {plan_priority:null, row:5, reason:"goal \($goal.id) plan \($goal.slug) finished: close the goal", active_plan:null, next_task:null, in_progress:[], check_stale:false, check_result:"none", goal_step:"close"}
     elif $goal != null and $goal.status == "active" then . + {plan_priority:null, row:1, reason:"goal \($goal.id) plan \($goal.slug) is active with no open work and no check to run", active_plan:$goal.slug, next_task:null, in_progress:[], check_stale:false, check_result:"none"}
-    else . + {plan_priority:null, row:5, reason:"no active plan with open work", active_plan:null, next_task:null, in_progress:[], check_stale:false, check_result:"none"} end'
+    else . + {plan_priority:null, row:5, reason:"no active plan with open work", active_plan:null, next_task:null, in_progress:[], check_stale:false, check_result:"none"} end
+  | . as $o | . + {risk: ([$plans[] | select(.slug == $o.active_plan) | .risk] | .[0] // null)}'
