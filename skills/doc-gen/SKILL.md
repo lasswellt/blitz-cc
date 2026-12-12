@@ -1,11 +1,13 @@
 ---
 name: doc-gen
-description: "Generates API docs, component docs and Mermaid architecture diagrams from source code into docs/generated/. Modes: api, components, architecture, full (parallel agents). Use for 'generate docs', 'API documentation', 'component docs', 'architecture diagram', or when source is ahead of docs/."
+description: "Generates API docs, component docs and Mermaid architecture diagrams from source code into docs/generated/. Modes: api, components, architecture, full (parallel agents). Use for 'generate docs', 'API documentation', 'component docs', 'architecture diagram'. Slash-only."
 allowed-tools: Read, Glob, Grep, ToolSearch, Agent, Edit(docs/generated/**), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh *)
 model: inherit
+disable-model-invocation: true
 compatibility: ">=2.1.304"
 argument-hint: "<api|components|architecture|full>"
 ---
+> **Session:** slash-only skill (rarely needed mid-task, so its description stays out of every turn's context); it inherits the session model.
 
 ## Project Context
 !`bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh`

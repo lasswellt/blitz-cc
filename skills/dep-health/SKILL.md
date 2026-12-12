@@ -1,11 +1,13 @@
 ---
 name: dep-health
-description: "Audits npm dependencies for known vulnerabilities, outdated versions and license compliance. Modes: audit (read-only scan), upgrade (interactive bumps), report (full markdown report). Use for 'check deps', 'audit dependencies', 'security vulnerabilities', 'outdated packages', 'license check', weekly sweeps."
+description: "Audits npm dependencies for known vulnerabilities, outdated versions and license compliance. Modes: audit (read-only scan), upgrade (interactive bumps), report (full markdown report). Use for 'check deps', 'audit dependencies', 'outdated packages', 'license check', weekly sweeps. Slash-only."
 allowed-tools: Read, Glob, Grep, WebFetch(domain:registry.npmjs.org), WebFetch(domain:github.com), WebFetch(domain:raw.githubusercontent.com), WebFetch(domain:api.osv.dev), WebFetch(domain:pypi.org), WebFetch(domain:nodejs.org), Bash(git status *), Bash(git diff *), Bash(git --no-pager diff *), Bash(git log *), Bash(git --no-pager log *), Edit(.cc-sessions/**)
 model: inherit
+disable-model-invocation: true
 compatibility: ">=2.1.304"
 argument-hint: "<audit|upgrade|report>"
 ---
+> **Session:** slash-only skill (rarely needed mid-task, so its description stays out of every turn's context); it inherits the session model.
 
 ## Additional Resources
 - For package manager commands, license tables, and report templates, see [references/main.md](references/main.md)

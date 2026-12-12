@@ -1,12 +1,13 @@
 ---
 name: onboard
-description: "Sets a project up for blitz: scaffolds a new Vue/Nuxt/Firebase app or package, or maps an existing repo into CODEBASE-MAP.md. Use for 'new project', 'scaffold', 'set up a Nuxt app', 'add a package', 'I inherited this repo', 'map the codebase', or when no CODEBASE-MAP.md exists."
+description: "Sets a project up for blitz: scaffolds a new Vue/Nuxt/Firebase app or package, or maps an existing repo into CODEBASE-MAP.md. Use for 'new project', 'scaffold', 'set up a Nuxt app', 'add a package', 'I inherited this repo', 'map the codebase', or when no CODEBASE-MAP.md exists. Slash-only."
 argument-hint: "[--greenfield <name>|--map] [--package <name>]"
 allowed-tools: Read, Glob, Grep, ToolSearch, Agent, Edit(CLAUDE.md), Edit(AGENTS.md), Edit(CODEBASE-MAP.md), Edit(docs/**), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh *)
 model: inherit
+disable-model-invocation: true
 compatibility: ">=2.1.304"
 ---
-> **Session:** this skill inherits the session model. Recommended: opus, effort medium. Set once (`claude --model opus --effort medium` or `/model`, `/effort`); switching mid-session resets the prompt cache. Current effort: `${CLAUDE_EFFORT}`.
+> **Session:** slash-only skill (rarely needed mid-task, so its description stays out of every turn's context); it inherits the session model. Recommended: opus, effort medium. Set once (`claude --model opus --effort medium` or `/model`, `/effort`); switching mid-session resets the prompt cache. Current effort: `${CLAUDE_EFFORT}`.
 
 ## Project Context
 !`bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh`
