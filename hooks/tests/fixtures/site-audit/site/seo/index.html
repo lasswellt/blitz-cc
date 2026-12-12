@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fixture Co: search defects page</title>
+  <link rel="canonical" href="{{ORIGIN}}/seo">
+  <meta property="og:title" content="Fixture Co: search defects page">
+  <meta property="og:description" content="A page with planted search defects.">
+  <meta property="og:url" content="{{ORIGIN}}/seo">
+  <meta property="og:image" content="{{ORIGIN}}/og.png">
+  <meta name="twitter:card" content="summary">
+  <!-- Planted: no meta description (SEO_DESC_MISSING). -->
+  <!-- Planted: a JSON-LD block that does not parse (SEO_JSONLD_INVALID). -->
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Organization", "name": "Fixture Co",}</script>
+  <!-- Planted: a JSON-LD block that parses but has no @type (SEO_JSONLD_INVALID). -->
+  <script type="application/ld+json">{"@context": "https://schema.org", "name": "Fixture Co"}</script>
+  <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="/">Fixture Co</a>
+      <nav aria-label="Primary">
+        <ul class="nav">
+          <li><a href="/">Home</a></li>
+          <li><a href="/seo/clean">Clean page</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+  <main id="main" class="container">
+    <!-- Planted: two visible h1 elements (SEO_H1_COUNT). -->
+    <h1>Search defects</h1>
+    <section>
+      <h1>A second top-level heading</h1>
+      <p>This page carries planted search defects for the seo collector tests.</p>
+      <ul>
+        <!-- Planted: an internal link that answers 404 (LINK_BROKEN_INTERNAL). -->
+        <li><a href="/seo/missing-page">A page that does not exist</a></li>
+        <!-- Planted: HEAD answers 405, so the checker must fall back to GET (still 405, LINK_BROKEN_INTERNAL). -->
+        <li><a href="/status/405">A route that refuses HEAD</a></li>
+        <!-- Planted: an off-site link to a closed port (LINK_BROKEN_EXTERNAL). -->
+        <li><a href="http://127.0.0.1:9/offline">An off-site page that is down</a></li>
+        <!-- Never requested: a mailto link is not a page. -->
+        <li><a href="mailto:hello@example.com">Email us</a></li>
+      </ul>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div class="container"><p>Fixture Co</p></div>
+  </footer>
+</body>
+</html>

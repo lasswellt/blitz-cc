@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Dialog trigger fixture</title>
+</head>
+<body>
+  <main>
+    <h1>Dialog trigger fixture</h1>
+    <p>Dialog triggers that are a link to a delete URL or a submit button of a GET form must never be pressed.</p>
+    <a id="link-trigger" href="/account/delete?id=7" aria-haspopup="dialog">Details</a>
+    <form action="/account/remove" method="get">
+      <input type="hidden" name="id" value="7">
+      <button id="form-trigger" aria-controls="info" aria-haspopup="dialog">Info</button>
+    </form>
+    <button id="good-trigger" type="button" aria-haspopup="dialog" onclick="document.getElementById('info').showModal()">More</button>
+    <dialog id="info" aria-label="Info"><p>Info</p><button type="button" onclick="this.closest('dialog').close()">Close</button></dialog>
+  </main>
+</body>
+</html>

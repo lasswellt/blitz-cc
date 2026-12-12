@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Probe defects fixture</title>
+  <meta name="description" content="Planted DOM defects for the site-audit probe collector. Each section carries the probe code it must raise.">
+  <!--
+    Probe fixture: one <section data-expect="CODE"> per DOM probe of scripts/site-audit/probe.mjs. Each section has
+    an id the probe selector is anchored to (cssPath stops at a unique id), and hooks/tests/site-audit-probe.bats
+    asserts that every section's code is reported with a selector inside that section. The page is self-contained:
+    no shared stylesheet, so the defects stay put when other fixtures change. Sections avoid headings except the
+    heading-order one, so HEADING_ORDER fires only where it is planted.
+  -->
+  <style>
+    @font-face { font-family: "Fixture Missing"; src: url("/fonts/fixture-missing.woff2") format("woff2"); }
+    * { box-sizing: border-box; }
+    html { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.5; }
+    body { margin: 0; background: #ffffff; color: #111111; }
+    main { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+    section { margin: 0 0 32px; }
+    :focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
+    button { min-height: 44px; padding: 10px 14px; font: inherit; color: #111111; background: #e5e7eb; border: 1px solid #4b5563; border-radius: 6px; }
+    .faint { color: #bbbbbb; }
+    .grad-pale { padding: 16px; background: linear-gradient(90deg, #ffffff 0%, #ffffff 50%, #eef2f7 50%, #eef2f7 100%); }
+    .grad-pale p { color: #c4c4c4; margin: 0; }
+    .pale-scrim { position: relative; padding: 16px; }
+    .pale-scrim::before { content: ""; position: absolute; inset: 0; background: #e5e7eb; }
+    .pale-scrim p { position: relative; color: #f9fafb; margin: 0; }
+    .ghost-input { border: 1px solid #ececec; background: #ffffff; color: #111111; min-height: 44px; padding: 8px; }
+    .pale-ph { border: 1px solid #5b5b5b; background: #ffffff; color: #111111; min-height: 44px; padding: 8px; }
+    .pale-ph::placeholder { color: #d4d4d4; }
+    .ghost-disabled { color: #f2f2f2; background: #ffffff; border: 1px solid #9ca3af; }
+    .row { display: flex; align-items: center; gap: 12px; }
+    .chip { display: inline-block; padding: 6px 10px; background: #e5e7eb; border-radius: 4px; }
+    .nudged { position: relative; top: 7px; }
+    .stack { list-style: none; margin: 0; padding: 0; }
+    .stack li { margin: 0 0 8px; padding: 6px 0; }
+    .stack li.far { margin-top: 24px; }
+    .clip { width: 140px; height: 20px; overflow: hidden; }
+    .trunc { width: 120px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .overlap { position: relative; left: -60px; }
+    .tiny { width: 16px; height: 16px; min-height: 0; padding: 0; margin: 0; border-radius: 2px; line-height: 1; font-size: 10px; }
+    .smallish { display: inline-block; height: 32px; padding: 4px 10px; color: #1d4ed8; }
+    .webfont { font-family: "Fixture Missing", Georgia, serif; }
+    .fake-link { display: inline-block; cursor: pointer; color: #1d4ed8; padding: 8px 0; }
+    .no-ring:focus, .no-ring:focus-visible { outline: none; }
+    .too-wide { width: 2400px; padding: 8px; background: #f3f4f6; }
+    .island { background: #ffffff; color: #111111; padding: 24px; min-height: 60px; }
+    .grow-dark { padding: 8px; background: #f3f4f6; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #111111; color: #eeeeee; }
+      button { color: #f3f4f6; background: #1f2937; border-color: #9ca3af; }
+      .chip, .grow-dark, .too-wide { background: #1f2937; }
+      .light-only { display: none; }
+      .grow-dark { padding: 48px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Probe defects</h1>
+
+    <section id="x-txt-unresolved" data-expect="TXT_UNRESOLVED" aria-label="Unresolved value">
+      <p>Members: undefined</p>
+    </section>
+
+    <section id="x-txt-template" data-expect="TXT_TEMPLATE" aria-label="Template syntax">
+      <p>Hello {{ user.firstName }}, welcome back.</p>
+    </section>
+
+    <section id="x-txt-placeholder" data-expect="TXT_PLACEHOLDER" aria-label="Placeholder copy">
+      <p>Lorem ipsum dolor sit amet, consectetur adipiscing elit.</p>
+    </section>
+
+    <section id="x-txt-mojibake" data-expect="TXT_MOJIBAKE" aria-label="Mojibake">
+      <p>Weâ€™re open on Sundays.</p>
+    </section>
+
+    <section id="x-txt-raw-date" data-expect="TXT_RAW_DATE" aria-label="Raw date">
+      <p>Last updated 2026-03-14T09:30:00Z</p>
+    </section>
+
+    <section id="x-contrast-text" data-expect="CONTRAST_TEXT" aria-label="Low contrast text">
+      <p class="faint">This sentence is printed in a pale grey that is hard to read.</p>
+    </section>
+
+    <section id="x-contrast-gradient" data-expect="CONTRAST_TEXT" aria-label="Low contrast over every gradient stop">
+      <div class="grad-pale"><p>Pale grey text that fails against both halves of this hard-stop band.</p></div>
+    </section>
+
+    <section id="x-contrast-scrim" data-expect="CONTRAST_TEXT" aria-label="Low contrast over a pseudo-element scrim">
+      <div class="pale-scrim"><p>Near-white text on a pale grey overlay painted by a ::before.</p></div>
+    </section>
+
+    <section id="x-contrast-nontext" data-expect="CONTRAST_NONTEXT" aria-label="Faint field boundary">
+      <label>Email address <input class="ghost-input" type="email" name="email"></label>
+    </section>
+
+    <section id="x-contrast-placeholder" data-expect="CONTRAST_PLACEHOLDER" aria-label="Pale placeholder">
+      <label>Search <input class="pale-ph" type="search" name="q" placeholder="Search the docs"></label>
+    </section>
+
+    <section id="x-contrast-disabled" data-expect="CONTRAST_DISABLED" aria-label="Invisible disabled control">
+      <button class="ghost-disabled" type="button" disabled>Unavailable</button>
+    </section>
+
+    <section id="x-align-drift" data-expect="ALIGN_DRIFT" aria-label="Misaligned row">
+      <div class="row"><span class="chip">One</span><span class="chip nudged">Two</span><span class="chip">Three</span></div>
+    </section>
+
+    <section id="x-spacing-inconsistent" data-expect="SPACING_INCONSISTENT" aria-label="Uneven list spacing">
+      <ul class="stack"><li>Alpha</li><li>Beta</li><li class="far">Gamma</li></ul>
+    </section>
+
+    <section id="x-text-clipped" data-expect="TEXT_CLIPPED" aria-label="Clipped text">
+      <div class="clip">This sentence is far too long for the tiny fixed box that holds it.</div>
+    </section>
+
+    <section id="x-label-truncated" data-expect="LABEL_TRUNCATED" aria-label="Truncated label">
+      <button class="trunc" type="button">Download the annual report</button>
+    </section>
+
+    <section id="x-element-overlap" data-expect="ELEMENT_OVERLAP" aria-label="Overlapping buttons">
+      <div><button type="button">First choice</button><button class="overlap" type="button">Second choice</button></div>
+    </section>
+
+    <section id="x-target-size-min" data-expect="TARGET_SIZE_MIN" aria-label="Tiny targets">
+      <div><button class="tiny" type="button" aria-label="Previous slide">&lsaquo;</button><button class="tiny" type="button" aria-label="Next slide">&rsaquo;</button></div>
+    </section>
+
+    <section id="x-touch-target-small" data-expect="TOUCH_TARGET_SMALL" aria-label="Small touch target">
+      <div><a class="smallish" href="/clean">Read more</a></div>
+    </section>
+
+    <section id="x-font-fallback" data-expect="FONT_FALLBACK" aria-label="Missing web font">
+      <p class="webfont">Set in a web font that never loads.</p>
+    </section>
+
+    <section id="x-heading-order" data-expect="HEADING_ORDER" aria-label="Skipped heading level">
+      <h2>Resources</h2>
+      <h4>Guides</h4>
+      <p>The guides heading skips a level.</p>
+    </section>
+
+    <section id="x-broken-image" data-expect="BROKEN_IMAGE" aria-label="Broken image">
+      <img src="/images/fixture-missing-photo.png" alt="Team photo" width="120" height="80">
+    </section>
+
+    <section id="x-dead-affordance" data-expect="DEAD_AFFORDANCE" aria-label="Pointer without handler">
+      <div class="fake-link">View all plans</div>
+    </section>
+
+    <section id="x-focus-ring-missing" data-expect="FOCUS_RING_MISSING" aria-label="No focus indicator">
+      <button class="no-ring" type="button">Save draft</button>
+    </section>
+
+    <section id="x-page-hscroll" data-expect="PAGE_HSCROLL" aria-label="Too wide">
+      <div class="too-wide">A banner wider than every viewport.</div>
+    </section>
+
+    <section id="x-dark-island" data-expect="DARK_ISLAND" aria-label="Light island in dark mode">
+      <div class="island">This panel stays white when the rest of the page turns dark.</div>
+    </section>
+
+    <section id="x-scheme-dom-delta" data-expect="SCHEME_DOM_DELTA" aria-label="Light-only content">
+      <p class="light-only">Shown only in the light scheme.</p>
+      <p>Shown in both schemes.</p>
+    </section>
+
+    <section id="x-scheme-layout-delta" data-expect="SCHEME_LAYOUT_DELTA" aria-label="Scheme-dependent padding">
+      <div class="grow-dark">Padded differently in the dark scheme.</div>
+    </section>
+  </main>
+</body>
+</html>

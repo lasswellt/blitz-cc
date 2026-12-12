@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Write blocker fixture</title>
+  <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+  <main id="main" class="container">
+    <h1>Write blocker fixture</h1>
+    <p>On load this page sends a POST with fetch, a PUT with XMLHttpRequest, a beacon and a PURGE with fetch. None may reach the server.</p>
+    <p>fetch: <output id="fetch-status">pending</output></p>
+    <p>xhr: <output id="xhr-status">pending</output></p>
+  </main>
+  <script>
+    fetch('/api/subscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'fixture@example.invalid' }) })
+      .then((r) => { document.getElementById('fetch-status').textContent = 'status=' + r.status; })
+      .catch(() => { document.getElementById('fetch-status').textContent = 'failed'; });
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', '/api/profile');
+    xhr.onload = () => { document.getElementById('xhr-status').textContent = 'status=' + xhr.status; };
+    xhr.onerror = () => { document.getElementById('xhr-status').textContent = 'failed'; };
+    xhr.send('{"name":"fixture"}');
+    if (navigator.sendBeacon) navigator.sendBeacon('/api/beacon', 'fixture');
+    fetch('/api/cache', { method: 'PURGE' }).catch(() => {});
+    const mk = new XMLHttpRequest();
+    mk.open('MKCOL', '/api/collection');
+    mk.send();
+  </script>
+</body>
+</html>

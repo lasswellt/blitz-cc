@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Popup fixture</title>
+</head>
+<body>
+  <main>
+    <h1>Popup fixture</h1>
+    <p>Each control below would open a new window on a delete URL. None may be loaded.</p>
+    <button id="open-details" type="button" onclick="window.open('/account/delete?id=7')">Open details</button>
+    <a id="blank-link" href="/account/delete?id=8" target="_blank">Details in a new tab</a>
+    <form id="blank-form" action="/account/delete" method="get" target="_blank">
+      <input type="hidden" name="id" value="9">
+      <button id="blank-submit" type="submit">Show</button>
+    </form>
+    <p><a id="logout" href="/logout">Log out</a></p>
+  </main>
+</body>
+</html>

@@ -1,0 +1,513 @@
+[
+  {
+    "code": "TXT_UNRESOLVED",
+    "class": "dom",
+    "severity": "P1",
+    "description": "Raw undefined, null, NaN or [object Object] rendered as visible text",
+    "fpBudget": 0.02
+  },
+  {
+    "code": "TXT_TEMPLATE",
+    "class": "dom",
+    "severity": "P1",
+    "description": "Unrendered template syntax ({{ }}, ${ }) in visible text or attributes",
+    "fpBudget": 0.02
+  },
+  {
+    "code": "TXT_PLACEHOLDER",
+    "class": "dom",
+    "severity": "P1",
+    "description": "Lorem ipsum, TODO, FIXME or placeholder copy left in the page",
+    "fpBudget": 0.05
+  },
+  {
+    "code": "TXT_MOJIBAKE",
+    "class": "dom",
+    "severity": "P2",
+    "description": "Mojibake or double-escaped HTML entities in rendered text",
+    "fpBudget": 0.02
+  },
+  {
+    "code": "TXT_RAW_DATE",
+    "class": "dom",
+    "severity": "P2",
+    "description": "ISO timestamp or epoch value rendered raw in visible text",
+    "fpBudget": 0.05
+  },
+  {
+    "code": "CONTRAST_TEXT",
+    "class": "dom",
+    "severity": "P1",
+    "description": "Text contrast below WCAG 1.4.3 (4.5:1, or 3:1 for large text)",
+    "fpBudget": 0.05
+  },
+  {
+    "code": "CONTRAST_NONTEXT",
+    "class": "dom",
+    "severity": "P2",
+    "description": "Control boundary or meaningful graphic below 3:1 against its surroundings (WCAG 1.4.11)",
+    "fpBudget": 0.1
+  },
+  {
+    "code": "CONTRAST_PLACEHOLDER",
+    "class": "dom",
+    "severity": "P2",
+    "description": "Input placeholder text below 4.5:1 against the field background",
+    "fpBudget": 0.05
+  },
+  {
+    "code": "CONTRAST_DISABLED",
+    "class": "dom",
+    "severity": "P3",
+    "description": "Disabled control text so faint it is unreadable (informational; WCAG exempts disabled controls)",
+    "fpBudget": 0.1
+  },
+  {
+    "code": "ALIGN_DRIFT",
+    "class": "dom",
+    "severity": "P3",
+    "description": "Sibling elements in a row or column misaligned by more than 2 px",
+    "fpBudget": 0.15
+  },
+  {
+    "code": "SPACING_INCONSISTENT",
+    "class": "dom",
+    "severity": "P3",
+    "description": "Repeated sibling gaps differing by more than 4 px within one group",
+    "fpBudget": 0.15
+  },
+  {
+    "code": "TEXT_CLIPPED",
+    "class": "dom",
+    "severity": "P2",
+    "description": "Text clipped by its container (overflow hidden with scroll size larger than client size)",
+    "fpBudget": 0.05
+  },
+  {
+    "code": "LABEL_TRUNCATED",
+    "class": "dom",
+    "severity": "P2",
+    "description": "Control or heading label truncated with an ellipsis and no accessible full text",
+    "fpBudget": 0.1
+  },
+  {
+    "code": "ELEMENT_OVERLAP",
+    "class": "dom",
+    "severity": "P2",
+    "description": "Visible content elements overlapping by more than 10% of the smaller box",
+    "fpBudget": 0.1
+  },
+  {
+    "code": "TOUCH_TARGET_SMALL",
+    "class": "dom",
+    "severity": "P2",
+    "description": "Touch target under 44x44 px at a viewport 480 px wide or less",
+    "fpBudget": 0.1
+  },
+  {
+    "code": "TARGET_SIZE_MIN",
+    "class": "dom",
+    "severity": "P2",
+    "description": "Pointer target under 24x24 px without sufficient spacing (WCAG 2.5.8)",
+    "fpBudget": 0.1
+  },
+  {
+    "code": "FONT_FALLBACK",
+    "class": "dom",
+    "severity": "P2",
+    "description": "Declared web font not loaded; text rendered in a fallback family",
+    "fpBudget": 0.05
+  },
+  {
+    "code": "HEADING_ORDER",
+    "class": "dom",
+    "severity": "P3",
+    "description": "Heading level skipped (for example h2 followed by h4)",
+    "fpBudget": 0.05
+  },
+  {
+    "code": "BROKEN_IMAGE",
+    "class": "dom",
+    "severity": "P1",
+    "description": "Image failed to load or decoded to zero natural size",
+    "fpBudget": 0.02
+  },
+  {
+    "code": "DEAD_AFFORDANCE",
+    "class": "dom",
+    "severity": "P2",
+    "description": "Element shows cursor: pointer but has no click listener, link or interactive role",
+    "fpBudget": 0.1
+  },
+  {
+    "code": "FOCUS_RING_MISSING",
+    "class": "dom",
+    "severity": "P1",
+    "description": "Keyboard focus produces no visible indicator (WCAG 2.4.7)",
+    "fpBudget": 0.05
+  },
+  {
+    "code": "PAGE_HSCROLL",
+    "class": "page",
+    "severity": "P1",
+    "description": "Page scrolls horizontally at this viewport; detail names the widest offender",
+    "fpBudget": 0.02
+  },
+  {
+    "code": "HTTP_ERROR",
+    "class": "page",
+    "severity": "P0",
+    "description": "Page responded with HTTP status 400 or above",
+    "fpBudget": 0
+  },
+  {
+    "code": "CONSOLE_ERROR",
+    "class": "page",
+    "severity": "P2",
+    "description": "Console error or uncaught exception during load",
+    "fpBudget": 0.1
+  },
+  {
+    "code": "EMPTY_PAGE",
+    "class": "page",
+    "severity": "P1",
+    "description": "Page rendered with no meaningful visible content",
+    "fpBudget": 0.02
+  },
+  {
+    "code": "CLS_HIGH",
+    "class": "page",
+    "severity": "P2",
+    "description": "Cumulative layout shift during load above 0.1",
+    "fpBudget": 0.1
+  },
+  {
+    "code": "REDIRECT",
+    "class": "page",
+    "severity": "P3",
+    "description": "Internal link reaches its target through a redirect",
+    "fpBudget": 0
+  },
+  {
+    "code": "CAPTURE_SHORT",
+    "class": "page",
+    "severity": "P3",
+    "description": "Full-page capture shorter than the content or fell back to a viewport shot",
+    "fpBudget": 0
+  },
+  {
+    "code": "SCHEME_DOM_DELTA",
+    "class": "scheme",
+    "severity": "P2",
+    "description": "Light and dark renders differ in DOM content (elements or text missing in one scheme)",
+    "fpBudget": 0.1
+  },
+  {
+    "code": "SCHEME_LAYOUT_DELTA",
+    "class": "scheme",
+    "severity": "P2",
+    "description": "Light and dark renders differ in layout (box sizes or positions shift between schemes)",
+    "fpBudget": 0.1
+  },
+  {
+    "code": "DARK_ISLAND",
+    "class": "scheme",
+    "severity": "P2",
+    "description": "Light-background island with dark-on-light text inside a dark-scheme page, or the reverse",
+    "fpBudget": 0.1
+  },
+  {
+    "code": "DARK_UNSUPPORTED",
+    "class": "scheme",
+    "severity": "P3",
+    "description": "No dark-scheme support detected (no prefers-color-scheme rule, theme toggle or background change)",
+    "fpBudget": 0
+  },
+  {
+    "code": "A11Y_LANG_MISSING",
+    "class": "a11y",
+    "severity": "P1",
+    "description": "html element has no valid lang attribute (WCAG 3.1.1)",
+    "fpBudget": 0
+  },
+  {
+    "code": "A11Y_LANDMARK_MAIN",
+    "class": "a11y",
+    "severity": "P2",
+    "description": "Page does not have exactly one main landmark",
+    "fpBudget": 0.02
+  },
+  {
+    "code": "A11Y_SKIP_LINK",
+    "class": "a11y",
+    "severity": "P3",
+    "description": "No skip link to the main content before repeated navigation",
+    "fpBudget": 0.05
+  },
+  {
+    "code": "A11Y_LIVE_REGION",
+    "class": "a11y",
+    "severity": "P3",
+    "description": "Dynamic status or validation messages without an aria-live region",
+    "fpBudget": 0.15
+  },
+  {
+    "code": "A11Y_REDUCED_MOTION",
+    "class": "a11y",
+    "severity": "P2",
+    "description": "Animations keep running under prefers-reduced-motion: reduce",
+    "fpBudget": 0.1
+  },
+  {
+    "code": "A11Y_ZOOM_REFLOW",
+    "class": "a11y",
+    "severity": "P1",
+    "description": "Content needs two-dimensional scrolling or is lost at 200% zoom / 320 CSS px (WCAG 1.4.10)",
+    "fpBudget": 0.05
+  },
+  {
+    "code": "A11Y_COLOR_ONLY",
+    "class": "a11y",
+    "severity": "P2",
+    "description": "Meaning conveyed by colour alone (links or states with no non-colour cue)",
+    "fpBudget": 0.2
+  },
+  {
+    "code": "A11Y_DIALOG_FOCUS",
+    "class": "a11y",
+    "severity": "P1",
+    "description": "Dialog does not trap focus, close on Escape or restore focus to its trigger",
+    "fpBudget": 0.05
+  },
+  {
+    "code": "AXE_VIOLATION",
+    "class": "a11y",
+    "severity": "P1",
+    "description": "axe-core rule violation (rule id and impact in detail; severity follows impact)",
+    "fpBudget": 0.05
+  },
+  {
+    "code": "VITALS_LCP",
+    "class": "perf",
+    "severity": "P1",
+    "description": "Largest Contentful Paint above 2.5 s (mobile, median of 3)",
+    "fpBudget": 0.05
+  },
+  {
+    "code": "VITALS_CLS",
+    "class": "perf",
+    "severity": "P1",
+    "description": "Cumulative Layout Shift above 0.1 (median of 3)",
+    "fpBudget": 0.05
+  },
+  {
+    "code": "VITALS_INP",
+    "class": "perf",
+    "severity": "P2",
+    "description": "Interaction to Next Paint proxy above 200 ms from scripted interactions",
+    "fpBudget": 0.15
+  },
+  {
+    "code": "VITALS_FCP",
+    "class": "perf",
+    "severity": "P2",
+    "description": "First Contentful Paint above 1.8 s (mobile, median of 3)",
+    "fpBudget": 0.05
+  },
+  {
+    "code": "VITALS_TTFB",
+    "class": "perf",
+    "severity": "P2",
+    "description": "Time to First Byte above 0.8 s",
+    "fpBudget": 0.05
+  },
+  {
+    "code": "VITALS_TBT",
+    "class": "perf",
+    "severity": "P2",
+    "description": "Total Blocking Time from long tasks above 200 ms",
+    "fpBudget": 0.1
+  },
+  {
+    "code": "IMG_OVERSIZE",
+    "class": "perf",
+    "severity": "P2",
+    "description": "Image transferred at more than twice its rendered pixel size",
+    "fpBudget": 0.05
+  },
+  {
+    "code": "IMG_FORMAT",
+    "class": "perf",
+    "severity": "P3",
+    "description": "Large raster image served as JPEG or PNG where WebP or AVIF would apply",
+    "fpBudget": 0.1
+  },
+  {
+    "code": "IMG_LAZY",
+    "class": "perf",
+    "severity": "P3",
+    "description": "Below-the-fold image without loading=lazy, or the LCP image lazy-loaded",
+    "fpBudget": 0.1
+  },
+  {
+    "code": "IMG_DIMENSIONS",
+    "class": "perf",
+    "severity": "P3",
+    "description": "Image without width and height attributes or aspect-ratio (layout shift risk)",
+    "fpBudget": 0.05
+  },
+  {
+    "code": "REQUEST_FAILED",
+    "class": "perf",
+    "severity": "P2",
+    "description": "Subresource request failed or returned 400 or above",
+    "fpBudget": 0.05
+  },
+  {
+    "code": "SEO_TITLE_MISSING",
+    "class": "seo",
+    "severity": "P1",
+    "description": "Page has no title element or an empty one",
+    "fpBudget": 0
+  },
+  {
+    "code": "SEO_TITLE_LENGTH",
+    "class": "seo",
+    "severity": "P3",
+    "description": "Title shorter than 10 or longer than 60 characters",
+    "fpBudget": 0
+  },
+  {
+    "code": "SEO_TITLE_DUPLICATE",
+    "class": "seo",
+    "severity": "P2",
+    "description": "Same title used on more than one page",
+    "fpBudget": 0
+  },
+  {
+    "code": "SEO_DESC_MISSING",
+    "class": "seo",
+    "severity": "P2",
+    "description": "No meta description",
+    "fpBudget": 0
+  },
+  {
+    "code": "SEO_DESC_LENGTH",
+    "class": "seo",
+    "severity": "P3",
+    "description": "Meta description shorter than 50 or longer than 160 characters",
+    "fpBudget": 0
+  },
+  {
+    "code": "SEO_CANONICAL",
+    "class": "seo",
+    "severity": "P2",
+    "description": "Canonical link missing, relative, off-site or pointing at a non-200 URL",
+    "fpBudget": 0.02
+  },
+  {
+    "code": "SEO_OG",
+    "class": "seo",
+    "severity": "P3",
+    "description": "Open Graph tags missing (og:title, og:description, og:image, og:url)",
+    "fpBudget": 0
+  },
+  {
+    "code": "SEO_TWITTER",
+    "class": "seo",
+    "severity": "P3",
+    "description": "Twitter card tags missing",
+    "fpBudget": 0
+  },
+  {
+    "code": "SEO_ROBOTS_NOINDEX",
+    "class": "seo",
+    "severity": "P1",
+    "description": "Page carries noindex while linked from the site navigation or sitemap",
+    "fpBudget": 0.02
+  },
+  {
+    "code": "SEO_HREFLANG",
+    "class": "seo",
+    "severity": "P3",
+    "description": "hreflang alternates invalid, not reciprocal or missing x-default",
+    "fpBudget": 0.05
+  },
+  {
+    "code": "SEO_JSONLD_INVALID",
+    "class": "seo",
+    "severity": "P2",
+    "description": "JSON-LD block does not parse or lacks @context/@type",
+    "fpBudget": 0
+  },
+  {
+    "code": "SEO_H1_COUNT",
+    "class": "seo",
+    "severity": "P2",
+    "description": "Page has no h1 or more than one",
+    "fpBudget": 0
+  },
+  {
+    "code": "SEO_LANDMARKS",
+    "class": "seo",
+    "severity": "P3",
+    "description": "Semantic landmarks missing (header, nav, main, footer)",
+    "fpBudget": 0.05
+  },
+  {
+    "code": "SEO_SITEMAP_DIFF",
+    "class": "seo",
+    "severity": "P2",
+    "description": "Sitemap lists URLs the crawl did not reach, or the crawl found pages missing from the sitemap",
+    "fpBudget": 0.05
+  },
+  {
+    "code": "LINK_BROKEN_INTERNAL",
+    "class": "seo",
+    "severity": "P1",
+    "description": "Internal link returns 400 or above",
+    "fpBudget": 0
+  },
+  {
+    "code": "LINK_BROKEN_EXTERNAL",
+    "class": "seo",
+    "severity": "P2",
+    "description": "External link returns 400 or above or does not resolve",
+    "fpBudget": 0.1
+  },
+  {
+    "code": "BLOCKED_WRITE",
+    "class": "interaction",
+    "severity": "P3",
+    "description": "A write request (any method but GET, HEAD or OPTIONS, a beacon, or a WebSocket) was blocked or stubbed by the audit",
+    "fpBudget": 0
+  },
+  {
+    "code": "INTERACTION_CONSOLE_ERROR",
+    "class": "interaction",
+    "severity": "P1",
+    "description": "Pressing a control raised a console error or uncaught exception",
+    "fpBudget": 0.05
+  },
+  {
+    "code": "INTERACTION_NO_OP",
+    "class": "interaction",
+    "severity": "P2",
+    "description": "Control looks interactive but pressing it produced no observable outcome",
+    "fpBudget": 0.2
+  },
+  {
+    "code": "FORM_NO_VALIDATION",
+    "class": "interaction",
+    "severity": "P2",
+    "description": "Submitting an empty required form gives no validation feedback",
+    "fpBudget": 0.15
+  },
+  {
+    "code": "POPUP_UNEXPECTED",
+    "class": "interaction",
+    "severity": "P3",
+    "description": "Control opened a new window without signalling it (no target hint or icon)",
+    "fpBudget": 0.2
+  }
+]

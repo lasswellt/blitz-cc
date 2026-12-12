@@ -1,0 +1,43 @@
+/* Shared fixture stylesheet. Clean by design: collectors plant defects in their own pages, not here. */
+:root {
+  --color-bg: #ffffff;
+  --color-text: #1a1a2e;
+  --color-muted: #4a4a5a;
+  --color-brand: #1d4ed8;
+  --color-brand-text: #ffffff;
+  --color-surface: #f3f4f6;
+  --radius: 8px;
+  --space: 16px;
+  --container: 1120px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #0f172a;
+    --color-text: #f1f5f9;
+    --color-muted: #cbd5e1;
+    --color-brand: #3b82f6;
+    --color-brand-text: #0b1120;
+    --color-surface: #1e293b;
+  }
+}
+* { box-sizing: border-box; }
+html { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.5; }
+body { margin: 0; background: var(--color-bg); color: var(--color-text); }
+.skip-link { position: absolute; left: -9999px; top: 0; }
+.skip-link:focus { left: var(--space); top: var(--space); background: var(--color-surface); color: var(--color-text); padding: 8px 12px; }
+.container { max-width: var(--container); margin: 0 auto; padding: 0 var(--space); }
+.site-header { border-bottom: 1px solid var(--color-surface); }
+.site-header .container { display: flex; align-items: center; justify-content: space-between; min-height: 64px; gap: var(--space); }
+.brand { font-weight: 700; font-size: 20px; color: var(--color-text); text-decoration: none; }
+.nav { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.nav a { display: inline-block; min-height: 44px; min-width: 44px; padding: 10px 12px; color: var(--color-text); text-decoration: underline; }
+a:focus-visible, button:focus-visible { outline: 3px solid var(--color-brand); outline-offset: 2px; }
+.hero { padding: 64px 0; }
+.hero h1 { font-size: 40px; line-height: 1.2; margin: 0 0 var(--space); }
+.hero p { font-size: 18px; color: var(--color-muted); max-width: 60ch; }
+.cta { display: inline-block; min-height: 44px; padding: 12px 20px; border-radius: var(--radius); background: var(--color-brand); color: var(--color-brand-text); font-weight: 600; text-decoration: none; }
+.features { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space); padding: 32px 0; }
+.card { background: var(--color-surface); border-radius: var(--radius); padding: 24px; }
+.card h3 { margin-top: 0; }
+.site-footer { border-top: 1px solid var(--color-surface); padding: 32px 0; color: var(--color-muted); }
+.site-footer a { color: var(--color-text); }

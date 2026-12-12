@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Probe empty page fixture</title>
+  <!-- An app shell that never rendered: EMPTY_PAGE must fire for scripts/site-audit/probe.mjs. -->
+  <style>body { margin: 0; font-family: system-ui, sans-serif; background: #ffffff; color: #111111; }</style>
+</head>
+<body data-expect-page="EMPTY_PAGE">
+  <main id="app"><p>Loading</p></main>
+</body>
+</html>

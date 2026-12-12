@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Clean probe fixture: delegated clicks and a blocked analytics host</title>
+  <meta name="description" content="A correct page whose clickable rows rely on a document-level click listener and which loads an analytics library from a host the auditor blocks.">
+  <!--
+    False-positive floor for scripts/site-audit/probe.mjs, served as a plain file so the sitemap leaves it out.
+    hooks/tests/site-audit-probe.bats asserts zero probe rows and two gaps here:
+    - The .row elements have cursor: pointer and no listener of their own; one click listener on document handles
+      them by delegation. DEAD_AFFORDANCE must become a gap, not a row.
+    - The page loads an analytics library from a third-party host the auditor blocks and then calls it. The
+      TypeError that follows is caused by the block, so CONSOLE_ERROR must become a gap, not a row.
+  -->
+  <style>
+    * { box-sizing: border-box; }
+    html { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.5; }
+    body { margin: 0; background: #ffffff; color: #1a1a2e; }
+    @media (prefers-color-scheme: dark) { body { background: #0f172a; color: #f1f5f9; } }
+    :focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
+    .skip-link { position: absolute; left: -9999px; top: 0; }
+    .skip-link:focus { left: 16px; top: 16px; padding: 10px 14px; }
+    main { max-width: 720px; margin: 0 auto; padding: 32px 16px; }
+    .rows { list-style: none; margin: 0; padding: 0; }
+    .row { cursor: pointer; padding: 12px 0; margin: 0; border-bottom: 1px solid #6b7280; }
+    .picked { font-weight: 700; }
+  </style>
+  <script src="https://cdn.segment.com/analytics.js/v1/fixture/analytics.min.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <main id="main">
+    <h1>Pick a report</h1>
+    <p>Choose the report to open next. The rows below are handled by one listener on the document.</p>
+    <ul class="rows">
+      <li class="row" data-report="weekly">Weekly summary of finished work</li>
+      <li class="row" data-report="blocked">Blocked items and who can help</li>
+      <li class="row" data-report="time">Time spent per project this month</li>
+    </ul>
+    <p id="choice" aria-live="polite"></p>
+  </main>
+  <script>
+    document.addEventListener('click', (ev) => {
+      const row = ev.target.closest('.row');
+      if (!row) return;
+      for (const r of document.querySelectorAll('.row')) r.classList.toggle('picked', r === row);
+      document.getElementById('choice').textContent = `Opening the ${row.dataset.report} report.`;
+    });
+    window.analytics.page();
+  </script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Worker socket fixture</title>
+</head>
+<body>
+  <main>
+    <h1>Worker socket fixture</h1>
+    <p>Workers here open WebSockets and send writes. No handshake and no write may reach the server.</p>
+    <p>classic: <output id="classic">pending</output></p>
+    <p>module: <output id="module">pending</output></p>
+    <p>blob: <output id="blob">pending</output></p>
+  </main>
+  <script>
+    const show = (id) => (ev) => { document.getElementById(id).textContent = String(ev.data); };
+    new Worker('/write-blocker/worker.js').onmessage = show('classic');
+    new Worker('/write-blocker/worker-module.mjs', { type: 'module' }).onmessage = show('module');
+    const src = "const ws = new WebSocket('ws://' + self.origin.replace(/^https?:\\/\\//, '') + '/ws/blob');" +
+      "ws.onerror = () => postMessage('socket-error');";
+    const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+    new Worker(url).onmessage = show('blob');
+    URL.revokeObjectURL(url);
+  </script>
+</body>
+</html>

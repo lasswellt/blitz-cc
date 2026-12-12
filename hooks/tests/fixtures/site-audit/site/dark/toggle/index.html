@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Theme toggle fixture</title>
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; background: #ffffff; color: #111827; }
+    html.theme-dark body { background: #0b1120; color: #e5e7eb; }
+    .wrap { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+    .wrap a, .wrap button { display: inline-block; min-height: 44px; padding: 10px 12px; }
+    .panel { min-height: 600px; margin: 24px 0; padding: 24px; background: rgba(127, 127, 127, 0.15); }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <h1>Theme toggle fixture</h1>
+    <p>No prefers-color-scheme rule: the dark theme is reachable only through the toggle button.</p>
+    <button type="button" id="theme-toggle" aria-pressed="false">Dark mode</button>
+    <a href="/dark">Back to the dark scheme fixture</a>
+    <section class="panel"><h2>Panel</h2><p>Content.</p></section>
+  </main>
+  <script>
+    document.getElementById('theme-toggle').addEventListener('click', (ev) => {
+      const on = document.documentElement.classList.toggle('theme-dark');
+      ev.currentTarget.setAttribute('aria-pressed', String(on));
+    });
+  </script>
+</body>
+</html>

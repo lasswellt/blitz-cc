@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Product tour of Fixture Co</title>
+  <meta name="description" content="A guided tour of the Fixture Co overview, reports and settings screens.">
+  <link rel="canonical" href="{{ORIGIN}}/tabs">
+  <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="/">Fixture Co</a>
+      <nav aria-label="Primary">
+        <ul class="nav">
+          <li><a href="/features">Features</a></li>
+          <li><a href="/pricing">Pricing</a></li>
+          <li><a href="/contact">Contact</a></li>
+          <li><a href="/tabs">Product tour</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+  <main id="main" class="container">
+    <h1>Product tour</h1>
+    <div role="tablist" aria-label="Tour sections">
+      <button type="button" role="tab" id="tab-overview" aria-selected="true" aria-controls="tour-panel">Overview</button>
+      <button type="button" role="tab" id="tab-reports" aria-selected="false" aria-controls="tour-panel" tabindex="-1">Reports</button>
+      <button type="button" role="tab" id="tab-settings" aria-selected="false" aria-controls="tour-panel" tabindex="-1">Settings</button>
+    </div>
+    <div role="tabpanel" id="tour-panel" aria-labelledby="tab-overview">
+      <p>The overview shows every project on one screen.</p>
+    </div>
+  </main>
+  <script>
+    const panels = {
+      'tab-overview': '<p>The overview shows every project on one screen.</p>',
+      'tab-reports': '<p>Reports summarise progress for stakeholders.</p><p><a href="/tabs/roadmap.html">Read the reports roadmap</a></p>',
+      'tab-settings': '<p>Settings let each team choose its own workflow.</p>',
+    };
+    const panel = document.getElementById('tour-panel');
+    for (const tab of document.querySelectorAll('[role="tab"]')) {
+      tab.addEventListener('click', () => {
+        for (const t of document.querySelectorAll('[role="tab"]')) {
+          const on = t === tab;
+          t.setAttribute('aria-selected', String(on));
+          t.tabIndex = on ? 0 : -1;
+        }
+        panel.setAttribute('aria-labelledby', tab.id);
+        panel.innerHTML = panels[tab.id];
+      });
+    }
+  </script>
+  <footer class="site-footer">
+    <div class="container">
+      <p>Fixture Co, a test site for blitz site-audit.</p>
+    </div>
+  </footer>
+</body>
+</html>

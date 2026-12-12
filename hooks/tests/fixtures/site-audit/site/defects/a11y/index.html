@@ -1,0 +1,68 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Probe page-level defects fixture</title>
+  <!--
+    Page-level and accessibility defects for scripts/site-audit/probe.mjs. The codes listed in
+    body[data-expect-page] are page-wide (no lang, no main landmark, no skip link, a status message with no live
+    region, a colour-only link, an endless animation that ignores reduced motion, a fixed-width panel that breaks
+    reflow at 320 CSS px, a dialog without focus management, a console error and a late layout shift).
+  -->
+  <style>
+    * { box-sizing: border-box; }
+    html { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.5; }
+    body { margin: 0; background: #ffffff; color: #111111; }
+    header { padding: 12px 16px; border-bottom: 1px solid #d1d5db; }
+    header a { display: inline-block; min-height: 44px; padding: 10px 12px; color: #1d4ed8; }
+    .content { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+    :focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
+    button { min-height: 44px; padding: 10px 14px; font: inherit; color: #111111; background: #e5e7eb; border: 1px solid #4b5563; border-radius: 6px; }
+    .quiet-link { color: #333333; text-decoration: none; }
+    .spinner { width: 32px; height: 32px; border: 4px solid #4b5563; border-top-color: transparent; border-radius: 50%; animation: fixture-spin 1s linear infinite; }
+    @keyframes fixture-spin { to { transform: rotate(360deg); } }
+    .fixed-panel { width: 600px; padding: 12px; background: #f3f4f6; }
+    .promo { display: none; position: fixed; inset: 20% 10% auto; padding: 24px; background: #ffffff; border: 2px solid #111111; }
+    .promo.open { display: block; }
+    .form-status { padding: 8px 0; }
+  </style>
+</head>
+<body data-expect-page="A11Y_LANG_MISSING A11Y_LANDMARK_MAIN A11Y_SKIP_LINK A11Y_LIVE_REGION A11Y_COLOR_ONLY A11Y_REDUCED_MOTION A11Y_ZOOM_REFLOW A11Y_DIALOG_FOCUS CONSOLE_ERROR CLS_HIGH">
+  <header>
+    <nav aria-label="Primary">
+      <a href="/clean">Home</a>
+      <a href="/defects">Defects</a>
+      <a href="/defects/empty">Empty</a>
+      <a href="/clean#plans">Plans</a>
+    </nav>
+  </header>
+  <div class="content">
+    <h1>Page-level defects</h1>
+    <p>Read our <a class="quiet-link" href="/clean">terms of service</a> before you start a project with the team.</p>
+    <p>The settings below are saved as you type, and a short message confirms each change.</p>
+    <div class="form-status">All changes saved.</div>
+    <div class="spinner" aria-label="Loading"></div>
+    <div class="fixed-panel">This panel keeps a fixed width of 600 pixels, so it cannot reflow on narrow screens.</div>
+    <p><button class="open-promo" type="button" aria-haspopup="dialog" aria-controls="promo-dialog">Show offer</button></p>
+    <div class="promo" id="promo-dialog" role="dialog" aria-modal="true" aria-label="Offer">
+      <p>Two months free on the annual plan.</p>
+      <button class="promo-close" type="button">Close offer</button>
+    </div>
+    <p>More content follows the offer so the page has enough text to read as a real page.</p>
+  </div>
+  <script>
+    console.error('fixture: planned console error');
+    const promo = document.querySelector('.promo');
+    document.querySelector('.open-promo').addEventListener('click', () => promo.classList.add('open'));
+    document.querySelector('.promo-close').addEventListener('click', () => promo.classList.remove('open'));
+    setTimeout(() => {
+      const banner = document.createElement('div');
+      banner.style.height = '420px';
+      banner.style.background = '#e5e7eb';
+      banner.textContent = 'Late banner';
+      document.body.insertBefore(banner, document.body.firstChild);
+    }, 300);
+  </script>
+</body>
+</html>

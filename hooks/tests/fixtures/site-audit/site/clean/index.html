@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Clean probe fixture: a well-built page</title>
+  <meta name="description" content="A page with no planted defects. The site-audit probe collector must report nothing here, in light and dark, at desktop and mobile widths.">
+  <!--
+    False-positive floor for scripts/site-audit/probe.mjs: hooks/tests/site-audit-probe.bats asserts zero probe
+    rows for this page in light and dark at 1440 and 390 px. Each block is correct markup that a naive detector
+    misreads; the detector it guards is named in brackets.
+    - Sticky header whose last nav item is pushed right with margin-left: auto [SPACING_INCONSISTENT, ELEMENT_OVERLAP].
+    - Hero: a cover <img> under an absolute scrim with white text [CONTRAST_TEXT over media, BROKEN_IMAGE].
+    - Promo band painted by a sibling scrim div, and a quote band painted by its own ::before [CONTRAST_TEXT].
+    - Hard-stop gradient band with dark text on the white half and white text on the navy half [CONTRAST_TEXT].
+    - Avatar stack overlapping through negative margins [ELEMENT_OVERLAP, SPACING_INCONSISTENT].
+    - Stretched-link plan cards with cursor: pointer, one plan named "Infinity" [DEAD_AFFORDANCE, TXT_UNRESOLVED].
+    - Bootstrap-style .visually-hidden text [TEXT_CLIPPED, CONTRAST_TEXT].
+    - Labelled email field with a visible border and a 4.5:1 placeholder [CONTRAST_NONTEXT, CONTRAST_PLACEHOLDER].
+    - Ellipsis heading inside a link whose title holds the full text [LABEL_TRUNCATED].
+    - Read-more excerpt cut by max-height under a fade mask [TEXT_CLIPPED].
+    - Button whose :focus-visible style arrives through a transition [FOCUS_RING_MISSING].
+    - "Launch date: TBD" and "Call us: 1800123456" [TXT_PLACEHOLDER, TXT_RAW_DATE].
+    - Fixed cookie banner with 44 px buttons [TARGET_SIZE_MIN, TOUCH_TARGET_SMALL, ELEMENT_OVERLAP].
+    - body { overflow-x: hidden } containing a decorative bleed circle [PAGE_HSCROLL, A11Y_ZOOM_REFLOW].
+    - Skip link, one main landmark, ordered headings, even lists and a native modal dialog [A11Y_*, HEADING_ORDER].
+  -->
+  <style>
+    :root { --bg: #ffffff; --text: #1a1a2e; --muted: #4a4a5a; --brand: #1d4ed8; --brand-text: #ffffff; --surface: #f3f4f6; --line: #6b7280; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #0f172a; --text: #f1f5f9; --muted: #cbd5e1; --brand: #93c5fd; --brand-text: #0b1120; --surface: #1e293b; --line: #94a3b8; }
+    }
+    * { box-sizing: border-box; }
+    html { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.5; }
+    body { margin: 0; background: var(--bg); color: var(--text); overflow-x: hidden; padding-bottom: 96px; }
+    a { color: var(--brand); text-decoration: underline; }
+    :focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+    .skip-link { position: absolute; left: -9999px; top: 0; }
+    .skip-link:focus { left: 16px; top: 16px; padding: 10px 14px; background: var(--surface); color: var(--text); }
+    .visually-hidden { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important; overflow: hidden !important; clip: rect(0, 0, 0, 0) !important; white-space: nowrap !important; border: 0 !important; }
+    .container { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
+    .site-header { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); }
+    .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; }
+    .brand { display: inline-block; min-height: 44px; padding: 10px 0; font-weight: 700; font-size: 20px; color: var(--text); text-decoration: none; }
+    .primary { flex: 1 1 auto; }
+    .nav { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
+    .nav a { display: inline-block; min-height: 44px; min-width: 44px; padding: 10px 12px; color: var(--text); }
+    .nav .nav-cta { margin-left: auto; }
+    .hero { position: relative; overflow: hidden; }
+    .hero-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .hero-scrim { position: absolute; inset: 0; background: rgba(11, 29, 58, 0.82); }
+    .hero-copy { position: relative; padding: 56px 16px 40px; color: #ffffff; }
+    .hero h1 { font-size: 36px; line-height: 1.2; margin: 0 0 16px; }
+    .hero p { font-size: 18px; color: #e2e8f0; max-width: 60ch; }
+    .cta { display: inline-block; min-height: 44px; padding: 12px 20px; border-radius: 8px; background: var(--brand); color: var(--brand-text); font-weight: 600; text-decoration: none; }
+    .proof { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 24px 0; }
+    .avatars { display: flex; align-items: center; }
+    .avatars img { display: block; width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--bg); }
+    .avatars img + img { margin-left: -12px; }
+    .promo { position: relative; margin: 24px 0; padding: 32px 0; }
+    .promo-scrim { position: absolute; inset: 0; background: #0b1d3a; }
+    .promo-copy { position: relative; color: #ffffff; }
+    .promo-copy h2 { margin-top: 0; }
+    .quote-band { position: relative; margin: 24px 0; padding: 32px 0; }
+    .quote-band::before { content: ""; position: absolute; inset: 0; background: #111111; }
+    .quote-band .container { position: relative; color: #ffffff; }
+    .split { background: linear-gradient(180deg, #ffffff 0%, #ffffff 50%, #0b1d3a 50%, #0b1d3a 100%); }
+    .split-half { min-height: 120px; padding: 24px 16px; margin: 0; }
+    .split-top { color: #1a1a2e; }
+    .split-bottom { color: #ffffff; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; padding: 24px 0; }
+    .card { position: relative; background: var(--surface); border-radius: 8px; padding: 24px; cursor: pointer; }
+    .card h3 { margin-top: 0; }
+    .card-link { display: inline-block; min-height: 44px; padding: 8px 0; color: var(--text); }
+    .card-link::after { content: ""; position: absolute; inset: 0; }
+    .steps { margin: 0; padding-left: 24px; }
+    .steps li { margin: 0 0 8px; }
+    .signup { display: grid; gap: 8px; max-width: 420px; padding: 24px 0; }
+    .signup input { min-height: 44px; padding: 10px 12px; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+    .signup input::placeholder { color: var(--muted); opacity: 1; }
+    .reads { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; padding: 24px 0; }
+    .thumb { display: block; min-height: 44px; max-width: 260px; color: var(--text); text-decoration: none; }
+    .thumb h3 { margin: 0; padding: 10px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .excerpt { max-height: 72px; overflow: hidden; margin: 0; -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent); }
+    button { min-height: 44px; padding: 10px 16px; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+    .subscribe { transition: background-color 0.3s, color 0.3s; }
+    .subscribe:focus-visible { outline: none; background: #002a6b; color: #ffffff; }
+    dialog { max-width: 480px; padding: 24px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+    dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+    .bleed-host { position: relative; }
+    .bleed { position: absolute; top: 0; right: -200px; width: 400px; height: 400px; border-radius: 50%; background: radial-gradient(circle, rgba(29, 78, 216, 0.18), rgba(29, 78, 216, 0)); pointer-events: none; }
+    footer { margin-top: 32px; padding: 24px 0; border-top: 1px solid var(--line); color: var(--muted); }
+    .cookie { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--surface); border-top: 1px solid var(--line); }
+    .cookie .container { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-top: 12px; padding-bottom: 12px; }
+    .cookie p { margin: 0; flex: 1 1 240px; }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="container bar">
+      <a class="brand" href="/clean">Clean Co</a>
+      <nav class="primary" aria-label="Primary">
+        <ul class="nav">
+          <li><a href="/clean">Home</a></li>
+          <li><a href="#plans">Plans</a></li>
+          <li><a href="#help">Help</a></li>
+          <li class="nav-cta"><a href="#signup">Sign in</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+    <section class="hero">
+      <img class="hero-img" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='600' viewBox='0 0 1200 600'%3E%3Crect width='1200' height='600' fill='%239fb8d9'/%3E%3Ccircle cx='900' cy='180' r='160' fill='%23f8fafc'/%3E%3Crect y='420' width='1200' height='180' fill='%23dbe5f1'/%3E%3C/svg%3E" alt="" width="1200" height="600">
+      <div class="hero-scrim"></div>
+      <div class="container hero-copy">
+        <h1>Plans that grow with your team</h1>
+        <p>Clean Co keeps projects, notes and reviews in one calm place, so the whole team always knows what comes next.</p>
+        <a class="cta" href="#plans">Compare plans</a>
+      </div>
+    </section>
+    <div class="container proof">
+      <div class="avatars">
+        <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Crect width='80' height='80' fill='%231d4ed8'/%3E%3Ccircle cx='40' cy='32' r='14' fill='%23ffffff' fill-opacity='0.85'/%3E%3Crect x='16' y='52' width='48' height='22' rx='11' fill='%23ffffff' fill-opacity='0.85'/%3E%3C/svg%3E" alt="Ana" width="40" height="40">
+        <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Crect width='80' height='80' fill='%23047857'/%3E%3Ccircle cx='40' cy='32' r='14' fill='%23ffffff' fill-opacity='0.85'/%3E%3Crect x='16' y='52' width='48' height='22' rx='11' fill='%23ffffff' fill-opacity='0.85'/%3E%3C/svg%3E" alt="Ben" width="40" height="40">
+        <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Crect width='80' height='80' fill='%23b45309'/%3E%3Ccircle cx='40' cy='32' r='14' fill='%23ffffff' fill-opacity='0.85'/%3E%3Crect x='16' y='52' width='48' height='22' rx='11' fill='%23ffffff' fill-opacity='0.85'/%3E%3C/svg%3E" alt="Chen" width="40" height="40">
+        <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Crect width='80' height='80' fill='%237c3aed'/%3E%3Ccircle cx='40' cy='32' r='14' fill='%23ffffff' fill-opacity='0.85'/%3E%3Crect x='16' y='52' width='48' height='22' rx='11' fill='%23ffffff' fill-opacity='0.85'/%3E%3C/svg%3E" alt="Dara" width="40" height="40">
+      </div>
+      <p>Trusted by teams in forty countries.</p>
+    </div>
+    <section class="promo" aria-labelledby="promo-title">
+      <div class="promo-scrim" aria-hidden="true"></div>
+      <div class="container promo-copy">
+        <h2 id="promo-title">A calmer way to plan</h2>
+        <p>Boards, timelines and reviews share one clear view of the week.</p>
+      </div>
+    </section>
+    <section id="plans" aria-labelledby="plans-title">
+      <div class="container">
+        <h2 id="plans-title">Plans</h2>
+        <div class="cards">
+          <article class="card"><h3><a class="card-link" href="#plans">Starter</a></h3><p>For small teams getting organised for the first time.</p></article>
+          <article class="card"><h3><a class="card-link" href="#plans">Team</a></h3><p>Shared boards, timelines and reports for growing groups.</p></article>
+          <article class="card"><h3><a class="card-link" href="#plans">Infinity</a></h3><p>Single sign-on, audit trails and a named support contact.</p></article>
+        </div>
+        <p>Launch date for the mobile app: <span class="launch">TBD</span></p>
+      </div>
+    </section>
+    <section class="quote-band" aria-label="Customer quote">
+      <div class="container">
+        <p>&ldquo;We replaced three tools with one board and nobody misses the old way.&rdquo;</p>
+      </div>
+    </section>
+    <section class="split" aria-label="Before and after">
+      <p class="split-half split-top container">Before: notes spread across inboxes and chat threads.</p>
+      <p class="split-half split-bottom container">After: one board that the whole team reads every morning.</p>
+    </section>
+    <section class="bleed-host" aria-labelledby="reads-title">
+      <div class="bleed" aria-hidden="true"></div>
+      <div class="container">
+        <h2 id="reads-title">Further reading</h2>
+        <div class="reads">
+          <a class="thumb" href="#reads-title" title="How one design team replaced its weekly status meeting with a shared board"><h3>How one design team replaced its weekly status meeting with a shared board</h3></a>
+          <blockquote class="excerpt" id="excerpt">Planning used to take our whole Monday morning. Now the board shows what moved, what is blocked and who needs help, and we spend that time on the work itself. The change took one afternoon to set up and nobody has asked to go back.</blockquote>
+        </div>
+      </div>
+    </section>
+    <section id="help" aria-labelledby="help-title">
+      <div class="container">
+        <h2 id="help-title">Getting started</h2>
+        <ol class="steps">
+          <li>Create a board for each project.</li>
+          <li>Invite the people who work on it.</li>
+          <li>Review progress together every week.</li>
+        </ol>
+        <p><button class="details-open" type="button" aria-haspopup="dialog">Plan details</button></p>
+        <dialog class="details" aria-labelledby="details-title">
+          <h3 id="details-title">Plan details</h3>
+          <p>Every plan includes unlimited boards and a free first month.</p>
+          <button class="details-close" type="button">Close details</button>
+        </dialog>
+        <form class="signup" id="signup" action="/clean" method="get" aria-labelledby="signup-title">
+          <h3 id="signup-title">Product news</h3>
+          <label for="email">Work email</label>
+          <input id="email" name="email" type="email" placeholder="name@company.com" autocomplete="email">
+          <button class="subscribe" type="button">Subscribe<span class="visually-hidden"> to product news</span></button>
+        </form>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="container">
+      <p>Clean Co is a fixture page. Read the <a href="/clean#help">getting started guide</a> for more.</p>
+      <p>Call us: <span class="phone">1800123456</span></p>
+    </div>
+  </footer>
+  <div class="cookie" role="region" aria-label="Cookie notice">
+    <div class="container">
+      <p>We use one cookie to remember your theme.</p>
+      <button class="cookie-ok" type="button">Accept</button>
+      <button class="cookie-no" type="button">Decline</button>
+    </div>
+  </div>
+  <script>
+    const dialog = document.querySelector('dialog.details');
+    document.querySelector('.details-open').addEventListener('click', () => dialog.showModal());
+    document.querySelector('.details-close').addEventListener('click', () => dialog.close());
+    const cookie = document.querySelector('.cookie');
+    for (const b of cookie.querySelectorAll('button')) b.addEventListener('click', () => cookie.remove());
+    document.querySelector('.subscribe').addEventListener('click', () => document.getElementById('email').focus());
+  </script>
+</body>
+</html>

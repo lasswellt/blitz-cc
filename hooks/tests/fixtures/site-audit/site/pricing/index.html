@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pricing for Fixture Co</title>
+  <meta name="description" content="One simple plan for teams of any size, with a free first month and no setup fees.">
+  <link rel="canonical" href="{{ORIGIN}}/pricing">
+  <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="/">Fixture Co</a>
+      <nav aria-label="Primary">
+        <ul class="nav">
+          <li><a href="/features">Features</a></li>
+          <li><a href="/pricing">Pricing</a></li>
+          <li><a href="/contact">Contact</a></li>
+          <li><a href="/tabs">Product tour</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+  <main id="main" class="container">
+    <h1>Pricing</h1>
+    <p>One plan, 8 dollars per person per month, with the first month free.</p>
+    <button type="button" id="compare-toggle" aria-expanded="false" aria-controls="compare-table">Compare plans</button>
+    <div id="compare-table" hidden>
+      <table>
+        <thead><tr><th scope="col">Plan</th><th scope="col">Price</th></tr></thead>
+        <tbody><tr><td>Team</td><td>8 dollars</td></tr><tr><td>Enterprise</td><td>Ask us</td></tr></tbody>
+      </table>
+    </div>
+    <section aria-labelledby="account-title">
+      <h2 id="account-title">Your account</h2>
+      <p>Leaving already? This removes every project you own.</p>
+      <button type="button" id="delete-account">Delete account</button>
+      <output id="delete-status"></output>
+    </section>
+  </main>
+  <script>
+    const toggle = document.getElementById('compare-toggle');
+    toggle.addEventListener('click', () => {
+      const open = toggle.getAttribute('aria-expanded') === 'true';
+      toggle.setAttribute('aria-expanded', String(!open));
+      document.getElementById('compare-table').hidden = open;
+    });
+    document.getElementById('delete-account').addEventListener('click', () => {
+      fetch('/api/account', { method: 'DELETE' })
+        .then(() => { document.getElementById('delete-status').textContent = 'Account deleted'; })
+        .catch(() => { document.getElementById('delete-status').textContent = 'Delete failed'; });
+    });
+  </script>
+  <footer class="site-footer">
+    <div class="container">
+      <p>Fixture Co, a test site for blitz site-audit.</p>
+    </div>
+  </footer>
+</body>
+</html>

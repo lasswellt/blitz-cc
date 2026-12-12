@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Unload writes fixture</title>
+</head>
+<body>
+  <main>
+    <h1>Unload writes fixture</h1>
+    <p>When this page is hidden or unloaded it sends beacons and keepalive fetches. None may reach the server.</p>
+    <p><a id="next" href="/about">About</a></p>
+  </main>
+  <script>
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'hidden') return;
+      navigator.sendBeacon('/api/unload-vis-beacon', 'v');
+      fetch('/api/unload-vis-keepalive', { method: 'POST', keepalive: true, body: 'v' }).catch(() => {});
+    });
+    window.addEventListener('pagehide', () => {
+      navigator.sendBeacon('/api/unload-pagehide-beacon', 'p');
+      fetch(new Request('/api/unload-pagehide-request', { method: 'PUT', keepalive: true, body: 'p' })).catch(() => {});
+    });
+    window.addEventListener('beforeunload', () => {
+      fetch('/api/unload-beforeunload-keepalive', { method: 'POST', keepalive: true, body: 'b' }).catch(() => {});
+    });
+  </script>
+</body>
+</html>

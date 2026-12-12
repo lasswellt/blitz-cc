@@ -1,0 +1,59 @@
+{
+  "tool": "site-audit",
+  "url": "http://127.0.0.1:9/",
+  "origin": "http://127.0.0.1:9",
+  "host": "127.0.0.1:9",
+  "out": "/home/user/blitz-cc/hooks/tests/fixtures/site-audit",
+  "startedAt": "2026-12-12T19:09:10.640Z",
+  "updatedAt": "2026-12-12T19:09:10.640Z",
+  "options": {
+    "rate": 2,
+    "stubWrites": false,
+    "allowThirdParty": false,
+    "maxPages": 200,
+    "resume": false
+  },
+  "tools": {
+    "playwright": {
+      "ok": true,
+      "source": "preinstalled",
+      "package": "playwright",
+      "version": "1.63.0",
+      "path": "/opt/node-tools/node_modules/playwright/index.js"
+    },
+    "chromium": {
+      "ok": true,
+      "version": "158.0.8127.88",
+      "executable": null
+    },
+    "axe": {
+      "ok": false,
+      "path": null,
+      "version": null
+    },
+    "lighthouse": {
+      "ok": false,
+      "path": null
+    }
+  },
+  "target": {
+    "ok": false,
+    "status": null,
+    "finalUrl": "http://127.0.0.1:9/",
+    "redirected": false,
+    "ms": 3,
+    "error": "fetch failed"
+  },
+  "robots": {
+    "url": "http://127.0.0.1:9/robots.txt",
+    "status": null,
+    "error": "fetch failed",
+    "sitemaps": [],
+    "disallow": [],
+    "allow": [],
+    "crawlDelay": null
+  },
+  "blockedWrites": [],
+  "blockedWriteCount": 0,
+  "thirdPartyBlocked": {}
+}

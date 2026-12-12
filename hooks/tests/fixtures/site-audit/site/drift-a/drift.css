@@ -1,0 +1,14 @@
+/* Drift fixture, style A. Primary CTA: 6px radius, 12px 24px padding. */
+:root {
+  --drift-brand: #0b5fff;
+  --drift-ink: #111827;
+  --drift-radius: 6px;
+  --drift-space: 24px;
+  --drift-container: 960px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Arial, Helvetica, sans-serif; font-size: 16px; line-height: 24px; color: var(--drift-ink); background: #ffffff; }
+.wrap { max-width: var(--drift-container); margin: 0 auto; padding: var(--drift-space); }
+h1 { font-size: 36px; line-height: 44px; margin: 0 0 16px; }
+p { margin: 0 0 16px; }
+.cta { display: inline-block; font: inherit; font-weight: 700; padding: 12px var(--drift-space); border: 0; border-radius: var(--drift-radius); background: var(--drift-brand); color: #ffffff; text-decoration: none; }

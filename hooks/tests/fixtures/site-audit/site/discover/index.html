@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Discovery fixture of Fixture Co</title>
+  <meta name="description" content="A page whose only link to the next page appears after a tab is opened.">
+  <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+  <main id="main" class="container">
+    <h1>Release notes</h1>
+    <div role="tablist" aria-label="Release notes sections">
+      <button type="button" role="tab" id="tab-current" aria-selected="true" aria-controls="notes-panel">Current release</button>
+      <button type="button" role="tab" id="tab-older" aria-selected="false" aria-controls="notes-panel" tabindex="-1">Older notes</button>
+    </div>
+    <div role="tabpanel" id="notes-panel" aria-labelledby="tab-current">
+      <p>The current release adds shared dashboards.</p>
+    </div>
+  </main>
+  <script>
+    const panels = {
+      'tab-current': '<p>The current release adds shared dashboards.</p>',
+      'tab-older': '<p>Older notes live on their own page.</p><p><a href="/discover/older.html">Open the older notes</a></p>',
+    };
+    const panel = document.getElementById('notes-panel');
+    for (const tab of document.querySelectorAll('[role="tab"]')) {
+      tab.addEventListener('click', () => {
+        for (const t of document.querySelectorAll('[role="tab"]')) {
+          const on = t === tab;
+          t.setAttribute('aria-selected', String(on));
+          t.tabIndex = on ? 0 : -1;
+        }
+        panel.setAttribute('aria-labelledby', tab.id);
+        panel.innerHTML = panels[tab.id];
+      });
+    }
+  </script>
+</body>
+</html>

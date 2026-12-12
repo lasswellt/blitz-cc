@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fixture Co: late banner and oversized image</title>
+  <meta name="description" content="A fixture page for the vitals collector: a banner inserted after load shifts the content, and the hero image is oversized.">
+  <link rel="stylesheet" href="/site.css">
+  <style>
+    .late-banner { height: 320px; background: #1f3a5f; color: #fff; display: flex; align-items: center; padding: 0 24px; }
+    .hero-img { width: 160px; display: block; }
+    .details[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container"><a class="brand" href="/">Fixture Co</a></div>
+  </header>
+  <main id="main" class="container">
+    <div id="banner-slot"></div>
+    <h1>Late banner</h1>
+    <!-- Planted: a 1600x1200 image rendered 160 px wide (IMG_OVERSIZE), with no width, height or aspect-ratio (IMG_DIMENSIONS). -->
+    <img class="hero-img" src="/slow/shift/hero.png" alt="Gradient hero">
+    <p>This text sits at the top of the viewport until a banner is inserted above it after the page has loaded.</p>
+    <p>The insertion moves every block below it down by 320 px, which is a layout shift with no user input.</p>
+    <p>Fixture Co helps small teams plan work, track progress and ship on time.</p>
+    <p>More text keeps the viewport full, so the shifted area is large.</p>
+    <button type="button" id="toggle" aria-expanded="false" aria-controls="more">Show details</button>
+    <div id="more" class="details" hidden><p>Details shown after a click.</p></div>
+  </main>
+  <footer class="site-footer"><div class="container"><p>Fixture Co</p></div></footer>
+  <script>
+    // Planted: a banner inserted 700 ms after load pushes the content down (VITALS_CLS).
+    window.addEventListener('load', () => {
+      setTimeout(() => {
+        const b = document.createElement('div');
+        b.className = 'late-banner';
+        b.textContent = 'Limited offer: this banner arrived late.';
+        document.getElementById('banner-slot').appendChild(b);
+      }, 700);
+    });
+    document.getElementById('toggle').addEventListener('click', (e) => {
+      const more = document.getElementById('more');
+      const open = more.hidden;
+      more.hidden = !open;
+      e.currentTarget.setAttribute('aria-expanded', String(open));
+    });
+  </script>
+</body>
+</html>
