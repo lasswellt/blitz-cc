@@ -360,7 +360,7 @@ Detail moved out of the skill body so it stays under the compaction re-attach ca
 | `--mutation` | Stryker mutation run on changed files (off by default; recipe in `references/main.md` §Mutation testing) |
 | `--dual` | `export BLITZ_DUAL_CRITIC=1`: in-Claude critic and `hooks/scripts/critic-external.sh` both run; an external REJECT is confirmed by the in-Claude critic before it blocks (§Critic effort and external claims). Invocation: `hooks/scripts/critic-external.sh --mode pre-pass --plan <slug> --tasks <ids> --base <sha>` from the repo root. `BLITZ_CRITIC_PROVIDER=agy\|copilot\|codex\|gemini` picks the external family (default `gemini`; `BLITZ_USE_GEMINI_CRITIC=1` is the legacy alias) and replaces instead of pairs; `BLITZ_CRITIC_PANEL=agy,copilot` runs several; any REJECT goes to confirmation |
 | `--min-confidence high\|low` | advisory gate band; default `high` (≥0.8) for diff/plan, `low` for repo. Reject-authority rows bypass it |
-| `--baseline <metric>` | grandfather one ratchet metric on an existing project (`stale_worktree_branch_count`) |
+| `--baseline <metric>` | grandfather one ratchet metric on an existing project (`stale_worktree_branch_count`, or `dep_vulns` after the doctor key backfill) |
 | `--force` | re-run plan scope over a fresh PASS (`check-report.md` at `HEAD`) |
 
 ## Phase 0: SCOPE
@@ -429,6 +429,10 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/test-listener.sh" --trigger check --selected
 `escaped_failures` = failing test files in the full run not in `$SELECTED`; write it to the gates JSON and append to `.cc-sessions/test-journal.meta.json` `escaped_failures_recent` (keep 10). The **full** run gates PASS; the selected run only calibrates. At diff scope the full run may be skipped when the selector's streak is clean (`escaped_failures_recent[-3:]` all zero); plan scope always runs both. No test runner → gate `SKIPPED`, not FAIL.
 
 Gates JSON shape: `{"type_check":{"pass","errors","details"},"lint":{"pass","errors","warnings","details"},"tests":{"pass","total","passed","failed","escaped_failures","selection_ratio"},"build":{"pass","errors"},"e2e_coverage":"pending"}`.
+
+### 1.2 Registry rows
+
+The shortcut detectors without a hook (det-05, 06, 08, 09, 10, 14, 15) run here, plus det-21…25. det-07 also re-scans the diff behind `pre-edit-guard.sh`, and det-01/02/13 re-scan in case a hook was bypassed. det-17 is an operational signal from the `build` circuit breaker and is skipped here. det-16 runs in the semantic wiring pass, and det-20 is audit and critic §2.9 only.
 
 ### 1.6 Design lane (`pillar == design`)
 
@@ -524,7 +528,7 @@ The three gates of SKILL.md Phase 4 in detail; the §4.3 critic contract is the 
 
 ### 4.1 Ratchet (`docs/sweeps/ratchet.json`)
 
-Compute the eight metrics with the detectors in [quality.reference.md](/_shared/quality.reference.md) §Ratchet. `type_errors > 0` is an absolute floor → FAIL, no override. Improvement → set `current`, tighten `max_allowed`/`min_allowed`, append a `history[]` snapshot with `ref` and `plan`. Regression:
+Compute every metric in the [quality.reference.md](/_shared/quality.reference.md) §Ratchet table, each with its detector. `type_errors > 0` is an absolute floor → FAIL, no override. Improvement → set `current`, tighten `max_allowed`/`min_allowed`, append a `history[]` snapshot with `ref` and `plan`. Regression:
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh" add "$SLUG" --id "T-$NEXT" --title "ratchet regression: $METRIC $OLD->$NEW" \

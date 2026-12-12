@@ -109,6 +109,14 @@ for c in checks:
         errors.append(f"{cid}: duplicate id")
     seen_ids.add(cid)
 
+    # 1a. enforcement entries are unique; a repeated layer is a copy-paste slip that
+    #     makes a row look doubly enforced.
+    enf = c.get("enforcement")
+    if isinstance(enf, list):
+        dups = sorted({e for e in enf if isinstance(e, str) and enf.count(e) > 1})
+        if dups:
+            errors.append(f"{cid}: duplicate enforcement entries {dups}")
+
     lane = c.get("lane")
     sev = c.get("severity")
     va = c.get("verdict_authority")

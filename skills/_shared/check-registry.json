@@ -260,7 +260,6 @@
         }
       },
       "enforcement": [
-        "ratchet",
         "check"
       ],
       "owner": "check",
@@ -333,7 +332,7 @@
         }
       },
       "enforcement": [
-        "code-sweep Tier 2"
+        "check"
       ],
       "owner": "check",
       "consolidated_target": "check",
@@ -581,8 +580,7 @@
         }
       },
       "enforcement": [
-        "check",
-        "ratchet"
+        "check"
       ],
       "owner": "check",
       "consolidated_target": "check",
@@ -627,10 +625,10 @@
       "verdict_authority": "advisory",
       "detection": {
         "type": "counter",
-        "command": "consecutive_fix_failure_count >= 2   # operational signal from code-sweep circuit-breaker"
+        "command": "consecutive_fix_failure_count >= 2   # operational signal from the build circuit breaker"
       },
       "enforcement": [
-        "code-sweep circuit-breaker"
+        "build circuit-breaker (attempts)"
       ],
       "owner": "check",
       "consolidated_target": "both",
@@ -908,7 +906,7 @@
         }
       },
       "enforcement": [
-        "ratchet:complexity_hotspots"
+        "ratchet:advisory:complexity_hotspots"
       ],
       "owner": "check",
       "consolidated_target": "both",
@@ -1066,8 +1064,7 @@
       },
       "enforcement": [
         "check",
-        "check:tasks-verify",
-        "code-sweep"
+        "check:tasks-verify"
       ],
       "owner": "check",
       "consolidated_target": "check",
@@ -3802,7 +3799,6 @@
       },
       "enforcement": [
         "ratchet:advisory:tia_escaped_failures",
-        "skill:check",
         "skill:check"
       ],
       "owner": "check",

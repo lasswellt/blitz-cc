@@ -97,7 +97,7 @@ jq -r --argjson stacks "${STACKS:-[]}" --arg target check --arg lane determinist
 
 Swap `--arg lane semantic` for the semantic lane, and `--arg target audit` for `audit`. To pull one row by id: `jq -r --arg id det-11 '.checks[] | select(.id==$id)'`.
 
-`check` suppresses what `audit` re-surfaces: a single-pass semantic finding `check` drops as low-confidence is what `audit`'s aggregation lifts to high confidence. Orthogonal domains (`dep-health`, `perf-profile`, `ui-audit`, `browse`) are not selected by `check` or `audit`; the two `tia-*` rows carry `consolidated_target: orthogonal` for the ratchet only.
+`check` suppresses what `audit` re-surfaces: a single-pass semantic finding `check` drops as low-confidence is what `audit`'s aggregation lifts to high confidence. Orthogonal domains (`dep-health`, `perf-profile`, `ui-audit`, `browse`) are not selected by `check` or `audit`; the two `tia-*` rows carry `consolidated_target: orthogonal` and are collected as advisory ratchet signals, never ratcheted.
 
 ### Which entry point
 
@@ -144,7 +144,7 @@ Before adding a quality skill, ask: distinct scope (change vs repo)? distinct te
 | det-22 | Secret in a new commit | `gitleaks git --log-opts "$BLITZ_BASE..HEAD" --redact`: exit 7 = finding; gitleaks missing → skipped | none | check (P1) |
 | det-23 | Known-vulnerable dependency added | `osv-scanner scan source -r --format json`: count of OSV vulnerabilities across every lockfile; offline → error | none | ratchet `dep_vulns` |
 | det-24 | New Semgrep finding | `semgrep scan --baseline-commit <merge-base> --error`, `BLITZ_SEMGREP_CONFIG` (default `p/default`) | none | check (advisory) |
-| det-25 | Complexity hotspot | `lizard -C 15 -w`: functions over cyclomatic complexity `BLITZ_CCN_MAX` | none | ratchet `complexity_hotspots` (advisory) |
+| det-25 | Complexity hotspot | `lizard -C 15 -w`: functions over cyclomatic complexity `BLITZ_CCN_MAX` | none | advisory signal `complexity_hotspots` (collected, not ratcheted) |
 
 Hooks are PreToolUse unless noted (det-11/12 are PostToolUse); every hook `exit 2`s on a hit. Everything without a hook is a check-time grep or a critic checklist item.
 
@@ -153,9 +153,9 @@ Hooks are PreToolUse unless noted (det-11/12 are PostToolUse); every hook `exit 
 | Tier | Detectors | Consequence |
 |---|---|---|
 | P0 | det-01, 02, 12, 18, 19 | hook hard-block; blast radius too large to defer to `check` |
-| P1 | det-04, 11, 13, 14 | `check` BLOCKER; a plan cannot reach PASS while present |
-| P2 | det-03, 06, 07, 15 | ratchet metric; deterministic regression triggers auto-revert |
-| P3 | det-05, 08, 09, 10, 16, 17, 20 | advisory; surfaced, never blocks |
+| P1 | det-04, 11, 13, 14, 21, 22 | `check` BLOCKER; a plan cannot reach PASS while present |
+| P2 | det-03, 06, 07, 15, 23 | reject authority at `check`; det-03 and det-23 are also ratchet-tracked (`mocks_in_src`, `dep_vulns`) |
+| P3 | det-05, 08, 09, 10, 16, 17, 20, 24, 25 | advisory; surfaced, never blocks |
 
 ### Escape hatches
 
@@ -184,13 +184,12 @@ Monotonic metrics so work compounds: quality only improves across plans. Stored 
 | `mocks_in_src` | ↓ | baseline | `grep -rEn '\b(vi\.mock\|jest\.mock\|sinon\.stub)\b' src/ --exclude-dir=__tests__ \| wc -l` |
 | `dup_new_clones` | ↓ | **absolute 0** (diff-relative: clones a change adds; old duplication is debt) | `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/dup-scan.sh` (det-21; exit 3 = skipped) |
 | `dep_vulns` | ↓ | baseline | det-23 osv-scanner count (exit 3 = skipped) |
-| `complexity_hotspots` | ↓ | baseline | det-25 lizard count (exit 3 = skipped) |
 | `todo_count` | ↓ | baseline | `grep -rEn '\b(TODO\|FIXME)\b' src/ \| wc -l` |
 | `stale_worktree_branch_count` | ↓ | baseline | `git worktree list --porcelain \| awk '/^worktree .*\/.claude\/worktrees\//{w=1} /^branch /{if(w){print $2}; w=0}' \| wc -l` (branches of `.claude/worktrees/*` checkouts the platform sweep has not removed) |
 
 `type_errors` has an absolute floor of 0 in addition to the ratchet: once a project is type-clean it cannot regress to 1, and there is no override. `stale_worktree_branch_count` counts `.claude/worktrees/*` left behind after the platform's periodic sweep; a live subagent worktree inflates it transiently, so never prune to drive the number down; let it settle, then `sessions worktrees` removes what the sweep missed. Existing projects baseline it once (`check --baseline stale_worktree_branch_count`).
 
-Advisory (collected, not ratcheted): `tia_escaped_failures` (`jq '.escaped_failures_recent[-1] // 0' .cc-sessions/test-journal.meta.json`) and `tia_selection_ratio` (`scripts/test-selector.sh --json … \| jq .selection_ratio`); registry `tia-*`. A non-zero escape in any of the last 3 runs forces the selector to `--full` until the streak clears.
+Advisory (collected, not ratcheted): `complexity_hotspots` (det-25 lizard count, exit 3 = skipped; reported as P3, never a task or a revert), `tia_escaped_failures` (`jq '.escaped_failures_recent[-1] // 0' .cc-sessions/test-journal.meta.json`) and `tia_selection_ratio` (`scripts/test-selector.sh --json … \| jq .selection_ratio`); registry `tia-*`. A non-zero escape in any of the last 3 runs forces the selector to `--full` until the streak clears.
 
 ### Schema
 
@@ -207,6 +206,8 @@ Advisory (collected, not ratcheted): `tia_escaped_failures` (`jq '.escaped_failu
     "lint_violations":    {"baseline": 0, "current": 0, "max_allowed": 0, "direction": "down"},
     "completeness_score": {"baseline": 0, "current": 0, "min_allowed": 0, "direction": "up"},
     "mocks_in_src":       {"baseline": 0, "current": 0, "max_allowed": 0, "direction": "down"},
+    "dup_new_clones":     {"baseline": 0, "current": 0, "max_allowed": 0, "direction": "down", "absolute_floor": 0},
+    "dep_vulns":          {"baseline": 0, "current": 0, "max_allowed": 0, "direction": "down"},
     "todo_count":         {"baseline": 0, "current": 0, "max_allowed": 0, "direction": "down"},
     "stale_worktree_branch_count": {"baseline": 0, "current": 0, "max_allowed": 0, "direction": "down"}
   },
@@ -292,6 +293,8 @@ jq -n --arg ref "$(git rev-parse HEAD)" '{"$schema":"blitz-ratchet/1.1", ref:$re
            lint_violations:{baseline:0,current:0,max_allowed:0,direction:"down"},
            completeness_score:{baseline:0,current:0,min_allowed:0,direction:"up"},
            mocks_in_src:{baseline:0,current:0,max_allowed:0,direction:"down"},
+           dup_new_clones:{baseline:0,current:0,max_allowed:0,direction:"down",absolute_floor:0},
+           dep_vulns:{baseline:0,current:0,max_allowed:0,direction:"down"},
            todo_count:{baseline:0,current:0,max_allowed:0,direction:"down"},
            stale_worktree_branch_count:{baseline:0,current:0,max_allowed:0,direction:"down"}},
   drift:{}, auto_revert:{enabled:true,needs_human_label:"ratchet-regression"}, history:[]}' > docs/sweeps/ratchet.json
@@ -398,14 +401,15 @@ Self-check for every function written: "if this ran in production right now, wou
 
 ## REVIEW.md export
 
-Hosted Code Review reads `CLAUDE.md` (violations surface as nits) and `REVIEW.md` (severity, skip rules, verification bar). `scripts/gen-review-md.sh` renders the registry rows with severity P0 or P1 into `REVIEW.md` so the hosted reviewer and `check` block on the same facts; `doctor --review-md` runs it.
+Hosted Code Review reads `CLAUDE.md` (violations surface as nits) and `REVIEW.md` (what counts as Important, what to skip, verification bar). `scripts/gen-review-md.sh` renders the registry rows with severity P0 or P1 into `REVIEW.md` so the hosted reviewer and `check` block on the same facts; `doctor --review-md` runs it.
 
 | Section in `REVIEW.md` | Source |
 |---|---|
-| Blocking findings | every row with `severity ∈ {P0, P1}`: id, name, `detection.command`, escape hatch |
-| Skip rules | the escape-hatch table above, rendered per row |
-| Verification bar | `tasks.sh verify` evidence for tasks in the PR; tsc, lint, full tests, build |
-| Nits | not listed; `CLAUDE.md` conventions surface as nits on their own |
+| What Important means here | fixed text: Important is for broken behavior, leaks, gate bypass or a blocked rollback; at most five Nits per review |
+| Always check | every row with `severity ∈ {P0, P1}` (P2 too with `--include-p2`): name, id, severity, pillar, `notes` cut to 160 characters, escape hatch |
+| Verification bar | fixed text: behavior claims cite `file:line`; a passing test needs a non-test check in the task's `verify[]` |
+| Do not report | fixed text: CI-enforced checks, generated files, intentional test-only violations |
+| Re-review convergence | fixed text: after the first review, Important findings only, with a one-line tally |
 
 Regenerate after any registry edit (`check-registry-validate.sh` then `gen-review-md.sh`); commit the result. The file is derived: hand edits are overwritten.
 

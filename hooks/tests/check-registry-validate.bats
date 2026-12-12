@@ -238,3 +238,31 @@ mutate() { jq "$1" "$REGISTRY" > "$TMPDIR/bad.json"; }
   [ "$status" -eq 1 ]
   echo "$output" | grep -q 'det-21: detection.exit.skip must be a non-empty list of ints'
 }
+
+@test "a repeated enforcement entry fails and names the row" {
+  mutate '(.checks[] | select(.id=="tia-escaped-failures") | .enforcement) += ["skill:check"]'
+  run bash "$VALIDATOR" "$TMPDIR/bad.json"
+  [ "$status" -eq 1 ]
+  echo "$output" | grep -q "tia-escaped-failures: duplicate enforcement entries \['skill:check'\]"
+}
+
+# --- registry and readable view agree ------------------------------------------
+
+@test "every enforced ratchet:<metric> is a key of the ratchet.json schema" {
+  QREF="$REPO_ROOT/skills/_shared/quality.reference.md"
+  schema=$(awk '/^### Schema$/{f=1} f&&/^```$/{n++; if(n==2) exit} f' "$QREF")
+  metrics=$(jq -r '.checks[].enforcement[]? | select(startswith("ratchet:") and (startswith("ratchet:advisory:") | not)) | sub("^ratchet:";"")' "$REGISTRY" | sort -u)
+  [ -n "$metrics" ]
+  for m in $metrics; do
+    echo "$schema" | grep -q "\"$m\":" || { echo "ratchet:$m missing from §Schema"; return 1; }
+  done
+}
+
+@test "no enforcement entry names a skill that does not exist" {
+  run jq -r '.checks[].enforcement[]? | select(test("code-sweep"))' "$REGISTRY"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+  for s in $(jq -r '.checks[].enforcement[]? | select(startswith("skill:")) | sub("^skill:";"") | split(" ")[0]' "$REGISTRY" | sort -u); do
+    [ -d "$REPO_ROOT/skills/$s" ] || { echo "skill:$s has no skills/$s"; return 1; }
+  done
+}

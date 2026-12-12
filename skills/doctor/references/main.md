@@ -142,6 +142,20 @@ jq --arg ref "$(git rev-parse HEAD)" --argjson n "$STALE" '
 
 Other metrics keep their `baseline`/`current`/threshold; `history[]` is not rewritten. Missing file → run the bootstrap snippet in [/_shared/quality.reference.md](/_shared/quality.reference.md) §Bootstrap and override instead.
 
+**Key backfill.** Runs on any `ratchet.json`, with or without a `sprint` key, when `dup_new_clones` or `dep_vulns` is missing (both are in the [quality.reference.md](/_shared/quality.reference.md) §Schema). Existing keys are never touched:
+
+```bash
+R=docs/sweeps/ratchet.json
+if ! jq -e '.metrics | has("dup_new_clones") and has("dep_vulns")' "$R" >/dev/null; then
+  cp "$R" "$R.pre-migrate.$(date -u +%Y%m%dT%H%M%SZ)"
+  jq '.metrics.dup_new_clones //= {baseline:0, current:0, max_allowed:0, direction:"down", absolute_floor:0}
+    | .metrics.dep_vulns //= {baseline:0, current:0, max_allowed:0, direction:"down"}
+    | .updated_at = (now|todate)' "$R" > "$R.tmp" && mv "$R.tmp" "$R"
+fi
+```
+
+`dup_new_clones` is diff-relative, so 0 is its real floor. `dep_vulns` counts existing vulnerabilities, so run `/blitz:check --baseline dep_vulns` next to grandfather the current count.
+
 ### 5.5 Registries and sprints/
 
 `sprint-registry.json`, `roadmap-registry.json`, `epic-registry.json` and the `sprints/` tree are left untouched with one `INFO`. Deleting them is a human decision after the migrated plans are reviewed; no v3 skill reads them.
@@ -240,7 +254,7 @@ Converts a v2 consumer project in place. Runs with `BLITZ_TASKS_GUARD_OFF` **uns
 | 5.1 Stories | `sprints/sprint-N/stories/*.md` with frontmatter `status ∉ {done, dropped}` | `docs/plans/sprint-N/spec.md` (`status: paused`, `priority` from the highest story priority, `created` today, `ship: manual`) and one `tasks.sh add sprint-N --id <story id> --title … --files … --depends … --origin plan --verify-cmd …` per story. `verify` comes from the story's `verify` list; when that list holds only test runners add `--verify-cmd "grep -cE '<title keyword>' <first file> \| awk '\$1>=1'"`, or pass `--test-only-ok` when no non-test check can be derived and say so in `notes`. |
 | 5.2 Carry-forward | `.cc-sessions/carry-forward.jsonl` reduced by field-merge (`jq -s 'group_by(.id) \| map(sort_by(.ts) \| reduce .[] as $x ({}; . * $x))'`), entries with `status ∈ {active, partial}` | `docs/plans/carry-forward/{spec.md (paused), tasks.json}`, one task per entry (`--id T-<seq>`, title = `scope.description`, `--origin plan`, `notes` = `id` + `source.doc`), `verify` translated from `scope.acceptance`: `grep_absent` → `! grep -rnE '<regex>' <root>`, `grep_present` → `grep -rcE '<pattern>' <root> \| awk -F: '{s+=$2} END {exit !(s>=<min>)}'`, `shell` → as is, `ast_absent` → dropped with a `notes` line (no runner in v3). |
 | 5.3 Legacy records | `.cc-sessions/<skill>-<8hex>.json`, `cli-<8hex>.json` | Removed (hook-owned records live at `.cc-sessions/sessions/<native id>.json`; the feed already carries the history). Count reported. |
-| 5.4 Ratchet | `docs/sweeps/ratchet.json` with a `sprint` key | `sprint` → `ref` (`git rev-parse HEAD`) + `plan: null`; `stale_worktree_branch_count` recounted with the detector in quality.md and its `baseline`/`max_allowed` reset to that count; `"$schema": "blitz-ratchet/1.0"` set; `history[]` kept. Backup to `ratchet.json.pre-migrate.<ts>`. |
+| 5.4 Ratchet | `docs/sweeps/ratchet.json` with a `sprint` key | `sprint` → `ref` (`git rev-parse HEAD`) + `plan: null`; `stale_worktree_branch_count` recounted with the detector in [quality.reference.md](/_shared/quality.reference.md) §Ratchet and its `baseline`/`max_allowed` reset to that count; `"$schema": "blitz-ratchet/1.0"` set; `history[]` kept. Backup to `ratchet.json.pre-migrate.<ts>`. Any ratchet.json missing `dup_new_clones` or `dep_vulns` gets the key backfill from this file §5.4, with its own backup. |
 | 5.5 Registries | `sprint-registry.json`, `roadmap-registry.json`, `epic-registry.json`, `sprints/` | **Left in place.** Print one `INFO`: "v3 reads none of these; delete when the migrated plans have been reviewed. `sprints/` stays gitignored." |
 | 5.6 Feed | `activity-feed.jsonl` | Untouched (schema unchanged). |
 

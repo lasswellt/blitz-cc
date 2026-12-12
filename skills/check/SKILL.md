@@ -47,7 +47,7 @@ Gate commands resolve per detected stack from the toolchain table; a lane with n
 
 ### 1.2 Registry rows
 
-Select `consolidated_target ∈ {check, both}` and `lane == deterministic`; run each row's `detection.command` over `$CHANGED` (`repo` scope: over everything). Reject-authority hits (`severity ∈ {P0, P1, P2}`) go straight to the blocker list and bypass the confidence gate; P3 hits are advisory. The shortcut detectors without a hook (det-05…10, 14, 15, 16, 20) run here; det-01/02/13 also re-scan the diff in case a hook was bypassed.
+Select `consolidated_target ∈ {check, both}` and `lane == deterministic`; run each row's `detection.command` over `$CHANGED` (`repo` scope: over everything). Reject-authority hits (`severity ∈ {P0, P1, P2}`) go straight to the blocker list and bypass the confidence gate; P3 hits are advisory. Which detectors run here and which run elsewhere: [references/main.md](references/main.md) §1.2 Registry rows.
 
 ### 1.3 Anti-mock scan (`check:anti-mock`, `o2-artifact-l1l2`, det-09, det-10)
 
