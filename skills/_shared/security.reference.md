@@ -6,7 +6,7 @@ Moved out of [security.md](security.md), which keeps the one-line rule per bound
 
 #### TB-1: Project-local state is untrusted inbound data
 Files a cloned/opened repo controls: `.cc-sessions/*.json`, `activity-feed.jsonl`, **CLAUDE.md**, `docs/plans/*/tasks.json`, `docs/plans/*/progress.md`, `docs/solutions/*.md`. Treat them like an inbound internet request, not trusted local config.
-- **Enforced by:** `session-start.sh` caps + scans before echo (Gap 5); [sessions.md](sessions.md) startup validates before load (Gap 1); `pre-edit-guard.sh` blocks edits to secret/key/lock files. Both `tasks.sh verify` and `stop-gate.sh` execute commands read from project-local JSON; each is a recorded exception with its own controls, see [Execution exceptions](#execution-exceptions).
+- **Enforced by:** `session-start.sh` caps + scans before echo (Gap 5); [sessions.md](sessions.md) startup validates before load (Gap 1); `pre-edit-guard.sh` blocks edits to secret/key/lock files. `tasks.sh verify`, `tasks.sh holdout --run` and `stop-gate.sh` execute commands read from project-local JSON; each is a recorded exception with its own controls, see [Execution exceptions](#execution-exceptions).
 - **Guards against:** pre-trust parse, persistent poisoning.
 
 #### TB-2: Persistent state that drives later work is untrusted across sessions
@@ -141,11 +141,12 @@ Blitz hooks fire on Claude Code lifecycle events (`SessionStart`, `PreToolUse`, 
 
 ### Execution exceptions
 
-Rule 2 has the exceptions listed here, where a script runs a command string it read from a project-local JSON file. Neither runs before the trust prompt, and neither runs anything a hook read at `SessionStart`.
+Rule 2 has the exceptions listed here, where a script runs a command string it read from a project-local JSON file. None of them runs before the trust prompt, and none runs anything a hook read at `SessionStart`.
 
 | Script | Executes | Why it is acceptable, and what is not covered |
 |---|---|---|
 | `scripts/tasks.sh verify` | one task's `verify[].cmd` from `docs/plans/<slug>/tasks.json`, in the repo root, each under its `timeout` (default 120 s) | `tasks.json` is tracked, so a cloned checkout can carry a hostile command. It runs on the same footing as the project's own `package.json` scripts or Makefile: never from a hook, only when a skill or a human runs `tasks.sh verify`, `build` or `check` in a checkout they chose to work in. The file has one writer (`scripts/tasks.sh`; `tasks-guard.sh` denies every other `Write`, `Edit` and `NotebookEdit`, and the redirect, `sed -i`, `tee`, `mv`/`cp`/`rm` and `open(..., "w")` forms of a shell write), every task carries `origin`, and `startup-validate.sh` checks shape, `origin`, `done ⇒ passes` and a non-empty `verify[]` and injection-scans `id`, `title` and `notes` at `SessionStart`. Not covered: the commands themselves are not pattern-matched (a shell command is reviewed in the diff, like any script in the repo), and a shell write that none of the guard's patterns names is not denied. Every run is ledgered in `last_verify.runs[]`. |
+| `scripts/tasks.sh holdout <plan> --run` | every `checks[].cmd` from `docs/plans/<slug>/holdout.json`, in the repo root, each under its `timeout` (default 120 s) | `holdout.json` is tracked, so a cloned checkout can carry a hostile held-out command. It runs on the same footing as `tasks.sh verify`: never from a hook, only when a skill (`check`) or a human runs `tasks.sh holdout --run`. The file has one writer (`scripts/tasks.sh holdout`; `tasks-guard.sh` denies every file-tool and shell write, and hides the file from `dev` and `test-writer`). Every run is reported in the `runs[]` JSON the command prints. Not covered: the commands themselves are not pattern-matched, and `startup-validate.sh` does not scan the file. |
 | `hooks/scripts/stop-gate.sh` (`Stop`) | `checks[].cmd` from `.cc-sessions/sessions/<session_id>/gate.json`, in the repo root, each under its `timeout` where GNU `timeout` exists | `gate.json` is runtime output under the gitignored `.cc-sessions/`, written in the same session by the arming skill (`build`, `check --fix`, `next --loop`) with `jq -n`, and keyed by the live session id, which a checkout cannot predict. `stop-gate.sh` requires `checks` to be an array (anything else logs `warning` and stands down), caps `max_blocks` at 4, and runs only at `Stop`, after the trust prompt. Not covered: no guard denies a `Write`/`Edit` to `gate.json` and `startup-validate.sh` does not scan it; a model that rewrites its own gate loosens only its own Stop gate, which `tasks.sh verify`, the critic and the kill switch do not depend on. |
 
 Elsewhere under `hooks/scripts/` no script passes file content to `bash -c`, `sh -c` or `eval`; the regression guard below checks the `eval` and `source` forms. Hooks that run the project's own tooling (`heartbeat.sh`: `node_modules/.bin/vitest` or `jest`; `post-edit-format.sh` and `post-edit-typecheck-block.sh`: the `toolchain.sh` lanes) execute binaries the project installed with an argv from the plugin-shipped table, not a string read from project state.
@@ -173,7 +174,7 @@ grep -REn '^[[:space:]]*(eval|source|\.)[[:space:]]+' hooks/scripts/*.sh \
 - [security.md](security.md#threat-model-blitz-containment-posture-canonical-owner) §3 TB-1, §6 (scope: trust-prompt delegated to platform).
 - `hooks/scripts/session-start.sh`: the SessionStart enforcement point.
 - `hooks/scripts/startup-validate.sh`: persistent-state validation (TB-2).
-- `scripts/tasks.sh` (`verify`) and `hooks/scripts/stop-gate.sh`: the execution exceptions above, with their controls.
+- `scripts/tasks.sh` (`verify`, `holdout --run`) and `hooks/scripts/stop-gate.sh`: the execution exceptions above, with their controls.
 
 
 

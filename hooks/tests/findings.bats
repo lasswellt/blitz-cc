@@ -105,6 +105,14 @@ ids()  { jq -r '.id' "$BLITZ_FINDINGS_FILE"; }
   [ "$status" -eq 0 ]
 }
 
+@test "bad arguments print usage through the Contract and Exit lines, exit 2" {
+  run bash "$F" bogus
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"Contract:"* ]]
+  [[ "$output" == *"# Exit: 0 ok"* ]]
+  [[ "$output" != *"check failed"* ]]
+}
+
 FX() { printf '%s/hooks/tests/fixtures/findings/%s' "$(cd "$HOOKS_DIR/../.." && pwd)" "$1"; }
 field() { jq -r --arg c "$1" --arg f "$2" 'select(.check==$c) | .[$f]' "$BLITZ_FINDINGS_FILE"; }
 

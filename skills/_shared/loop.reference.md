@@ -111,18 +111,25 @@ A missing file means no defaults. A malformed one makes `match` exit 2 and `task
 
 ### `scripts/tasks.sh`
 
-Atomic (write to temp, `mv`). Exit 0 ok, 1 verify failed, 2 usage or contract error, 3 plan or task not found. Timeouts ride on the command as `cmd::<seconds>` (default 120). `BLITZ_PLANS_DIR` overrides `docs/plans`.
+Atomic (write to temp, `mv`). Exit 0 ok, 1 verify failed, 2 usage or contract error, 3 plan or task not found, 4 recurring fingerprint (`add`). Timeouts ride on the command as `cmd::<seconds>` (default 120). `BLITZ_PLANS_DIR` overrides `docs/plans`.
 
 | Command | Effect |
 |---|---|
 | `tasks.sh init <plan>` | creates an empty `tasks.json` (`blitz-tasks/1.0`) for the slug |
 | `tasks.sh list <plan> [--status s] [--json]` | prints tasks (id, status, pass/fail, attempts, title), filtered by status when given; `--json` prints the array |
-| `tasks.sh add <plan> --id T-004 --title "…" --files a.ts,b.ts --verify-cmd "<cmd>[::<seconds>]" [--verify-cmd …] [--depends T-001,T-002] [--role r] [--origin o] [--notes …] [--test-only-ok]` | appends a task; refuses an empty `verify[]`, a duplicate id, a bad role or origin, and a test-only `verify[]` without `--test-only-ok` |
+| `tasks.sh add <plan> --id T-004 --title "…" --files a.ts,b.ts --verify-cmd "<cmd>[::<seconds>]" [--verify-cmd …] [--depends T-001,T-002] [--role r] [--origin o] [--notes …] [--test-only-ok] [--fingerprint <hex>] [--reuse '<json>']` | appends a task; refuses an empty `verify[]`, a duplicate id, a bad role or origin, and a test-only `verify[]` without `--test-only-ok`; a `--fingerprint` already in the plan exits 4 ([Finding fingerprints](#finding-fingerprints)); `--reuse` is required for origin `plan` or `issue:N` when a `--files` path does not exist yet ([Reuse-first gate](#reuse-first-gate)) |
 | `tasks.sh set <plan> <id> key=value …` | updates `status`, `blocked_reason`, `notes`, `title`, `role`, `attempts=N` or `attempts=+1`; refuses `status=done` unless `passes ∧ last_verify.ok`; refuses `passes` and `last_verify`; bumps `updated`. The unblock recipe after a circuit-breaker is `set … status=open attempts=0` |
 | `tasks.sh add-verify <plan> <id> 'cmd::timeout' …` | appends checks after `add`; resets `passes` and reopens a `done` task; rejects a missing or empty command and an unknown task |
+| `tasks.sh reset-verify <plan> <id> [--test-only-ok] 'cmd::timeout' …` | replaces `verify[]`; only for a task that is `open`, has 0 attempts and `passes: false` (plan-review remediation, never a way to soften a built task) |
 | `tasks.sh set <plan> <id> depends_on=T-001,T-003` | rewrites the dependency edges (empty clears them); refuses an unknown id, a self-dependency and a cycle, leaving the file unchanged |
-| `tasks.sh verify <plan> <id> [--dry]` | runs `verify[]` in order under each timeout; writes `passes` and `last_verify {ts, ok, failed, tail}`; flips `status` to `done` on pass and back to `in_progress` when a previously done task fails; exit 0 when all pass, 1 otherwise |
+| `tasks.sh verify <plan> <id> [--dry]` | runs `verify[]` in order under each timeout; writes `passes` and `last_verify {ts, ok, failed, tail, runs[]}`; flips `status` to `done` on pass and back to `in_progress` when a previously done task fails; exit 0 when all pass, 1 otherwise |
 | `tasks.sh next <plan>` | prints the first `in_progress` task, else the first `open` task whose `depends_on` are all `done`, as one JSON object; empty when none |
+| `tasks.sh holdout <plan> 'cmd::timeout' …` | appends plan-review's held-out checks to `docs/plans/<plan>/holdout.json`, the only writer; `dev` and `test-writer` may not read it (`tasks-guard.sh`) |
+| `tasks.sh holdout <plan> --lock` | records the sha256 of the existing test files that `verify[]` and the holdout commands name (`holdout.json` `.locks`); an entry, once written, is never re-hashed |
+| `tasks.sh holdout <plan> --run` | runs every held-out check and re-hashes the locks; prints `{ok, failed, runs[]}`; a lock changed or deleted while no task's `files[]` covers it is a `lock <path>` run with exit 1; exit 1 on any failure, 0 when none exist |
+| `tasks.sh fp <rule> <file> <message>` | prints the 12-hex fingerprint `check` passes to `add --fingerprint` ([Finding fingerprints](#finding-fingerprints)) |
+| `tasks.sh risk <plan>` \| `--diff <base>` \| `--paths <path>…` | prints `{risk, signals}` ([Risk paths](#risk-paths)) |
+| `tasks.sh fanout <plan> [--parallel]` | prints `{fanout, risk, risk_source, override, reason}` ([Risk paths](#risk-paths)) |
 
 `<plan>` is the slug (`docs/plans/<slug>/tasks.json`). Everything else (skills, `critic`, `check`, humans) goes through this script.
 
@@ -150,7 +157,9 @@ Prints one JSON object and exits 0; no side effects.
   "escalate": [{"plan":"<slug>","id":"T-002","reason":"hard_spec"}],
   "paused_plans": ["audit-2026-09-19"], "done_plans_unarchived": [],
   "check_stale": true, "check_result": "none",
-  "inbox_pending": 0, "sessions_waiting": 0, "kill_switch": false }
+  "inbox_pending": 0, "sessions_waiting": 0, "kill_switch": false,
+  "loop_breaker": {"open": false, "reason": null, "no_progress": 0, "same_error": 0},
+  "check_rounds": 0, "goal": null, "goal_step": null, "risk": "standard" }
 ```
 
 Flags: `--plans-dir <dir>`, `--sessions-dir <dir>`, `--no-agent-view` (skip `claude agents --json`; bats and CI use it).
@@ -158,8 +167,8 @@ Flags: `--plans-dir <dir>`, `--sessions-dir <dir>`, `--no-agent-view` (skip `cla
 | Field | Meaning |
 |---|---|
 | `row`, `reason` | the lowest matching row (table below) and why |
-| `active_plan`, `plan_priority` | first `spec.md` with `status: active` (by `priority`, then `created`, then slug); priority is `null` on rows 0, 1, 5 |
-| `next_task` | first `in_progress` task, else first `open` task whose `depends_on` are all `done`, as an object; `null` off row 2 |
+| `active_plan`, `plan_priority` | first `spec.md` with `status: active` (by `priority`, then `created`, then slug). Rows 2-4 set both. Row 0 with an inbox pending or a session waiting reports what rows 2-4 would pick, as information only; the kill-switch row 0 leaves both `null`. Row 1 carries the plan's priority for the check-cycle cap, the unfileable FAIL and the CONDITIONAL ruling, and `null` otherwise. Row 5 is `null` |
+| `next_task` | first `in_progress` task, else first `open` task whose `depends_on` are all `done`, as an object; set on row 2 and, as information only, on the inbox or waiting row 0; `null` otherwise |
 | `in_progress` | ids in progress in the active plan |
 | `blocked`, `escalate` | every `blocked` task across active plans with its reason; `escalate` is the subset whose reason needs a human |
 | `paused_plans`, `done_plans_unarchived` | plans `next` skips (`audit` output stays paused until a human activates it); done plans still under `docs/plans/` |
@@ -167,6 +176,11 @@ Flags: `--plans-dir <dir>`, `--sessions-dir <dir>`, `--no-agent-view` (skip `cla
 | `inbox_pending` | pending `inbox.jsonl` lines after triage |
 | `sessions_waiting` | live session records with `waitingFor ≠ null` ([sessions.md](/_shared/sessions.md)) |
 | `kill_switch` | `.cc-sessions/STOP` exists |
+| `loop_breaker` | `{open, reason, no_progress, same_error}` from `.cc-sessions/loop-ticks.jsonl` ([Loop circuit breaker](#loop-circuit-breaker)) |
+| `check_rounds` | row-3 ticks for the picked plan since the last reset (cap `BLITZ_MAX_CHECK_ROUNDS`, default 5) |
+| `goal` | first open goal `{id, text, status, slug, research_doc, ticks, max_ticks, fast_path, fast_reason}`, or `null` ([Goals](#goals)) |
+| `goal_step` | `research`, `plan` or `close` on row 5; `null` on every other row |
+| `risk` | the active plan's `spec.md` `risk:` ([Risk paths](#risk-paths)), or `null` |
 
 ---
 

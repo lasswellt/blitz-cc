@@ -17,7 +17,7 @@
 #   - merge = union by id; a ruled row wins over non-ruled (ruling kept), else the later last_seen wins (ties: the later
 #     argument); first_seen = min, last_seen = max of both sides.
 #   - BLITZ_TODAY overrides the UTC date stamp (tests).
-# Exit: 0 ok · 1 check failed · 2 usage/contract error · 3 not found
+# Exit: 0 ok · 2 usage/contract error · 3 not found
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -32,7 +32,7 @@ fi
 TODAY="${BLITZ_TODAY:-$(date -u +%Y-%m-%d)}"
 
 die() { echo "findings.sh: $*" >&2; exit 2; }
-usage() { sed -n '2,17p' "$0"; exit "${1:-2}"; }
+usage() { sed -n '2,/^# Exit:/p' "$0"; exit "${1:-2}"; }
 
 sha256() {  # sha256 of stdin, hex only
   if command -v sha256sum >/dev/null 2>&1; then sha256sum | cut -d' ' -f1
