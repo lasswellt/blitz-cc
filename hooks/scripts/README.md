@@ -1,6 +1,6 @@
 # Hook Scripts
 
-Every script reads its trigger JSON from stdin, sources `_lib/common.sh`, and exits 0 unless it is listed as BLOCKING below (exit 2 with the reason on stderr). BLOCKING PreToolUse guards fail closed: `hooks.json` gives them `onFailure: "block"` (Claude Code ≥2.1.295), so a crash or timeout blocks the call, and each guard that reads its payload calls `blitz_guard_input` first, which exits 2 when jq is missing or the payload is not JSON (`BLITZ_GUARD_FAIL_OPEN=1` in the launch environment opts out; `kill-switch.sh` reads a file, not the payload). Advisory hooks stay fail-open. Wiring lives in `hooks/hooks.json`; the generated component list is `docs/CATALOG.md` (`scripts/gen-catalog.sh`). Authoring contract: `.claude/rules/hooks.md`. Security posture: `skills/_shared/security.md` §Guard posture; the hook trust boundary is `skills/_shared/security.reference.md` §Hook Trust Boundary (TB-1).
+Every script reads its trigger JSON from stdin, sources `_lib/common.sh`, and exits 0 unless it is listed as BLOCKING below (exit 2 with the reason on stderr; `stop-gate.sh` instead prints `{"decision":"block","reason":…}` and exits 0). BLOCKING PreToolUse guards fail closed: `hooks.json` gives them `onFailure: "block"` (Claude Code ≥2.1.295), so a crash or timeout blocks the call, and each guard that reads its payload calls `blitz_guard_input` first, which exits 2 when jq is missing or the payload is not JSON (`BLITZ_GUARD_FAIL_OPEN=1` in the launch environment opts out; `kill-switch.sh` reads a file, not the payload). Advisory hooks stay fail-open. Wiring lives in `hooks/hooks.json`; the generated component list is `docs/CATALOG.md` (`scripts/gen-catalog.sh`). Authoring contract: `.claude/rules/hooks.md`. Security posture: `skills/_shared/security.md` §Guard posture; the hook trust boundary is `skills/_shared/security.reference.md` §Hook Trust Boundary (TB-1).
 
 Hooks require bash on the host (Git Bash or WSL on native Windows). Without it no hook can start: the blocking guards fail closed and refuse every Write, Edit and Bash call, the advisory hooks silently do nothing. Command guards match `Bash|PowerShell` so the PowerShell tool is covered.
 
@@ -9,7 +9,7 @@ Hooks require bash on the host (Git Bash or WSL on native Windows). Without it n
 | Script | Event | Blocks when |
 |---|---|---|
 | `kill-switch.sh` | `PreToolUse` (every tool) | `.cc-sessions/STOP` exists (remove the file to resume) |
-| `tasks-guard.sh` | `PreToolUse` `Write\|Edit\|NotebookEdit`, `Bash\|PowerShell` | a write targets `docs/plans/<slug>/tasks.json` other than through `scripts/tasks.sh`; in subagent context (stdin `agent_type` set) also a write to `docs/plans/<slug>/progress.md`, the main thread's ledger, by file tool or shell; any write to `docs/sweeps/findings.jsonl` other than through `scripts/findings.sh` (even paired with a `findings.sh` call) |
+| `tasks-guard.sh` | `PreToolUse` `Write\|Edit\|NotebookEdit\|Read`, `Bash\|PowerShell` | a write targets `docs/plans/<slug>/tasks.json` other than through `scripts/tasks.sh`; in subagent context (stdin `agent_type` set) also a write to `docs/plans/<slug>/progress.md`, the main thread's ledger, by file tool or shell; any write to `docs/sweeps/findings.jsonl` other than through `scripts/findings.sh` (even paired with a `findings.sh` call); any file-tool or shell write to `docs/plans/goals.jsonl` (`scripts/goals.sh` only) or `docs/plans/<slug>/holdout.json` (`scripts/tasks.sh holdout` only); a `blitz:dev`/`blitz:test-writer` Read or shell command naming `holdout.json` |
 | `pre-edit-guard.sh` | `PreToolUse` `Write\|Edit` | the target is `.git/`, `node_modules/`, `.env*` (except `.development` and `.example`), a package lockfile, or a key/credential file |
 | `block-no-verify.sh` | `PreToolUse` `Bash\|PowerShell` | `git commit --no-verify` / `-n` (`BLITZ_OVERRIDE_NO_VERIFY=1` escape, logged) |
 | `block-destructive-git.sh` | `PreToolUse` `Bash\|PowerShell` | `reset --hard`, `clean -f`, `checkout .` / `restore .` on a dirty tree; force-push to a protected branch and `branch -D` of the current branch always |
@@ -19,13 +19,13 @@ Hooks require bash on the host (Git Bash or WSL on native Windows). Without it n
 | `block-as-any-insertion.sh` | `PreToolUse` `Write\|Edit` | `as any` / `@ts-ignore` insertions in TS (`// blitz:any-allowed:` escape; `BLITZ_DISABLE_AS_ANY_BLOCK=1`) |
 | `pre-commit-validate.sh` | `PreToolUse` `Bash\|PowerShell` on `git commit` | a staged secret file, staged SKILL.md frontmatter violations, version drift on a bump commit, registry schema violations, a protocol head over its byte cap, a missing `.reference.md` sibling, an unresolved section citation. Banned patterns and broken links warn only. Fail-closed like the other guards (`blitz_guard_input`, `onFailure: block`) |
 | `post-edit-typecheck-block.sh` | `PostToolUse` `Write\|Edit` | the edit adds type errors over the session baseline (`BLITZ_DISABLE_TYPECHECK_BLOCK=1`) |
-| `stop-gate.sh` | `Stop` | a `gate.json` is armed for the session and a check fails (stands down on `stop_hook_active`, terminal markers, or `max_blocks`) |
+| `stop-gate.sh` | `Stop` | a `gate.json` is armed for the session and a check fails; blocks through stdout JSON, exit 0 (stands down on `stop_hook_active`, terminal markers, or `max_blocks`) |
 
 ## Non-blocking scripts
 
 | Script | Event | Purpose |
 |---|---|---|
-| `session-start.sh` | `SessionStart` | owns `.cc-sessions/sessions/<session_id>.json`; surfaces `HANDOFF.json` (≤24 h); replays the sanitized feed tail; stale-session sweep; runs `startup-validate.sh`; prints and consumes pending `mailbox/<sid>.jsonl` lines |
+| `session-start.sh` | `SessionStart` | owns `.cc-sessions/sessions/<session_id>.json`; writes the `.cc-sessions/hooks-alive` sentinel `scripts/loop-run.sh` checks; surfaces `HANDOFF.json` (≤24 h); replays the sanitized feed tail; stale-session sweep; runs `startup-validate.sh`; prints and consumes pending `mailbox/<sid>.jsonl` lines |
 | `blitz-prompt-expansion.sh` | `UserPromptExpansion` `blitz:.*` | injects the feed tail, peer sessions, and inbox count into `/blitz:*` invocations; prints and consumes pending `mailbox/<sid>.jsonl` lines |
 | `post-edit-format.sh` | `PostToolUse` `Write\|Edit` | prettier/biome format, then eslint/biome lint on code files; remaining lint output returned as context |
 | `post-edit-test.sh` | `PostToolUse` `Write\|Edit` | records the edited path in `sessions/<sid>/touched.txt` for the heartbeat's test selection |

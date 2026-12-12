@@ -1,7 +1,7 @@
 ---
 name: plan
 description: "Turns a goal into docs/plans/<slug>/{spec.md, plan.md, tasks.json}: brainstorm, research, tasks with executable verify checks. Use for 'plan X', 'spec this', 'break this down', 'what would it take', or before /blitz:build on anything larger than a one-sentence diff."
-argument-hint: "<slug or goal> [--autonomous] [--from-research <doc>] [--issues]"
+argument-hint: "<slug or goal> [--autonomous] [--from-research <doc>] [--review] [--issues]"
 allowed-tools: Read, Glob, Grep, ToolSearch, Agent, AskUserQuestion, Edit(docs/plans/**), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh *)
 model: inherit
 compatibility: ">=2.1.296"
@@ -24,7 +24,7 @@ compatibility: ">=2.1.296"
 
 Turn one goal into a plan directory the loop can execute without you: `docs/plans/<slug>/{spec.md, plan.md, tasks.json, progress.md}`. Every task carries executable `verify[]` checks, and `tasks.json` is written only through `scripts/tasks.sh` (a PreToolUse hook denies `Edit`/`Write` on it).
 
-Arguments: the first argument is a slug (`kebab-case`, becomes the directory name) or a free-text goal (derive the slug from it, ≤4 words). Flags: `--autonomous` (no questions; assumptions go in `spec.md` §Assumptions), `--from-research <doc>` (ingest an existing `docs/research/*.md` instead of spawning agents), `--issues` (one GitHub issue per task, off by default).
+Arguments: the first argument is a slug (`kebab-case`, becomes the directory name) or a free-text goal (derive the slug from it, ≤4 words). Flags: `--autonomous` (no questions; assumptions go in `spec.md` §Assumptions), `--from-research <doc>` (ingest an existing `docs/research/*.md` instead of spawning agents), `--review` (write `status: paused`, then Phase 4.2), `--issues` (one GitHub issue per task, off by default).
 
 Never arm `gate.json` here; `rm -f .cc-sessions/sessions/${CLAUDE_SESSION_ID}/gate.json` if one is left over. Append `task_start` to the activity feed with `skill: plan`.
 
@@ -196,13 +196,17 @@ ship: manual
 
 `progress.md` first line: `## <ISO-8601> plan created` followed by one line `Ruling: class=<spike|bounded|architectural> tasks=<n>; <one-line rationale>`.
 
-`priority`: P0 for a fix to something broken in production, P1 default, P2 for polish; `status: active` unless the user said to park it (`paused`).
+`priority`: P0 for a fix to something broken in production, P1 default, P2 for polish; `status: active` unless the user said to park it, or `--review` (`paused` until Phase 4.2 passes).
 
 ### 4.1 Optional GitHub issues (`--issues`)
 
 Off by default. When set and `gh` is available and signed in: one issue per task, title `[<slug>] T-00n <title>`, body = files, verify commands, depends_on; then `tasks.sh set <slug> T-00n notes="issue:#<n>"`. If `gh` is missing, print one line and continue; the plan is valid without issues.
 
-### 4.2 Print and hand off
+### 4.2 Plan review (`--review`)
+
+Spawn one `blitz:critic` (`description: "plan review"`, opus, effort high, fresh) with `MODE: plan-review`, `PLAN: <slug>`, `RESEARCH: <doc>` ([critic.md](../../agents/critic.md) §9). LGTM: store its `holdout[]` with `tasks.sh holdout <slug> '<cmd>::<timeout>' …`, flip `spec.md` to `status: active`, log `Ruling: plan-review LGTM; <n> held-out checks`. REJECT, MALFORMED twice, or an empty `holdout[]`: leave `paused`, write the findings under `spec.md` `## Review`, log the `Ruling:`, end the reply with `ESCALATE: plan-review <pr-ids>`. Detail: [references/main.md](references/main.md) §Plan review.
+
+### 4.3 Print and hand off
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh" list <slug>

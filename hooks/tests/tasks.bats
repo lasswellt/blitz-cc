@@ -438,3 +438,59 @@ seed_dep_plan() {
   run bash "$TASKS" add-verify demo T-009 "true"
   [ "$status" -eq 3 ]
 }
+
+@test "fp: stable across line numbers, quotes and case; differs by rule or file" {
+  a=$(bash "$TASKS" fp det-01 src/a.ts 'Line 12: `as any` in "foo"')
+  b=$(bash "$TASKS" fp det-01 src/a.ts 'line 48: as any in foo')
+  c=$(bash "$TASKS" fp det-02 src/a.ts 'line 48: as any in foo')
+  d=$(bash "$TASKS" fp det-01 src/b.ts 'line 48: as any in foo')
+  [ "$a" = "$b" ]; [ "$a" != "$c" ]; [ "$a" != "$d" ]
+  echo "$a" | grep -qE '^[0-9a-f]{12}$'
+}
+
+@test "add --fingerprint stores it; a repeat exits 4 naming the earlier task" {
+  fp=$(bash "$TASKS" fp det-01 src/a.ts 'as any')
+  bash "$TASKS" add demo --id T-001 --title "a" --origin check --fingerprint "$fp" --verify-cmd "true" >/dev/null
+  [ "$(jq -r '.tasks[0].fingerprint' "$BLITZ_PLANS_DIR/demo/tasks.json")" = "$fp" ]
+  run bash "$TASKS" add demo --id T-002 --title "reworded a" --origin check --fingerprint "$fp" --verify-cmd "true"
+  [ "$status" -eq 4 ]
+  [[ "$output" == *"T-001"* ]]
+  [ "$(jq '.tasks | length' "$BLITZ_PLANS_DIR/demo/tasks.json")" = "1" ]
+}
+
+@test "add rejects a malformed fingerprint" {
+  run bash "$TASKS" add demo --id T-001 --title "a" --fingerprint "NOT-HEX" --verify-cmd "true"
+  [ "$status" -eq 2 ]
+}
+
+@test "set blocked_reason=check-recurring blocks the task" {
+  bash "$TASKS" add demo --id T-001 --title "a" --verify-cmd "true" >/dev/null
+  bash "$TASKS" set demo T-001 blocked_reason=check-recurring >/dev/null
+  [ "$(jq -r '.tasks[0].status' "$BLITZ_PLANS_DIR/demo/tasks.json")" = "blocked" ]
+}
+
+@test "holdout: appends deduped checks; --run reports every failure and exits 1" {
+  bash "$TASKS" add demo --id T-001 --title "a" --verify-cmd "true" >/dev/null
+  bash "$TASKS" holdout demo 'true::5' 'false::5' >/dev/null
+  bash "$TASKS" holdout demo 'true::5' 'echo hi; exit 3' >/dev/null
+  H="$BLITZ_PLANS_DIR/demo/holdout.json"
+  [ "$(jq -r '."$schema"' "$H")" = "blitz-holdout/1.0" ]
+  [ "$(jq '.checks | length' "$H")" = "3" ]
+  run bash "$TASKS" holdout demo --run
+  [ "$status" -eq 1 ]
+  json=$(printf '%s' "$output" | tail -1)
+  [ "$(printf '%s' "$json" | jq -r .ok)" = "false" ]
+  [ "$(printf '%s' "$json" | jq -r .failed)" = "false" ]
+  [ "$(printf '%s' "$json" | jq '[.runs[] | select(.exit != 0)] | length')" = "2" ]
+}
+
+@test "holdout --run with no holdout.json passes" {
+  bash "$TASKS" add demo --id T-001 --title "a" --verify-cmd "true" >/dev/null
+  run bash "$TASKS" holdout demo --run
+  [ "$status" -eq 0 ]; [ "$(printf '%s' "$output" | jq -r .ok)" = "true" ]
+}
+
+@test "holdout refuses a missing plan" {
+  run bash "$TASKS" holdout nope 'true'
+  [ "$status" -eq 3 ]
+}

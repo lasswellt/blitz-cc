@@ -7,6 +7,7 @@
 #   tasks.sh add    <plan> --id T-001 --title "..." [--role backend|frontend|infra|test]
 #                   [--files a,b] [--depends T-000,T-002] [--origin plan|audit|check|learn|issue:N]
 #                   --verify-cmd "cmd"[::timeout] (repeatable) [--test-only-ok] [--notes "..."]
+#                   [--fingerprint <hex>]   check findings: a fingerprint already in the plan exits 4
 #   tasks.sh set    <plan> <id> key=value ...   keys: status blocked_reason notes role title attempts (N or +1)
 #                                               depends_on (T-001,T-003; empty clears; unknown id, self, cycle rejected)
 #   tasks.sh add-verify <plan> <id> 'cmd[::timeout]' ...   append verify entries; resets passes/last_verify,
@@ -14,6 +15,16 @@
 #   tasks.sh verify <plan> <id> [--dry]         runs verify[] in order; writes passes + last_verify
 #   tasks.sh verify <plan> --changed <paths>    re-verifies only the done tasks whose files[] the
 #                                               paths touch (post-merge selective re-verify)
+#   tasks.sh holdout <plan> 'cmd[::timeout]' ...  append plan-review's held-out checks to
+#                                               docs/plans/<plan>/holdout.json (the only writer; dev and
+#                                               test-writer may not read it, tasks-guard.sh)
+#   tasks.sh holdout <plan> --run               run them all; prints {ok, failed, runs[]} JSON;
+#                                               exit 1 when any fails, 0 when none exist
+#   tasks.sh fp     <rule> <file> <message>     prints the 12-hex finding fingerprint check passes to
+#                                               add --fingerprint: sha1 of rule|file|message, message
+#                                               lowercased with digits, quotes and backticks dropped
+#                                               and whitespace collapsed (line moves and rewording of
+#                                               numbers do not change it)
 #   tasks.sh next   <plan>                      prints the first in_progress task, else the first open task
 #                                               whose depends_on are all done
 #
@@ -21,7 +32,7 @@
 #   - verify[] is never empty; a task whose checks are all test runners needs --test-only-ok.
 #   - `status: done` is written only by `verify` after every check exits 0.
 #   - Writes are atomic (tmp + mv) and bump `updated`.
-# Exit: 0 ok · 1 verify failed · 2 usage/contract error · 3 not found
+# Exit: 0 ok · 1 verify failed · 2 usage/contract error · 3 not found · 4 recurring fingerprint (add)
 set -euo pipefail
 
 # Shared helpers: blitz_mktemp_in (temp file beside the target; `mktemp -p` is
@@ -49,7 +60,7 @@ NOW_MS() {
   printf '%s' "$ms"
 }
 die() { echo "tasks.sh: $*" >&2; exit 2; }
-usage() { sed -n '2,24p' "$0"; exit 2; }
+usage() { sed -n '2,/^# Contract/p' "$0"; exit 2; }
 
 plan_file() {
   local plan="$1"
@@ -108,13 +119,14 @@ verify_entries_json() {
 
 cmd_add() {
   local plan="$1"; shift
-  local id="" title="" role="backend" files="" depends="" origin="plan" notes="" test_only_ok=0
+  local id="" title="" role="backend" files="" depends="" origin="plan" notes="" test_only_ok=0 fp=""
   local -a verify=()
   while [ $# -gt 0 ]; do
     case "$1" in
       --id) id="$2"; shift 2;; --title) title="$2"; shift 2;; --role) role="$2"; shift 2;;
       --files) files="$2"; shift 2;; --depends) depends="$2"; shift 2;; --origin) origin="$2"; shift 2;;
       --notes) notes="$2"; shift 2;; --verify-cmd) verify+=("$2"); shift 2;; --test-only-ok) test_only_ok=1; shift;;
+      --fingerprint) fp="$2"; shift 2;;
       *) die "unknown flag $1";;
     esac
   done
@@ -133,6 +145,14 @@ cmd_add() {
   # check files its advisories as tasks; building them triggers a re-check, and the
   # loop breaker resets on every build tick, so the check->build->check bound lives here:
   # an exact-title dedupe (case-insensitive, whitespace-collapsed) and a per-plan cap.
+  [ -z "$fp" ] || echo "$fp" | grep -qE '^[0-9a-f]{8,40}$' || die "fingerprint '$fp' must be 8-40 lowercase hex chars"
+  # A finding check already filed once came back after its task was built: filing it again
+  # would cycle build/check forever. Exit 4 names the earlier task; check marks it
+  # blocked_reason=check-recurring, which next row 1 escalates to a human.
+  if [ -n "$fp" ]; then
+    local prior; prior=$(jq -r --arg fp "$fp" '[.tasks[] | select(.fingerprint == $fp) | .id][0] // empty' "$f")
+    if [ -n "$prior" ]; then echo "tasks.sh: recurring finding $fp: already filed as $prior in $plan" >&2; echo "$prior"; exit 4; fi
+  fi
   if [ "$origin" = "check" ]; then
     local cap="${BLITZ_CHECK_TASK_CAP:-8}"
     case "$cap" in *[!0-9]*|"") die "BLITZ_CHECK_TASK_CAP '$cap' must be a number";; esac
@@ -147,12 +167,13 @@ cmd_add() {
   local vjson; vjson=$(verify_entries_json "${verify[@]}")
   local task
   task=$(jq -nc --arg id "$id" --arg title "$title" --arg role "$role" --arg files "$files" --arg dep "$depends" \
-    --arg origin "$origin" --arg notes "$notes" --argjson verify "$vjson" '
+    --arg origin "$origin" --arg notes "$notes" --arg fp "$fp" --argjson verify "$vjson" '
     {id:$id, title:$title, role:$role,
      files: (if $files == "" then [] else ($files | split(",") | map(select(length>0))) end),
      depends_on: (if $dep == "" then [] else ($dep | split(",") | map(select(length>0))) end),
      verify:$verify, passes:false, status:"open", blocked_reason:null, attempts:0,
-     last_verify:null, origin:$origin, notes:$notes}')
+     last_verify:null, origin:$origin, notes:$notes}
+    + (if $fp == "" then {} else {fingerprint:$fp} end)')
   atomic_write "$f" "$(jq --argjson t "$task" '.tasks += [$t]' "$f" | bump)"
   echo "added $id to $plan"
 }
@@ -174,7 +195,7 @@ cmd_set() {
           *) die "status '$val' must be open|in_progress|done|blocked";; esac
         json=$(printf '%s' "$json" | jq --arg id "$id" --arg v "$val" '(.tasks[] | select(.id==$id) | .status) = $v | (.tasks[] | select(.id==$id) | .blocked_reason) |= (if $v == "blocked" then . else null end)');;
       blocked_reason)
-        case "$val" in hard_spec|oracle-underivable|test-assertion-suspect|scope-expansion-needed|circuit-breaker|dependency-missing|ratchet:*|null|"") ;; *) die "unknown blocked_reason '$val'";; esac
+        case "$val" in hard_spec|oracle-underivable|test-assertion-suspect|check-recurring|scope-expansion-needed|circuit-breaker|dependency-missing|ratchet:*|null|"") ;; *) die "unknown blocked_reason '$val'";; esac
         json=$(printf '%s' "$json" | jq --arg id "$id" --arg v "$val" '(.tasks[] | select(.id==$id) | .blocked_reason) = (if ($v == "" or $v == "null") then null else $v end) | (.tasks[] | select(.id==$id) | .status) |= (if ($v == "" or $v == "null") then . else "blocked" end)');;
       attempts)
         if [ "$val" = "+1" ]; then json=$(printf '%s' "$json" | jq --arg id "$id" '(.tasks[] | select(.id==$id) | .attempts) |= ((. // 0) + 1)')
@@ -327,6 +348,55 @@ cmd_verify_changed() {
   return "$rc"
 }
 
+cmd_holdout() {
+  local plan="$1"; shift
+  local tf; tf=$(plan_file "$plan")
+  local hf; hf="$(dirname "$tf")/holdout.json"
+  if [ "${1:-}" = "--run" ]; then
+    [ -f "$hf" ] || { jq -nc '{ok:true, failed:null, runs:[]}'; return 0; }
+    local root; root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+    local n i cmd tmo out rc runs="[]" ok=true failed="" tail_out
+    n=$(jq '.checks | length' "$hf")
+    i=0
+    while [ "$i" -lt "$n" ]; do
+      cmd=$(jq -r ".checks[$i].cmd" "$hf"); tmo=$(jq -r ".checks[$i].timeout // 120" "$hf")
+      case "$tmo" in *[!0-9]*|"") tmo=120;; esac
+      i=$((i + 1))
+      out=$(mktemp); rc=0
+      ( cd "$root" && blitz_timeout "$tmo" bash -c "$cmd" ) >"$out" 2>&1 || rc=$?
+      tail_out=$(tail -c "${BLITZ_VERIFY_EVIDENCE_CAP:-2000}" "$out" 2>/dev/null || true); rm -f "$out"
+      runs=$(printf '%s' "$runs" | jq -c --arg cmd "$cmd" --argjson exit "$rc" --arg tail "$tail_out" --arg ts "$(ISO)" \
+        '. + [{cmd:$cmd, exit:$exit, tail:$tail, recorded_at:$ts}]')
+      # Run every check (no early stop): check files each failure as its own finding.
+      if [ "$rc" -ne 0 ]; then ok=false; [ -n "$failed" ] || failed="$cmd"; fi
+    done
+    jq -nc --argjson ok "$ok" --arg failed "$failed" --argjson runs "$runs" \
+      '{ok:$ok, failed:(if $failed == "" then null else $failed end), runs:$runs}'
+    [ "$ok" = true ]
+    return
+  fi
+  [ "$#" -gt 0 ] || die "holdout needs 'cmd[::timeout]' entries or --run"
+  [ -d "$(dirname "$tf")" ] || { echo "tasks.sh: no plan directory for $plan" >&2; exit 3; }
+  local vjson; vjson=$(verify_entries_json "$@")
+  local cur='{"$schema":"blitz-holdout/1.0","checks":[]}'
+  [ -f "$hf" ] && cur=$(cat "$hf")
+  local json; json=$(printf '%s' "$cur" | jq --arg p "$plan" --arg ts "$(ISO)" --argjson v "$vjson" \
+    '.plan = $p | .updated = $ts | .checks = (reduce ((.checks // []) + $v)[] as $c ([]; if any(.[]; .cmd == $c.cmd) then . else . + [$c] end))')
+  printf '%s' "$json" | jq -e . >/dev/null || die "refusing to write invalid JSON to $hf"
+  local tmp; tmp=$(blitz_mktemp_in "$(dirname "$hf")" .holdout) || die "cannot create a temp file beside $hf"
+  printf '%s\n' "$json" > "$tmp" && mv "$tmp" "$hf"
+  echo "holdout: $(printf '%s' "$json" | jq '.checks | length') check(s) for $plan"
+}
+
+cmd_fp() {
+  [ $# -eq 3 ] || die "fp needs <rule> <file> <message>"
+  local msg; msg=$(printf '%s' "$3" | tr '[:upper:]' '[:lower:]' | tr -d '0-9"`'"'"'' | tr -s '[:space:]' ' ' | sed 's/^ //; s/ $//')
+  local h
+  if command -v sha1sum >/dev/null 2>&1; then h=$(printf '%s|%s|%s' "$1" "$2" "$msg" | sha1sum)
+  else h=$(printf '%s|%s|%s' "$1" "$2" "$msg" | shasum -a 1); fi
+  printf '%s\n' "${h:0:12}"
+}
+
 cmd_next() {
   local plan="$1" f; f=$(plan_file "$plan"); require_file "$f"
   jq -c '
@@ -353,6 +423,8 @@ case "$cmd" in
     fi
     ;;
   next)   [ $# -ge 1 ] || usage; cmd_next "$@";;
+  fp)     cmd_fp "$@";;
+  holdout) [ $# -ge 2 ] || usage; cmd_holdout "$@";;
   -h|--help|help) sed -n '2,24p' "$0"; exit 0;;
   *) die "unknown command '$cmd'";;
 esac

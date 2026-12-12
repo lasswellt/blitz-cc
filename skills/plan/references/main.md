@@ -241,3 +241,23 @@ After drafting each task but **before** accepting it, run the bulk-task guard (c
 - **Interactive:** pause. Offer a SPIDR Data-axis split (one task per parent directory) or downgrade the plan class to `spike`.
 - **`--autonomous`:** auto-split by nearest parent directory; recursively split while a batch still has > 8 files. Each batch gets a `grep -c` verify that counts the migrated pattern in that directory, e.g. `[ "$(grep -rlE '<new-pattern>' src/<dir> | wc -l)" -ge <n> ]::30`. If there is no concrete file list, downgrade to spike. Append one `decision` feed line per split.
 - **Never auto-accept a bulk task.** List every split in `plan.md` §Risks.
+
+## Plan review
+
+`--review` is how an unattended plan replaces the human who would otherwise read it before `build`: `next --loop` passes it for every queued goal. The plan the agent wrote also holds the `verify[]` commands that will judge its own work, the point where coding agents game their checks most (METR 2025; EvilGenie 2025), so a fresh critic reviews the checks before any code exists.
+
+1. Phase 4 writes `spec.md` with `status: paused`; `next-state.sh` never dispatches a paused plan.
+2. Spawn the critic:
+   ```
+   Agent({ subagent_type: "blitz:critic", description: "plan review", model: "opus", effort: "high",
+           prompt: "MODE: plan-review\nPLAN: <slug>\nRESEARCH: <doc or none>\n" })
+   ```
+   Parse the reply as JSON ([critic.md](../../../agents/critic.md) §7); MALFORMED or MISSING → one re-spawn, then treat as REJECT.
+3. Derive the verdict: `jq '[.findings[] | select(.authority=="reject" and .confirmed==true)] | length'` non-zero → REJECT.
+4. **LGTM** with a non-empty `holdout[]`:
+   ```bash
+   bash "${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh" holdout <slug> '<cmd>::<timeout>' …   # one arg per holdout[] entry
+   ```
+   then `Edit` `docs/plans/<slug>/spec.md`: `status: paused` → `status: active`.
+   `progress.md`: `Ruling: plan-review LGTM; <n> held-out checks`. Never print the held-out commands into `plan.md`, `spec.md` or the reply: `dev` reads those.
+5. **REJECT** (or LGTM with an empty `holdout[]`): keep `paused`; append `## Review` to `spec.md` with one line per finding (`pr-0n: <what>`, ≤200 chars); `progress.md`: `Ruling: plan-review REJECT <pr-ids>`; last reply line `ESCALATE: plan-review <pr-ids>`. Do not revise the plan in the same run: a human, or a later `plan` run on the same slug, extends it.

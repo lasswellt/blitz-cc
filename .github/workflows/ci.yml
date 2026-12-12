@@ -77,11 +77,13 @@ jobs:
           skill-scanner scan-all skills --recursive --use-behavioral --format json \
             --output skill-scanner.json --fail-on-severity high
 
-      - name: blitz-guard mod (validate + tests)
+      - name: Plugin manifest (strict) + blitz-guard mod (validate + tests)
         # `claude plugin validate` / `claude plugin test` run locally; no API key needed.
+        # --strict turns manifest warnings (unknown fields, missing version/author) into failures.
         run: |
           npm install -g @anthropic-ai/claude-code@2.1.296
           claude --version
+          claude plugin validate --strict .
           claude plugin validate mods/blitz-guard
           claude plugin test mods/blitz-guard
 

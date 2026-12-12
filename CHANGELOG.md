@@ -8,6 +8,25 @@ Bump `.claude-plugin/plugin.json` (`version`, `description`) and `.claude-plugin
 
 ## [Unreleased]
 
+## [3.18.0] · 2026-12-11 · goal-to-check autonomy: queued goals, plan review, build/check convergence
+
+A goal queued with `/blitz:next --goal` now runs unattended from research to a passing check: research, a plan the plan-review critic must pass, then build and check rounds until PASS. Ship stays human. Research: [docs/research/2026-12-11_autonomy-best-practices.md](docs/research/2026-12-11_autonomy-best-practices.md).
+
+### Added
+- **Goal queue.** `scripts/goals.sh` is the only writer of `docs/plans/goals.jsonl` (injection-scanned, tick-budgeted, default 60). `next-state.sh` reports the first open goal; row 5 runs its next step (research, `plan --autonomous --from-research --review`, close) instead of `LOOP_DONE`, and row 1 escalates a goal over budget or whose plan stayed paused.
+- **`plan --review` and critic `MODE: plan-review`.** The plan is written `paused`; a fresh opus critic rejects `verify[]` checks that cannot fail, test-only behavior checks, unproven outcomes and drift from the research Recommendation. On LGTM it writes held-out checks (`tasks.sh holdout`, `docs/plans/<slug>/holdout.json`) and the plan goes active; on REJECT the goal escalates.
+- **`scripts/loop-run.sh`**, the shell-loop driver: one `claude -p` per tick with `--permission-mode auto --permission-prompts none`, a per-tick budget and turn cap, and stop codes per marker. `session-start.sh` writes `.cc-sessions/hooks-alive`; the driver stops (exit 3) when a tick did not recreate it, because `--bare`, `--safe-mode` and `disableAllHooks` silently turn off the Stop gate, the guards and the kill switch.
+- **Finding fingerprints.** `tasks.sh fp` and `tasks.sh add --fingerprint` (exit 4 on a repeat); new `blocked_reason` `check-recurring`, which escalates.
+
+### Changed
+- **A check FAIL goes back to build.** At plan scope, FAIL and CONDITIONAL file confirmed REJECT findings, P0/P1, red gates and failing held-out checks as tasks: `add-verify` reopens the done task that owns the file with the failing command as a new verify, otherwise a new `origin: check` task. Unattended `--fix` is mechanical-only, so check never grades code it wrote. `next-state.sh` escalates on a recurring finding, on a fresh report with `filed: []`, and after `BLITZ_MAX_CHECK_ROUNDS` (5) check ticks without PASS. The reject critic receives the prior round's findings as `PRIOR:`.
+- **`check` runs plan-review held-out checks** before PASS; `tasks-guard.sh` refuses direct writes to `goals.jsonl` and `holdout.json`, and refuses a `blitz:dev`/`blitz:test-writer` read of `holdout.json` (Read added to its matcher).
+- **Headless recipes** pass `--permission-mode auto --permission-prompts none` (`-p` defaults to Manual mode) and forbid `--bare`, `--safe-mode`, `disableAllHooks`.
+- **CI runs `claude plugin validate --strict .`** on the plugin, not only on the mod.
+
+### Fixed
+- **`stop-gate.sh` could let a turn end on a failing check.** It blocked with exit 2 and blank stdout, and its reason quotes the check's output; a missing-file error there reads as a missing hook script, which does not block. It now prints `{"decision":"block","reason":…}` and exits 0.
+
 ## [3.17.0] · 2026-12-10 · findings ledger and drift tracking; consumer commits no longer blocked by the plugin's own caps
 
 A findings ledger and per-file drift tracking, so audits, checks, page audits and TODO scans stop starting from zero on every run. Research: [docs/research/2026-11-29_audit-drift-tracker.md](docs/research/2026-11-29_audit-drift-tracker.md); plan: `docs/plans/audit-drift-tracker/`.

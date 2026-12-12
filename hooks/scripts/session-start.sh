@@ -44,6 +44,11 @@ INPUT=$(cat 2>/dev/null || echo "{}")
 ROOT=$(blitz_find_root || true)
 SESSIONS_DIR="$ROOT/.cc-sessions"
 mkdir -p "$SESSIONS_DIR" "$SESSIONS_DIR/sessions"
+# Hooks-alive sentinel: scripts/loop-run.sh deletes it before each `claude -p` tick
+# and refuses to continue when the tick did not recreate it. `--bare`, `--safe-mode`
+# and `disableAllHooks` skip every plugin hook, which would otherwise run the loop
+# with no Stop gate, no guards and no kill switch, silently.
+date -u +%FT%TZ > "$SESSIONS_DIR/hooks-alive" 2>/dev/null || true
 
 # --- Session record (hook-owned; skills PATCH skill/working_on/args later) ---
 SESSION_ID=$(blitz_extract session_id)

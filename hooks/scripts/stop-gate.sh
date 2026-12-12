@@ -7,8 +7,9 @@
 #     "blocks": 0, "max_blocks": 4, "until": "<phase label>" }
 #
 # When the gate is armed, every check runs in order; the first failure blocks
-# the turn from ending (exit 2, reason on stderr with a 200-char tail of the
-# failing check's output) and increments `blocks`. When every check passes,
+# the turn from ending (stdout {"decision":"block","reason":...} with a 200-char
+# tail of the failing check's output, exit 0; the reason is echoed to stderr for
+# logs) and increments `blocks`. When every check passes,
 # `blocks` resets to 0 and the turn ends normally.
 #
 # The gate stands down (exit 0) when:
@@ -106,9 +107,14 @@ while [ "$i" -lt "$N" ]; do
     blitz_atomic_write "$GATE" "$(jq --argjson b "$NEXT" '.blocks = $b | .last_failed = $name' --arg name "$NAME" "$GATE")"
     blitz_log_event "hook" "gate_block" "Stop gate: $NAME failed (rc=$RC), block $NEXT/$MAX" \
       "$(jq -nc --arg n "$NAME" --argjson rc "$RC" --argjson b "$NEXT" '{check:$n,rc:$rc,blocks:$b}')"
-    printf 'blitz stop-gate: check "%s" failed (rc=%s, block %s/%s). Fix it before ending the turn. Tail: %s\n' \
-      "$NAME" "$RC" "$NEXT" "$MAX" "$TAIL" >&2
-    exit 2
+    REASON=$(printf 'blitz stop-gate: check "%s" failed (rc=%s, block %s/%s). Fix it before ending the turn. Tail: %s' \
+      "$NAME" "$RC" "$NEXT" "$MAX" "$TAIL")
+    # Block with the JSON decision on stdout and exit 0, not exit 2: the reason quotes the
+    # failing check's output, and an exit 2 whose stdout is blank and whose stderr reads
+    # "No such file" is taken for a missing hook script and does not block.
+    jq -nc --arg r "$REASON" '{decision:"block", reason:$r}'
+    printf '%s\n' "$REASON" >&2
+    exit 0
   fi
 done
 

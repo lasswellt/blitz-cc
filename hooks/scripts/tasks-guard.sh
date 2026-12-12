@@ -5,8 +5,12 @@
 #   docs/plans/<slug>/tasks.json   written only by scripts/tasks.sh, from any context
 #   docs/plans/<slug>/progress.md  the main thread's ledger: a subagent never writes it
 #   docs/sweeps/findings.jsonl     the findings ledger, written only by scripts/findings.sh
+#   docs/plans/goals.jsonl         the goal queue, written only by scripts/goals.sh
+#   docs/plans/<slug>/holdout.json plan-review's held-out checks, written only by
+#                                  scripts/tasks.sh holdout; hidden from dev/test-writer
 #
-# Matchers: Write|Edit|NotebookEdit (file_path) and Bash|PowerShell (command).
+# Matchers: Write|Edit|NotebookEdit|Read (file_path) and Bash|PowerShell (command).
+# Read is checked only for holdout.json from a dev/test-writer subagent, then allowed.
 # Blocks (exit 2) when:
 #   - a Write/Edit targets .../docs/plans/<slug>/tasks.json
 #   - a shell command redirects into, edits in place, or replaces such a file
@@ -14,6 +18,11 @@
 #   - stdin carries a non-empty `agent_type` (subagent context) and the call writes
 #     .../docs/plans/<slug>/progress.md by either route; the main conversation
 #     (no agent_type on stdin) keeps editing progress.md
+#   - a Write/Edit, or a shell redirect/mv/cp/rm/tee/sed -i, targets docs/plans/goals.jsonl
+#     or docs/plans/<slug>/holdout.json (their scripts never need a redirect into the path)
+#   - a blitz:dev or blitz:test-writer subagent reads holdout.json by Read or names it in a
+#     shell command: the builder must not see the checks that judge it. Best effort only:
+#     a recursive grep of docs/plans still reaches it; the write block is the hard guarantee.
 #   - a Write/Edit targets docs/sweeps/findings.jsonl, or a shell command writes it by any
 #     route, even when the same command also calls scripts/findings.sh (findings.sh writes
 #     the file internally, so a redirect paired with it is a bypass)
@@ -30,6 +39,8 @@ blitz_guard_input tasks-guard
 TASKS_RX='(^|[/ "=])docs/plans/[^/]+/tasks\.json'
 FINDINGS_RX='(^|[/ "=])docs/sweeps/findings\.jsonl'
 PROGRESS_RX='(^|[/ "=])docs/plans/[^/]+/progress\.md'
+GOALS_RX='(^|[/ "=])docs/plans/goals\.jsonl'
+HOLDOUT_RX='(^|[/ "=])docs/plans/[^/]+/holdout\.json'
 TOOL=$(printf '%s' "$INPUT" | jq -r '.tool_name // empty' 2>/dev/null || true)
 FILE_PATH=$(printf '%s' "$INPUT" | jq -r '.tool_input.file_path // .tool_input.notebook_path // empty' 2>/dev/null || true)
 COMMAND=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null || true)
@@ -128,6 +139,45 @@ findings_cmd_blocked() {
   done <<<"$cmd"
   return 1
 }
+
+block_file() {  # block_file <file> <writer> <what>
+  blitz_log_event "hook" "tasks_guard_block" "$3" "$(jq -nc --arg t "$TOOL" --arg f "$1" '{tool:$t,file:$f}')"
+  printf 'BLOCKED: %s\n  %s is written only by %s.\n' "$3" "$1" "$2" >&2
+  exit 2
+}
+BUILDER=0; case "$AGENT_TYPE" in blitz:dev|blitz:test-writer|dev|test-writer) BUILDER=1;; esac
+
+# Read: only holdout.json from a builder subagent is refused; every other read passes.
+if [ "$TOOL" = "Read" ]; then
+  if [ "$BUILDER" = 1 ] && [ -n "$FILE_PATH" ] && printf '%s' "$FILE_PATH" | grep -qE "$HOLDOUT_RX"; then
+    block_file "holdout.json" "scripts/tasks.sh holdout" "$AGENT_TYPE may not read held-out checks ($FILE_PATH): they judge its work"
+  fi
+  exit 0
+fi
+
+# goals.jsonl and holdout.json: no file-tool writes, no shell writes.
+if [ -n "$FILE_PATH" ] && printf '%s' "$FILE_PATH" | grep -qE "$GOALS_RX"; then
+  block_file "docs/plans/goals.jsonl" "scripts/goals.sh" "direct $TOOL to $FILE_PATH"
+fi
+if [ -n "$FILE_PATH" ] && printf '%s' "$FILE_PATH" | grep -qE "$HOLDOUT_RX"; then
+  block_file "holdout.json" "scripts/tasks.sh holdout" "direct $TOOL to $FILE_PATH"
+fi
+if [ -n "$COMMAND" ]; then
+  if printf '%s' "$COMMAND" | grep -qE "$GOALS_RX" && shell_writes "$COMMAND" 'docs/plans/goals\.jsonl'; then
+    block_file "docs/plans/goals.jsonl" "scripts/goals.sh" "shell write to goals.jsonl: $(printf '%s' "$COMMAND" | cut -c1-120)"
+  fi
+  if [ "$BUILDER" = 1 ] && printf '%s' "$COMMAND" | grep -qE 'tasks\.sh[^|;&]*[[:space:]]holdout([[:space:]]|$)'; then
+    block_file "holdout.json" "scripts/tasks.sh holdout" "$AGENT_TYPE may not run or list held-out checks: $(printf '%s' "$COMMAND" | cut -c1-120)"
+  fi
+  if printf '%s' "$COMMAND" | grep -qE "$HOLDOUT_RX"; then
+    if [ "$BUILDER" = 1 ]; then
+      block_file "holdout.json" "scripts/tasks.sh holdout" "$AGENT_TYPE may not read held-out checks: $(printf '%s' "$COMMAND" | cut -c1-120)"
+    fi
+    if shell_writes "$COMMAND" 'docs/plans/[^/]+/holdout\.json'; then
+      block_file "holdout.json" "scripts/tasks.sh holdout" "shell write to holdout.json: $(printf '%s' "$COMMAND" | cut -c1-120)"
+    fi
+  fi
+fi
 
 # findings.jsonl: checked before the tasks.sh allow below, and a findings.sh call in the
 # same command does not excuse a write (the writer never needs a redirect into the path).

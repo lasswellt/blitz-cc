@@ -69,6 +69,13 @@ For local development: `claude --plugin-dir ./blitz-cc`, then `/reload-plugins`.
 /blitz:next --loop                  # or hand the wheel over and let it pick each tick
 ```
 
+Fully unattended, from a goal to a checked plan:
+
+```bash
+/blitz:next --goal "add a health endpoint"   # queue it (docs/plans/goals.jsonl)
+bash "$CLAUDE_PLUGIN_ROOT"/scripts/loop-run.sh --budget 8 --max-ticks 60   # fresh claude -p per tick
+```
+
 ---
 
 ## The loop
@@ -79,8 +86,10 @@ flowchart LR
   P -- spec.md · plan.md · tasks.json --> B[/blitz:build/]
   B -- one dev agent per task<br/>tasks.sh verify --> C[/blitz:check/]
   C -- critic LGTM --> S[/blitz:ship/]
-  C -- FAIL --> B
-  N[/blitz:next --loop/] -. one task per tick .-> B
+  C -- FAIL / CONDITIONAL: findings filed as tasks --> B
+  G[(goals.jsonl)] -. queued goal .-> N
+  N[/blitz:next --loop/] -. research, then plan --review .-> R
+  N -. one task per tick .-> B
   N -. all tasks done .-> C
   S --> L[/blitz:learn/] -. docs/solutions .-> P
 ```
@@ -104,13 +113,13 @@ Everything else (`audit`, `refactor`, `migrate`, `test-gen`, `doc-gen`, `dep-hea
 | # | Condition | `--loop` does |
 |---|---|---|
 | 0 | kill switch, inbox pending after triage, or a session waiting on input | `LOOP_DEFER` |
-| 1 | a task blocked on a spec question the model cannot answer, or the loop circuit breaker is open (3 ticks without progress, or 5 with the same error) | notify, then `LOOP_ESCALATE` |
+| 1 | a task blocked on a spec question the model cannot answer, a check finding that came back after its fix, the loop circuit breaker (3 ticks without progress, or 5 with the same error), 5 check rounds without PASS, a check FAIL with nothing to build, or a goal over its tick budget or rejected by plan review | notify, then `LOOP_ESCALATE` |
 | 2 | an `in_progress` task, or an `open` task whose dependencies are `done` | dispatch `build` |
-| 3 | every task `done`, check report stale | dispatch `check` |
+| 3 | every task `done`, check report stale | dispatch `check`; a FAIL or CONDITIONAL files its findings as tasks, so the next tick is row 2 |
 | 4 | check report PASS and fresh | mark done, run `learn`, archive, print `Ready: /blitz:ship` |
-| 5 | nothing open | `LOOP_DONE` |
+| 5 | nothing open | the next step of a queued goal (research, or `plan --autonomous --review`, which goes active only on plan-review LGTM), else `LOOP_DONE` |
 
-Row 4 stops at the ready line on purpose: `ship` is slash-only, so a scheduled fire cannot release anything. Run the loop under `/loop`, a cloud Routine, or `claude -p` with a fresh session per tick; `doctor --loop-md` writes the `.claude/loop.md` that makes a bare `/loop` do this. Blitz pre-approves only its own scripts and scoped writes, so an unattended loop needs auto mode or allow rules for your project's commands ([SECURITY.md §Running unattended](SECURITY.md#running-unattended)).
+Row 4 stops at the ready line on purpose: `ship` is slash-only, so a scheduled fire cannot release anything. Run the loop under `/loop`, a cloud Routine, or `scripts/loop-run.sh` (one `claude -p` per tick with `--permission-mode auto --permission-prompts none` and a per-tick budget; it stops if a tick ran without blitz's hooks, as `--bare` would); `doctor --loop-md` writes the `.claude/loop.md` that makes a bare `/loop` do this. Blitz pre-approves only its own scripts and scoped writes, so an unattended loop needs auto mode or allow rules for your project's commands ([SECURITY.md §Running unattended](SECURITY.md#running-unattended)).
 
 ---
 

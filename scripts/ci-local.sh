@@ -7,7 +7,7 @@
 # file does not run, so the two cannot drift apart silently.
 #
 # Skipped here, with a note: the Cisco scanner when `skill-scanner` is not installed,
-# and the mod step when the `claude` CLI is absent.
+# and the plugin-manifest and mod steps when the `claude` CLI is absent.
 #
 # Usage: scripts/ci-local.sh [--fast]   (--fast skips the bats suites)
 # Exit: 0 every gate passed · 1 one or more failed (all are run; failures listed)
@@ -50,10 +50,11 @@ else
   echo "skip  Cisco skill-scanner 2.2.2 not installed (see its own install instructions to run this gate)"
 fi
 if command -v claude >/dev/null 2>&1; then
+  step "Plugin manifest (strict)"        claude plugin validate --strict .
   step "blitz-guard mod: validate"       claude plugin validate mods/blitz-guard
   step "blitz-guard mod: tests"          claude plugin test mods/blitz-guard
 else
-  echo "skip  blitz-guard mod (no claude CLI)"
+  echo "skip  plugin manifest + blitz-guard mod (no claude CLI)"
 fi
 if [ "$FAST" -eq 0 ]; then
   BATS="$(command -v bats || true)"

@@ -22,6 +22,8 @@ Siblings: [sessions.md](/_shared/sessions.md), [agents.md](/_shared/agents.md), 
 | `docs/plans/<slug>/check-report.json` | `check` | CI, evals, `next` | tracked; schema `blitz-check-report/1.0` |
 | `docs/plans/archive/<date>-<slug>/` | `ship` or `learn` (move on done) | `learn`, humans | tracked |
 | `docs/plans/BACKLOG.md` | `todo` | `plan` | tracked |
+| `docs/plans/goals.jsonl` | **`scripts/goals.sh` only** (`next --goal`, `next --loop` goal steps) | `next-state.sh` | tracked |
+| `docs/plans/<slug>/holdout.json` | **`tasks.sh holdout` only** (`plan --review`) | `check`; hidden from `dev`/`test-writer` | tracked |
 | `docs/sweeps/findings.jsonl` | **scripts/findings.sh only** (check, audit, todo, ui-audit, browse) | check, audit, next, plan, humans | tracked; one JSON row per finding, id = content fingerprint |
 | `docs/sweeps/ratchet.json` | check (`drift` section included) | check, next | tracked; schema blitz-ratchet/1.1 |
 | `docs/solutions/<slug>.md` | `learn` (idempotent); frontmatter `{tags, stack, files, symptoms}` | `plan` (cap 5), `startup-validate.sh` | tracked |
@@ -49,7 +51,7 @@ Top level: `"$schema": "blitz-tasks/1.0"`, `plan` (slug), `updated` (ISO-8601), 
   "blocked_reason": null,   // vocabulary below
   "attempts": 0,
   "last_verify": null,      // after the first tasks.sh verify: {"ts","ok","failed","tail","runs":[…]}
-  "origin": "plan|audit|check|learn|issue:<n>", "notes": "" }
+  "origin": "plan|audit|check|learn|issue:<n>", "notes": "", "fingerprint": "…" }
 ```
 
 | Field | Notes |
@@ -61,6 +63,7 @@ Top level: `"$schema": "blitz-tasks/1.0"`, `plan` (slug), `updated` (ISO-8601), 
 | `last_verify.runs[]` | one entry per command that ran (`cmd`, `exit`, `duration_ms`, `tail` ≤2 KB, `recorded_at`); the critic adjudicates from it, not a re-run (reference §`last_verify.runs[]`) |
 | `blocked_reason` | vocabulary below |
 | `origin` | provenance; `tasks.sh add` and `startup-validate.sh` reject a value outside the enum above |
+| `fingerprint` | optional, check-filed only (reference §Finding fingerprints) |
 | `notes` | free-text `key: value` tokens; `tasks.sh set … notes=` replaces the whole string. `build` passes it verbatim into the `dev` prompt, so `startup-validate.sh` injection-scans it. Format and vocabulary: reference §`notes` tokens. |
 
 ### `blocked_reason` vocabulary
@@ -70,6 +73,7 @@ Top level: `"$schema": "blitz-tasks/1.0"`, `plan` (slug), `updated` (ISO-8601), 
 | `hard_spec` | test-writer classified the spec HARD_SPEC and the per-task budget is exhausted | `next` row 1 → `LOOP_ESCALATE` |
 | `oracle-underivable` | expected output cannot be derived (assertions opaque) | `next` row 1 → `LOOP_ESCALATE` |
 | `test-assertion-suspect` | the agent replied `ESCALATE:` because the test itself looks wrong | `next` row 1 → `LOOP_ESCALATE` (operator reviews the test) |
+| `check-recurring` | a check finding's fingerprint was already filed: the fix did not hold | `next` row 1 → `LOOP_ESCALATE` |
 | `scope-expansion-needed` | the agent needs a file outside `files` | `build` re-dispatches with expanded `files` (not a loop escalation) |
 | `circuit-breaker` | third failed attempt with no specific classifier | `check` surfaces it; the loop continues with the next task |
 | `dependency-missing` | an upstream task did not deliver the expected exports | blocked until the dependency is `done` |
@@ -107,11 +111,10 @@ Hook- or script-enforced; prose alone is not a control.
 | `status: done` ⇒ `passes == true` ∧ `last_verify.ok == true` | `tasks.sh set … status=done` refuses otherwise; `tasks.sh verify` is the only path that flips `passes` |
 | Main thread only: `tasks.json` and `progress.md` are on every dev agent's never-edit list; `build` writes them at task boundaries on the main branch | `tasks-guard.sh` denies `tasks.json` from any context and `progress.md` from a subagent (stdin `agent_type` set), by file tool or shell; the hook-injected never-edit list ([spawn-invariant.md](spawn-invariant.md)) says why; `pre-compact-snapshot.sh` carries the list through compaction |
 | `attempts` increments per failed build attempt; `blocked` at 3 or on `ESCALATE:` | `build` via `tasks.sh set … attempts=+1`; the breaker is skipped when the same call sets `status` or `blocked_reason` explicitly (unblock recipe: reference §Scripts) |
-| Fix rounds ≤3 on the same `dev` (sonnet); rounds 4–5 spawn a fresh `dev` on opus only under `--autonomous` or `next --loop` while `BLITZ_FIX_ROUNDS_MAX` (default 5) allows, after `build` re-opens the task past the breaker; round 5 adjudicates to `blocked` with a `Ruling:` | `build` ([agents.reference.md](agents.reference.md) §8) |
+| Fix rounds and parallel waves are bounded (reference §Structural rules: detail) | `build` |
 | Kill switch: while `.cc-sessions/STOP` exists every tool call is denied | `kill-switch.sh` (PreToolUse `*`) |
 | `tasks.json` and `docs/solutions/*.md` are scanned at startup (shape, ids, injection, quarantine) | `startup-validate.sh` |
-| Parallel builds are opt-in: sequential `dev` per task by default; `--parallel` only when ≥3 open tasks have disjoint `files`, cap 4, worktree isolation, sequential merge behind `git merge-tree` | `build`; see [agents.md](/_shared/agents.md) |
 | `next --loop` never dispatches `ship` (`disable-model-invocation: true`) | platform |
-| `docs/sweeps/findings.jsonl` is written only through `scripts/findings.sh` | `tasks-guard.sh` denies other writes |
+| `findings.jsonl`, `goals.jsonl`, `holdout.json` only through their scripts; `dev`/`test-writer` never read `holdout.json` | `tasks-guard.sh` |
 
 ---

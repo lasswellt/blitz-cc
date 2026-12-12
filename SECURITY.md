@@ -44,7 +44,9 @@ A skill's `allowed-tools` lets Claude Code run matching calls without asking whi
 | `acceptEdits` plus allow rules | Edits apply silently; list your test, build and `verify[]` commands in the project's `permissions.allow` (for example `Bash(npm test *)`, `Bash(npm run build *)`). |
 | Interactive | Every edit and command prompts. Fine for a supervised `build`. |
 
-Under `claude -p` nothing can prompt, so an unapproved call is denied: use auto mode or allow rules there.
+Under `claude -p` nothing can prompt, so an unapproved call is denied: use auto mode or allow rules there. `-p` starts in Manual mode unless a mode is set, so pass `--permission-mode auto --permission-prompts none` explicitly; `scripts/loop-run.sh` does.
+
+Never run a loop with `--bare`, `--safe-mode` or `disableAllHooks`: each skips every blitz hook, so the Stop gate, the anti-shortcut guards and the kill switch are all off with no warning. `scripts/loop-run.sh` stops (exit 3) when a tick did not recreate the `.cc-sessions/hooks-alive` sentinel that `session-start.sh` writes.
 
 ## Threat model
 

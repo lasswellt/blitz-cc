@@ -37,6 +37,17 @@ Ruling: blocked circuit-breaker; three attempts failed on the same assertion and
 
 ---
 
+## Structural rules: detail
+
+| Rule | Enforced by |
+|---|---|
+| Fix rounds ≤3 on the same `dev` (sonnet); rounds 4–5 spawn a fresh `dev` on opus only under `--autonomous` or `next --loop` while `BLITZ_FIX_ROUNDS_MAX` (default 5) allows, after `build` re-opens the task past the breaker; round 5 adjudicates to `blocked` with a `Ruling:` | `build` ([agents.reference.md](agents.reference.md) §8) |
+| Parallel builds are opt-in: sequential `dev` per task by default; `--parallel` only when ≥3 open tasks have disjoint `files`, cap 4, worktree isolation, sequential merge behind `git merge-tree` | `build`; see [agents.md](/_shared/agents.md) |
+
+## Finding fingerprints
+
+`check` files each finding at plan scope with `tasks.sh add … --origin check --fingerprint "$(tasks.sh fp <rule> <file> <message>)"`. The fingerprint is the first 12 hex of sha1(`rule|file|message`), the message lowercased with digits, quotes and backticks dropped and whitespace collapsed, so a moved line or a reworded number keeps it. `add` exits 4 and prints the earlier task id when the plan already holds that fingerprint: the fix did not hold. `check` then runs `tasks.sh set <slug> <id> blocked_reason=check-recurring`, and `next` row 1 escalates instead of filing the same work again.
+
 ## Scripts
 
 ### `scripts/tasks.sh`
@@ -145,11 +156,11 @@ Interactive runs never write the file. Never wire a prompt-type Stop hook in the
 | # | Condition | Default prints | `--loop` does |
 |---|---|---|---|
 | 0 | `kill_switch`, or `inbox_pending > 0` after triage, or `sessions_waiting > 0` | the pending items, plus the plan and task rows 2–4 would pick (null under the kill switch) | `LOOP_DEFER` |
-| 1 | a task is `blocked` with reason ∈ {`hard_spec`, `oracle-underivable`, `test-assertion-suspect`}; the loop breaker is open; or all tasks `done` with a fresh `CONDITIONAL` report (`check` filed nothing more to build) | the escalation | notify, then `LOOP_ESCALATE` |
+| 1 | a task is `blocked` with reason ∈ {`hard_spec`, `oracle-underivable`, `test-assertion-suspect`, `check-recurring`}; the loop breaker is open; the plan ran `BLITZ_MAX_CHECK_ROUNDS` (5) check ticks without PASS; or all tasks `done` with a fresh `CONDITIONAL` report, or a fresh `FAIL` report whose `filed:` is `[]` (`check` filed nothing to build) | the escalation | notify, then `LOOP_ESCALATE` |
 | 2 | active plan has an `in_progress` task or an `open` task whose deps are `done` | `/blitz:build <slug>` | dispatch `build <slug>` for `next_task` |
-| 3 | all tasks `done` and the report is missing, stale, or `FAIL` | `/blitz:check --scope plan <slug> --fix` | dispatch `check` |
+| 3 | all tasks `done` and the report is missing, stale, or `FAIL` without a `filed:` key (older check) | `/blitz:check --scope plan <slug> --fix` | dispatch `check` |
 | 4 | `check-report.md` PASS and fresh | `Ready: /blitz:ship --plan <slug>` | set spec `status: done`, dispatch `learn <slug>`, archive the plan, print `Ready: /blitz:ship --plan <slug>` |
-| 5 | nothing open | `LOOP_DONE` | `ScheduleWakeup stop:true` (self-paced only) + `LOOP_DONE` |
+| 5 | nothing open | the goal step, or `LOOP_DONE` | with a `goal_step` (§Goals): run it; else `ScheduleWakeup stop:true` (self-paced only) + `LOOP_DONE` |
 
 Every tick: triage the inbox first (`escalation` older than 24 h → one escalation line; `quarantine` → surface the path, never load it; items older than 7 d fold into one "needs triage" line; `needs_input`/`permission` for a session whose state ∈ {done, failed, stopped} are dismissed), then evaluate rows, then commit with the `Task:` trailer and push. Row 4 archives to `docs/plans/archive/<date>-<slug>/` after `learn` returns.
 
@@ -177,6 +188,28 @@ Row 1 notifies through the first available channel, then prints `LOOP_ESCALATE`:
 
 ---
 
+## Goals
+
+`docs/plans/goals.jsonl` queues work the loop may start a plan for, written only by `scripts/goals.sh` (`tasks-guard.sh` denies other writers). Queue one with `/blitz:next --goal "<text>"` or `bash ${CLAUDE_PLUGIN_ROOT}/scripts/goals.sh add "<text>" [--max-ticks N]`.
+
+```mermaid
+flowchart LR
+  Q[goal pending] -->|row 5: research| R[researched]
+  R -->|row 5: plan --autonomous --review| V{plan-review critic}
+  V -->|LGTM + holdout.json| A[active: rows 2-4 build ⇄ check]
+  V -->|REJECT| E[escalated: row 1]
+  A -->|row 4 PASS: learn, archive| D[done; Ready: ship]
+```
+
+| Status | `next-state.sh` | Tick |
+|---|---|---|
+| `pending` | row 5, `goal_step: research` | `research "<text>"`; record `research_doc` |
+| `researched` | row 5, `goal_step: plan` | `plan <slug> --autonomous --from-research <doc> --review`; the plan is written `paused` and flips `active` only on plan-review LGTM |
+| `active` | rows 2–4 on its plan; row 1 if the plan is `paused`; row 5 `close` once it is archived | build, check, learn as for any plan |
+| `done`, `escalated` | skipped | a human resets `escalated` with `goals.sh set <id> status=pending` (or `researched`) after ruling |
+
+Budget: every tick spent on the goal or its plan runs `goals.sh tick`; at `max_ticks` (default 60) row 1 escalates. Total spend ≤ `max_ticks` × the runner's `--max-budget-usd`. The plan-review critic ([critic.md](../../agents/critic.md) §9) replaces the human who would read a hand-started plan: it rejects `verify[]` checks that cannot fail and writes held-out checks `check` runs before PASS. Ship stays human.
+
 ## Running the loop
 
 | Runtime | Command | Persistence | Min interval | Notes |
@@ -186,13 +219,15 @@ Row 1 notifies through the first available channel, then prints `LOOP_ESCALATE`:
 | Bare `/loop` | `/loop` | reads `.claude/loop.md` (project) or `~/.claude/loop.md` (user), written by `doctor --loop-md` (`/blitz:next --loop`); 25,000-byte cap; edits apply on the next iteration | as above | Same semantics as the two rows above |
 | Desktop scheduled task | Claude Desktop task running `/blitz:next --loop` | survives session restart; needs the machine on | 1 min | Overnight local runs |
 | Routine (cloud) | Routine prompt `/blitz:next --loop` | fresh cloud session per fire, no permission prompts, commits on `claude/` branches | 1 hour | Nightly and weekly; pair with `crossSessionInbound: hold` |
-| Shell loop | `while :; do claude -p "/blitz:next --loop" --permission-mode auto --max-turns 80 --max-budget-usd 8 \| tee -a loop.log \| grep -qE 'LOOP_DONE\|LOOP_ESCALATE' && break; done` | fresh context per tick; keyed on markers | as scheduled | **Preferred for long runs**; set `crossSessionInbound: accept` for `-p` workers |
+| Shell loop | `bash ${CLAUDE_PLUGIN_ROOT}/scripts/loop-run.sh [--max-ticks 50] [--budget 8]`: one `claude -p "/blitz:next --loop" --permission-mode auto --permission-prompts none --max-turns 80 --max-budget-usd 8` per tick | fresh context per tick; keyed on markers; exits 3 when a tick ran without blitz's hooks | as scheduled | **Preferred for long runs**; set `crossSessionInbound: accept` for `-p` workers |
 | Claude Projects | coordinator thread runs `next`; one thread per task on its own branch and PR | machine-independent | event-driven | Plugin loads into threads from `.claude/settings.json` or project settings |
 
 A skill's own `ScheduleWakeup` is per-session and disappears with the process; it is never the keep-alive for unattended work. Durable loops are `/loop` in a dedicated session, a Desktop task, a Routine, or the shell loop.
 
 ### Headless rules
 
+- Never `--bare`, `--safe-mode`, `disableAllHooks` or `bypassPermissions`: the first three skip every plugin hook (Stop gate, guards, kill switch) and `--bare` is slated to become the `-p` default, so pass the flags explicitly and never rely on defaults. `scripts/loop-run.sh` checks the `.cc-sessions/hooks-alive` sentinel `session-start.sh` writes and stops (exit 3) when a tick ran unhooked.
+- `-p` starts in Manual permission mode when nothing sets one: pass `--permission-mode auto --permission-prompts none`, so a call that would prompt is denied instead of hanging and `AskUserQuestion` is removed.
 - No `AskUserQuestion` (`next --loop` declares `disallowed-tools: AskUserQuestion`; `-p` disables it anyway); a question becomes a `blocked_reason` and row 1.
 - No Task tools (`TaskCreate/Update/List`, `TodoWrite`); `tasks.json` is the task list.
 - `-p` workers set `crossSessionInbound: accept`; Routines set `hold`; both carry the messaging auth line on Windows and PID-1 containers ([sessions.md](/_shared/sessions.md), [security.md](/_shared/security.md)).
@@ -219,9 +254,11 @@ jq -nc --argjson row "$ROW" --arg plan "${SLUG:-}" --arg task "${TASK:-}" --argj
   >> .cc-sessions/loop-ticks.jsonl
 ```
 
-`next-state.sh` opens the breaker after `BLITZ_LOOP_NO_PROGRESS_MAX` (3) trailing build/check ticks without progress or `BLITZ_LOOP_SAME_ERROR_MAX` (5) trailing ticks with the same `error` (the thresholds frankbria/ralph-claude-code uses), and reports row 1: notify, `LOOP_ESCALATE`, no dispatch. Rows 0, 1, 4 and 5 never count. After a human rules (fixes the spec, unblocks the task), `printf '{"reset":true}\n' >> .cc-sessions/loop-ticks.jsonl` discards the earlier ticks.
+`next-state.sh` opens the breaker after `BLITZ_LOOP_NO_PROGRESS_MAX` (3) trailing build/check ticks without progress or `BLITZ_LOOP_SAME_ERROR_MAX` (5) trailing ticks with the same `error` (the thresholds frankbria/ralph-claude-code uses), and reports row 1: notify, `LOOP_ESCALATE`, no dispatch. Rows 0, 1, 4 and 5 never count. **Build/check convergence.** Build ticks report progress, so the breaker never stops a build ⇄ check cycle. Four rules do: a FAIL or CONDITIONAL report files its findings as tasks (`check` §File findings at plan scope) and row 2 builds them; `filed: []` on a fresh report goes to row 1; a recurring finding fingerprint blocks its task `check-recurring` (row 1); and `next-state.sh` counts row-3 ticks per plan since the last reset (`check_rounds`), sending the plan to row 1 at `BLITZ_MAX_CHECK_ROUNDS` (default 5) without a PASS.
 
-**Per-tick budgets.** Cap each tick at the runner, where the platform enforces it: `claude -p "/blitz:next --loop" --permission-mode auto --max-turns 80 --max-budget-usd 8` in the shell loop (tune to the plan; a `build` tick with fix rounds is the heaviest). Budget against the weekly limit, not the 5-hour window: parallel waves draw quota linearly with agent count. In a same-session `/loop`, lower the main thread's auto-compact window to 200–300K (`/autocompact 250k`; 5.5 models otherwise compact near 967K) and leave `autoCompactWindow` unset on agents. A scheduled fire re-sends the whole session context each time, so keep ticks thin: Observe, one dispatch, commit, marker.
+After a human rules (fixes the spec, unblocks the task), `printf '{"reset":true}\n' >> .cc-sessions/loop-ticks.jsonl` discards the earlier ticks.
+
+**Per-tick budgets.** Cap each tick at the runner, where the platform enforces it: `claude -p "/blitz:next --loop" --permission-mode auto --permission-prompts none --max-turns 80 --max-budget-usd 8` in the shell loop (`scripts/loop-run.sh --budget <usd> --max-turns <n>`) (tune to the plan; a `build` tick with fix rounds is the heaviest). Budget against the weekly limit, not the 5-hour window: parallel waves draw quota linearly with agent count. In a same-session `/loop`, lower the main thread's auto-compact window to 200–300K (`/autocompact 250k`; 5.5 models otherwise compact near 967K) and leave `autoCompactWindow` unset on agents. A scheduled fire re-sends the whole session context each time, so keep ticks thin: Observe, one dispatch, commit, marker.
 
 ### Fresh session per tick
 

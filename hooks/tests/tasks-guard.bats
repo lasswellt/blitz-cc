@@ -178,3 +178,49 @@ sub_tool_input() {  # sub_tool_input <command>: a Bash payload from a blitz:dev 
   assert_blocks "tasks-guard.sh" "$(fake_tool_input 'git restore docs/sweeps/findings.jsonl')"
   assert_blocks "tasks-guard.sh" "$(fake_tool_input 'rm docs/sweeps/findings.jsonl')"
 }
+
+# ---------------------------------------------------------------------------
+# goals.jsonl (scripts/goals.sh only) and holdout.json (tasks.sh holdout only;
+# hidden from builder subagents).
+# ---------------------------------------------------------------------------
+
+critic_tool_input() {  # a Bash payload from a blitz:critic subagent
+  jq -n --arg cmd "$1" '{tool_name:"Bash",tool_input:{command:$cmd},session_id:"test-session",agent_id:"ag2",agent_type:"blitz:critic"}'
+}
+
+@test "goals.jsonl: blocks Write/Edit and shell writes; allows goals.sh and reads" {
+  assert_blocks "tasks-guard.sh" "$(fake_edit_input "$FAKE_REPO/docs/plans/goals.jsonl" Write)"
+  assert_blocks "tasks-guard.sh" "$(fake_edit_input "docs/plans/goals.jsonl" Edit)"
+  assert_blocks "tasks-guard.sh" "$(fake_tool_input "echo '{}' >> docs/plans/goals.jsonl")"
+  assert_blocks "tasks-guard.sh" "$(fake_tool_input "sed -i 's/pending/done/' docs/plans/goals.jsonl")"
+  assert_blocks "tasks-guard.sh" "$(fake_tool_input "bash scripts/goals.sh list; echo x > docs/plans/goals.jsonl")"
+  assert_allows "tasks-guard.sh" "$(fake_tool_input "bash scripts/goals.sh set G-001 status=done")"
+  assert_allows "tasks-guard.sh" "$(fake_tool_input "jq -c . docs/plans/goals.jsonl")"
+}
+
+@test "holdout.json: blocks every non-script write from any context" {
+  assert_blocks "tasks-guard.sh" "$(fake_edit_input "docs/plans/demo/holdout.json" Write)"
+  assert_blocks "tasks-guard.sh" "$(fake_tool_input "echo '[]' > docs/plans/demo/holdout.json")"
+  assert_blocks "tasks-guard.sh" "$(fake_tool_input "rm docs/plans/demo/holdout.json")"
+  assert_allows "tasks-guard.sh" "$(fake_tool_input "cat docs/plans/demo/holdout.json")"
+}
+
+@test "holdout.json: a dev or test-writer subagent may not read it; the critic and main thread may" {
+  assert_blocks "tasks-guard.sh" "$(sub_edit_input "$FAKE_REPO/docs/plans/demo/holdout.json" Read)"
+  assert_blocks "tasks-guard.sh" "$(sub_tool_input "cat docs/plans/demo/holdout.json")"
+  assert_blocks "tasks-guard.sh" "$(jq -n '{tool_name:"Read",tool_input:{file_path:"docs/plans/demo/holdout.json"},session_id:"t",agent_type:"blitz:test-writer"}')"
+  assert_allows "tasks-guard.sh" "$(critic_tool_input "cat docs/plans/demo/holdout.json")"
+  assert_allows "tasks-guard.sh" "$(fake_edit_input "docs/plans/demo/holdout.json" Read)"
+}
+
+@test "Read never trips the write guards (tasks.json, progress.md, findings.jsonl)" {
+  assert_allows "tasks-guard.sh" "$(fake_edit_input "docs/plans/demo/tasks.json" Read)"
+  assert_allows "tasks-guard.sh" "$(sub_edit_input "docs/plans/demo/progress.md" Read)"
+  assert_allows "tasks-guard.sh" "$(fake_edit_input "docs/sweeps/findings.jsonl" Read)"
+}
+
+@test "holdout: a builder subagent may not run tasks.sh holdout; the main thread may" {
+  assert_blocks "tasks-guard.sh" "$(sub_tool_input "bash scripts/tasks.sh holdout demo --run")"
+  assert_allows "tasks-guard.sh" "$(fake_tool_input "bash scripts/tasks.sh holdout demo --run")"
+  assert_allows "tasks-guard.sh" "$(sub_tool_input "bash scripts/tasks.sh verify demo T-001")"
+}
