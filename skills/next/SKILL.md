@@ -5,7 +5,7 @@ argument-hint: "[--loop] [--plan <slug>] [--goal \"<text>\"]"
 allowed-tools: Read, Glob, Grep, Skill(blitz:build), Skill(blitz:check), Skill(blitz:learn), Skill(blitz:research), Skill(blitz:plan), ScheduleWakeup, ListAgents, SendMessage, Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/next-state.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/goals.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/test-selector.sh *), Bash(git status *), Bash(git rev-parse *), Edit(docs/plans/**), Edit(docs/solutions/**), Edit(.cc-sessions/**)
 disallowed-tools: AskUserQuestion
 model: inherit
-compatibility: ">=2.1.296"
+compatibility: ">=2.1.304"
 ---
 > **Session:** this skill inherits the session model. Recommended: opus, effort low. Set once (`claude --model opus --effort low` or `/model`, `/effort`); switching mid-session resets the prompt cache. Current effort: `${CLAUDE_EFFORT}`.
 
@@ -165,15 +165,15 @@ Print a concise tick report; per-row examples in [references/main.md](references
 
 ### Markers
 
-The tick's last line is one of these; outer wrappers key on it and `stop-gate.sh` stands down on it:
+The tick's last line is one of these (under `loop-run.sh` also the structured `marker`; none = `TICK`); `stop-gate.sh` stands down on it:
 
 | Marker | Meaning | Wrapper action |
 |---|---|---|
 | `LOOP_DONE` | row 5: nothing open | MAY halt |
-| `LOOP_ESCALATE` | row 1: a human must rule | SHOULD halt (re-firing only re-prints the escalation) |
+| `LOOP_ESCALATE` | row 1: a human must rule | SHOULD halt (re-firing re-prints it) |
 | `LOOP_DEFER` | row 0: inbox, kill switch, or live-session conflict (§3.3) | keep ticking; the next tick may find it resolved |
 | `HEARTBEAT_OK` | inbox clean, nobody `waitingFor` (Phase 0.5); printed beside whichever marker applies | "nothing needs a human" |
-| (none) | a skill was dispatched (rows 2–4) | re-tick and re-evaluate |
+| (none) | a skill was dispatched (rows 2–4) | re-tick |
 
 ### Escalation notification order (row 1)
 

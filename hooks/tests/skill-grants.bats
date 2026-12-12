@@ -14,7 +14,7 @@ setup() {
 teardown() { rm -rf "$FIX"; }
 
 grants() {
-  printf -- '---\nname: demo\ndescription: Does demo work when asked.\nmodel: inherit\ncompatibility: ">=2.1.296"\nallowed-tools: %s\n---\nbody\n' "$1" > "$FIX/skills/demo/SKILL.md"
+  printf -- '---\nname: demo\ndescription: Does demo work when asked.\nmodel: inherit\ncompatibility: ">=2.1.304"\nallowed-tools: %s\n---\nbody\n' "$1" > "$FIX/skills/demo/SKILL.md"
 }
 
 @test "the shipped skills pass the grant rule" {

@@ -4,7 +4,7 @@ description: "Runs a 5-pillar recall audit (architecture, performance, security,
 argument-hint: "[scope] [--pillar architecture|performance|security|maintainability|robustness|design] [--min-confidence low|high] [--dual] [--plan]"
 allowed-tools: Read, Glob, Grep, ToolSearch, Agent, Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/findings.sh *), Bash(git status *), Bash(git diff *), Bash(git --no-pager diff *), Bash(git log *), Bash(git --no-pager log *), Edit(docs/plans/**), Edit(docs/audits/**), Edit(.cc-sessions/**)
 model: inherit
-compatibility: ">=2.1.296"
+compatibility: ">=2.1.304"
 ---
 > **Session:** this skill inherits the session model. Recommended: opus, effort high. Set once (`claude --model opus --effort high` or `/model`, `/effort`); switching mid-session resets the prompt cache. Current effort: `${CLAUDE_EFFORT}`.
 

@@ -6,7 +6,7 @@ allowed-tools: Read, Glob, Grep, Skill(blitz:check), Skill(blitz:learn), Bash(ba
 model: opus
 effort: medium
 disable-model-invocation: true
-compatibility: ">=2.1.296"
+compatibility: ">=2.1.304"
 ---
 > **Session:** slash-only skill; it pins `model: opus`, `effort: medium` because a release is rare and the cache reset is acceptable. Current effort: `${CLAUDE_EFFORT}`.
 

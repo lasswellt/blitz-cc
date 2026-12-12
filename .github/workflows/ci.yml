@@ -81,7 +81,7 @@ jobs:
         # `claude plugin validate` / `claude plugin test` run locally; no API key needed.
         # --strict turns manifest warnings (unknown fields, missing version/author) into failures.
         run: |
-          npm install -g @anthropic-ai/claude-code@2.1.296
+          npm install -g @anthropic-ai/claude-code@2.1.304
           claude --version
           claude plugin validate --strict .
           claude plugin validate mods/blitz-guard
@@ -116,7 +116,7 @@ jobs:
       - name: Install Claude Code + sandbox backend
         if: env.HAS_ANTHROPIC_KEY == 'true'
         run: |
-          npm install -g @anthropic-ai/claude-code@2.1.296
+          npm install -g @anthropic-ai/claude-code@2.1.304
           sudo apt-get update && sudo apt-get install -y bubblewrap socat   # Bash grants need the OS sandbox
           claude --version
 

@@ -3,7 +3,7 @@ name: browse
 description: "Tests and crawls a running app through Playwright MCP: visits pages, captures console errors, failed requests and screenshots, classifies Critical/Error/Warning, optionally fixes sources; loop-safe, one page per tick. Use for 'test pages', 'smoke test', 'crawl site', 'click through the app'."
 allowed-tools: Read, Glob, Grep, ToolSearch, Bash(git status *), Bash(git --no-pager log *), Edit(docs/crawls/**), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/findings.sh *)
 model: inherit
-compatibility: ">=2.1.296"
+compatibility: ">=2.1.304"
 argument-hint: "[full|smoke|page <path>|fix|--loop] [target]"
 ---
 

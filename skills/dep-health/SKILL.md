@@ -3,7 +3,7 @@ name: dep-health
 description: "Audits npm dependencies for known vulnerabilities, outdated versions and license compliance. Modes: audit (read-only scan), upgrade (interactive bumps), report (full markdown report). Use for 'check deps', 'audit dependencies', 'security vulnerabilities', 'outdated packages', 'license check', weekly sweeps."
 allowed-tools: Read, Glob, Grep, WebFetch(domain:registry.npmjs.org), WebFetch(domain:github.com), WebFetch(domain:raw.githubusercontent.com), WebFetch(domain:api.osv.dev), WebFetch(domain:pypi.org), WebFetch(domain:nodejs.org), Bash(git status *), Bash(git diff *), Bash(git --no-pager diff *), Bash(git log *), Bash(git --no-pager log *), Edit(.cc-sessions/**)
 model: inherit
-compatibility: ">=2.1.296"
+compatibility: ">=2.1.304"
 argument-hint: "<audit|upgrade|report>"
 ---
 

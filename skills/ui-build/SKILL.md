@@ -4,7 +4,7 @@ description: "Use when the user says 'build a page', 'create UI', 'add a form', 
 argument-hint: "<feature description>"
 allowed-tools: Read, Glob, Grep, ToolSearch, Skill(blitz:check), AskUserQuestion, Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh *), Bash(git diff *), Bash(git --no-pager diff *)
 model: inherit
-compatibility: ">=2.1.296"
+compatibility: ">=2.1.304"
 paths:
   - "**/*.vue"
   - "**/*.nuxt.{ts,js}"

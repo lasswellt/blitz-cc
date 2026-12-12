@@ -4,7 +4,7 @@ description: "Migrates frameworks, libraries and tooling one major version at a 
 allowed-tools: Read, Glob, Grep, ToolSearch, Agent, WebFetch(domain:registry.npmjs.org), WebFetch(domain:github.com), WebFetch(domain:raw.githubusercontent.com), WebFetch(domain:api.osv.dev), WebFetch(domain:pypi.org), WebFetch(domain:nodejs.org), Bash(git status *), Bash(git diff *), Bash(git --no-pager diff *), Bash(git log *), Bash(git --no-pager log *), Edit(docs/migrations/**), Edit(.cc-sessions/**)
 model: opus
 effort: high
-compatibility: ">=2.1.296"
+compatibility: ">=2.1.304"
 argument-hint: "<target: e.g. 'vue 3.5', 'vitest', 'eslint 9', 'pinia 3'> [--resume]"
 disable-model-invocation: true
 ---

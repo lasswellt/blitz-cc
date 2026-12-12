@@ -4,7 +4,7 @@ description: "Captures what a plan taught into docs/solutions/<slug>.md from pro
 argument-hint: "[<slug>] [--from-diff]"
 allowed-tools: Read, Glob, Grep, Edit(docs/solutions/**), Bash(git --no-pager log *), Bash(git --no-pager diff *)
 model: inherit
-compatibility: ">=2.1.296"
+compatibility: ">=2.1.304"
 ---
 > **Session:** this skill inherits the session model. Recommended: sonnet, effort low; it reads ledgers and writes one markdown file. Current effort: `${CLAUDE_EFFORT}`.
 

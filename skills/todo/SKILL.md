@@ -3,7 +3,7 @@ name: todo
 description: "Use when the user says 'todo: X', 'remember to X', 'add a todo', 'what's on my todo list', or when Claude surfaces a follow-up that should not become a stale TODO comment. Tracks ideas, follow-ups, and tech debt in docs/plans/BACKLOG.md (markdown checklist). Modes: add, list, check, resolve."
 allowed-tools: Read, Glob, Grep, Edit(docs/plans/BACKLOG.md), Write(docs/plans/BACKLOG.md), Bash(date *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/findings.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/drift-scan.sh *)
 model: inherit
-compatibility: ">=2.1.296"
+compatibility: ">=2.1.304"
 argument-hint: "<add <text> [#tag] | list [#tag] | check | resolve <n|substring>>"
 ---
 

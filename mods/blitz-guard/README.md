@@ -16,7 +16,7 @@ Optional [Claude Mod](https://code.claude.com/docs/en/plugins/mods/overview) for
 /plugin install blitz-guard@blitz
 ```
 
-Requires Claude Code 2.1.287 or later (mods); blitz itself requires 2.1.296.
+Requires Claude Code 2.1.287 or later (mods); blitz itself requires 2.1.304.
 
 ## What it is not
 

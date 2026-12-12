@@ -4,7 +4,7 @@ description: "Checks the plugin install and the project's setup, fixes drift, an
 argument-hint: "[--fix] [--migrate] [--loop-md] [--review-md] [--ci] [--verify-recipe]"
 allowed-tools: Read, Glob, Grep, Edit(.claude/settings.json), Edit(.gitignore), Edit(.worktreeinclude), Edit(.claude/loop.md), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/validate-plugin-structure.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/toolchain.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/next-state.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/gen-catalog.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/gen-review-md.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/design/preflight.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/startup-validate.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/skill-frontmatter-validate.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/agent-frontmatter-validate.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/markdown-link-validate.sh *)
 model: inherit
-compatibility: ">=2.1.296"
+compatibility: ">=2.1.304"
 ---
 > **Session:** this skill inherits the session model. Recommended: opus, effort low. Set once (`claude --model opus --effort low` or `/model`, `/effort`); switching mid-session resets the prompt cache. Current effort: `${CLAUDE_EFFORT}`.
 

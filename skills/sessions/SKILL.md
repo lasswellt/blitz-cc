@@ -5,7 +5,7 @@ argument-hint: "[list|attention|dashboard|prune|worktrees] [--html] [--apply] [-
 allowed-tools: Read, Glob, Grep, ListAgents, Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/sessions-dashboard.sh *)
 disallowed-tools: Write, Edit, NotebookEdit
 model: inherit
-compatibility: ">=2.1.296"
+compatibility: ">=2.1.304"
 ---
 
 # Sessions

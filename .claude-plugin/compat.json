@@ -1,6 +1,6 @@
 {
   "$comment": "AUTHORITATIVE Claude Code version floors. scripts/check-version-sync.sh asserts every '2.1.NNN' citation in the files listed under 'cited_in' is either cc_min or one of the feature floors. Every SKILL.md 'compatibility:' pins cc_min as well.",
-  "cc_min": "2.1.296",
+  "cc_min": "2.1.304",
   "features": {
     "agent_view": "2.1.139",
     "agent_view_json": "2.1.141",
@@ -42,7 +42,10 @@
     "prompt_audit": "2.1.283",
     "hook_on_failure_block": "2.1.295",
     "stop_hook_block_cap_8": "2.1.296",
-    "claude_mods": "2.1.287"
+    "claude_mods": "2.1.287",
+    "print_manual_default": "2.1.302",
+    "subagent_resume_fix": "2.1.304",
+    "print_json_schema": "2.1.304"
   },
   "cited_in": [
     "README.md",

@@ -4,7 +4,7 @@ description: "Sets a project up for blitz: scaffolds a new Vue/Nuxt/Firebase app
 argument-hint: "[--greenfield <name>|--map] [--package <name>]"
 allowed-tools: Read, Glob, Grep, ToolSearch, Agent, Edit(CLAUDE.md), Edit(AGENTS.md), Edit(CODEBASE-MAP.md), Edit(docs/**), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh *)
 model: inherit
-compatibility: ">=2.1.296"
+compatibility: ">=2.1.304"
 ---
 > **Session:** this skill inherits the session model. Recommended: opus, effort medium. Set once (`claude --model opus --effort medium` or `/model`, `/effort`); switching mid-session resets the prompt cache. Current effort: `${CLAUDE_EFFORT}`.
 
