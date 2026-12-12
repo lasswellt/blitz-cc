@@ -273,6 +273,31 @@ GOALS() { bash "$HOOKS_DIR/../../scripts/goals.sh" "$@"; }
   ns; [ "$(printf '%s' "$output" | jq -r .goal_step)" = "null" ]; [ "$(printf '%s' "$output" | jq -r .row)" = "5" ]
 }
 
+@test "goal: fast path skips research and plans; a refused fast path names why" {
+  git init -q . && git config user.email t@t && git config user.name t
+  mkdir -p src; echo x > src/widget.ts
+  GOALS add "Round half up in src/widget.ts" --fast --accept "widget rounds 2.5 to 3" >/dev/null
+  ns; [ "$(printf '%s' "$output" | jq -r .row)" = "5" ]; [ "$(printf '%s' "$output" | jq -r .goal_step)" = "plan" ]
+  [ "$(printf '%s' "$output" | jq -r .goal.fast_path)" = "true" ]
+  printf '%s' "$output" | jq -r .reason | grep -q "fast path (1 acceptance, files src/widget.ts, tasks.sh risk fast): skip research"
+  rm src/widget.ts
+  ns; [ "$(printf '%s' "$output" | jq -r .goal_step)" = "research" ]
+  [ "$(printf '%s' "$output" | jq -r .goal.fast_path)" = "false" ]
+  printf '%s' "$output" | jq -r .reason | grep -q "fast path refused: src/widget.ts no longer exists"
+}
+
+@test "goal: a deep risk never takes the fast path; an unflagged goal researches with no refusal note" {
+  git init -q . && git config user.email t@t && git config user.name t
+  mkdir -p src; echo x > src/widget.ts
+  GOALS add "Round half up in src/widget.ts" --fast --accept "widget rounds" >/dev/null
+  jq -c '.risk = "deep"' "$BLITZ_PLANS_DIR/goals.jsonl" > "$BLITZ_PLANS_DIR/g.t" && mv "$BLITZ_PLANS_DIR/g.t" "$BLITZ_PLANS_DIR/goals.jsonl"
+  ns; [ "$(printf '%s' "$output" | jq -r .goal_step)" = "research" ]
+  printf '%s' "$output" | jq -r .reason | grep -q "fast path refused: intake risk is deep"
+  GOALS set G-001 status=done >/dev/null; GOALS add "Plain goal" >/dev/null
+  ns; [ "$(printf '%s' "$output" | jq -r .reason)" = "goal G-002 pending: research it" ]
+  [ "$(printf '%s' "$output" | jq -r .goal.fast_path)" = "false" ]
+}
+
 @test "risk reports the active plan's spec.md risk, null when absent or invalid" {
   spec demo active
   bash "$TASKS" add demo --id T-001 --title "a" --verify-cmd "true" >/dev/null

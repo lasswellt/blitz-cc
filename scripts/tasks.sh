@@ -39,9 +39,11 @@
 #                                               numbers do not change it)
 #   tasks.sh next   <plan>                      prints the first in_progress task, else the first open task
 #                                               whose depends_on are all done
-#   tasks.sh risk   <plan> | --diff <base>      prints {risk: fast|standard|deep, signals{files, tasks,
+#   tasks.sh risk   <plan> | --diff <base> | --paths <path>...
+#                                               prints {risk: fast|standard|deep, signals{files, tasks,
 #                                               risky[], max_fanin, fanin_file}} from the plan's files[]
-#                                               (or the paths changed since <base>); loop.reference.md §Risk
+#                                               (or the paths changed since <base>, or the repo-relative
+#                                               paths given, as goals.sh fastpath does); loop.reference.md §Risk
 #   tasks.sh fanout <plan> [--parallel]         prints {fanout: waves|sequential, risk, risk_source:
 #                                               spec|computed, override, reason}: waves only on a deep
 #                                               plan or with --parallel (override true when the flag
@@ -563,6 +565,15 @@ cmd_risk() {
     [ -n "${2:-}" ] || die "risk --diff needs <base>"
     files=$( { git -C "$root" diff --name-only "$2"...HEAD 2>/dev/null || git -C "$root" diff --name-only "$2" 2>/dev/null || true
                git -C "$root" diff --name-only 2>/dev/null || true; } | sort -u | sed '/^$/d')
+    tasks=0
+  elif [ "${1:-}" = "--paths" ]; then
+    shift; [ $# -gt 0 ] || die "risk --paths needs at least one path"
+    local q
+    for q in "$@"; do
+      printf '%s' "$q" | grep -Eq '^[A-Za-z0-9_][A-Za-z0-9._/-]*$' || die "risk --paths: '$q' is not a repo-relative path"
+      case "/$q/" in */../*) die "risk --paths: '$q' leaves the repo";; esac
+    done
+    files=$(printf '%s\n' "$@" | sort -u)
     tasks=0
   else
     local f; f=$(plan_file "$1"); require_file "$f"

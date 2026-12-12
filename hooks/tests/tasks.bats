@@ -653,6 +653,19 @@ risk_repo() { git init -q . && git config user.email t@t && git config user.name
   [ "$(printf '%s' "$output" | jq -r .signals.tasks)" = "0" ]
 }
 
+@test "risk --paths classifies the paths given and refuses unsafe ones" {
+  risk_repo; mkdir -p src/auth; echo x > src/widget.ts; echo x > src/auth/login.ts
+  run bash "$TASKS" risk --paths src/widget.ts
+  [ "$status" -eq 0 ]; [ "$(printf '%s' "$output" | jq -r .risk)" = "fast" ]
+  [ "$(printf '%s' "$output" | jq -r .signals.files)" = "1" ]
+  run bash "$TASKS" risk --paths src/widget.ts src/auth/login.ts
+  [ "$(printf '%s' "$output" | jq -r .risk)" = "deep" ]
+  run bash "$TASKS" risk --paths; [ "$status" -eq 2 ]
+  run bash "$TASKS" risk --paths ../outside.ts; [ "$status" -eq 2 ]
+  run bash "$TASKS" risk --paths /etc/passwd; [ "$status" -eq 2 ]
+  run bash "$TASKS" risk --paths ':!src'; [ "$status" -eq 2 ]
+}
+
 # --- fanout (waves only on the deep path) ------------------------------------
 
 fanout_plan() {  # fanout_plan <risk|-> : a one-task plan, spec.md risk set unless "-"

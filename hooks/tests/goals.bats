@@ -126,3 +126,63 @@ teardown() { teardown_fake_repo; }
   run bash "$G" intake G-001 --accept "legacy goal works"; [ "$status" -eq 0 ]
   [ "$(jq -r 'select(.id=="G-001") | .acceptance[0]' "$GF")" = "legacy goal works" ]
 }
+
+# --- fast path (research skipped when discovery answers the goal) ---
+fast_repo() { git init -q . && git config user.email t@t && git config user.name t; mkdir -p src/auth; echo x > src/widget.ts; echo x > src/auth/login.ts; }
+
+@test "add --fast records the named files and fastpath holds" {
+  fast_repo
+  run bash "$G" add "Round half up in \`src/widget.ts\`." --fast --accept "widget rounds 2.5 to 3"
+  [ "$status" -eq 0 ]; [ "$output" = "G-001" ]
+  [ "$(jq -r .fast "$GF")" = "true" ]; [ "$(jq -c .fast_paths "$GF")" = '["src/widget.ts"]' ]
+  run bash "$G" fastpath G-001; [ "$status" -eq 0 ]
+  [ "$(printf '%s' "$output" | jq -r .fast_path)" = "true" ]
+  printf '%s' "$output" | jq -r .reason | grep -q "files src/widget.ts, tasks.sh risk fast"
+  run bash "$G" show G-001; [[ "$output" == *"fast: src/widget.ts"* ]]
+  run bash "$G" fastpath G-009; [ "$status" -eq 3 ]
+}
+
+@test "--fast is refused, with nothing written, unless every fast-path condition holds" {
+  fast_repo; mkdir -p "$BLITZ_PLANS_DIR"; : > "$GF"
+  run bash "$G" add "Fix src/widget.ts" --fast; [ "$status" -eq 2 ]; [[ "$output" == *"no acceptance criterion"* ]]
+  run bash "$G" add "Fix the widget" --fast --accept "a"; [ "$status" -eq 2 ]; [[ "$output" == *"names no existing file"* ]]
+  run bash "$G" add "Fix src/auth/login.ts" --fast --accept "a"; [ "$status" -eq 2 ]; [[ "$output" == *"risk on the named files is deep"* ]]
+  run bash "$G" add "Fix src/widget.ts" --fast --accept "a" --risk standard; [ "$status" -eq 2 ]; [[ "$output" == *"intake risk is standard"* ]]
+  run bash "$G" add "Fix src/widget.ts" --fast --accept "a" --risk deep; [ "$status" -eq 2 ]
+  for f in a b c d; do echo x > "src/$f.txt"; done
+  run bash "$G" add "Touch src/a.txt src/b.txt src/c.txt src/d.txt" --fast --accept "a"; [ "$status" -eq 2 ]; [[ "$output" == *"names 4 files"* ]]
+  [ ! -s "$GF" ]
+  bash "$G" add "Fix src/widget.ts" >/dev/null
+  bash "$G" set G-001 research_doc=docs/research/x.md status=researched >/dev/null
+  run bash "$G" intake G-001 --fast --accept "a"; [ "$status" -eq 2 ]; [[ "$output" == *"not pending"* ]]
+  [ "$(jq -r '.fast // "unset"' "$GF")" = "unset" ]
+}
+
+@test "intake --fast on a queued goal; --no-fast and a standard or deep risk clear the flag" {
+  fast_repo
+  bash "$G" add "Fix src/widget.ts" >/dev/null
+  run bash "$G" intake G-001 --fast --accept "widget works"; [ "$status" -eq 0 ]; [[ "$output" == *"fast path"* ]]
+  bash "$G" intake G-001 --no-fast >/dev/null
+  [ "$(jq -r .fast "$GF")" = "false" ]
+  run bash "$G" fastpath G-001; [ "$(printf '%s' "$output" | jq -r .reason)" = "not flagged --fast" ]
+  bash "$G" intake G-001 --fast >/dev/null
+  bash "$G" intake G-001 --risk deep >/dev/null
+  [ "$(jq -r .fast "$GF")" = "false" ]; [ "$(jq -r .risk "$GF")" = "deep" ]
+  run bash "$G" fastpath G-001; [ "$(printf '%s' "$output" | jq -r .fast_path)" = "false" ]
+}
+
+@test "fastpath re-checks at read time: a vanished file or new importers send the goal to research" {
+  fast_repo
+  bash "$G" add "Fix src/widget.ts" --fast --accept "widget works" >/dev/null
+  for i in 1 2 3; do echo "import './widget'" > "src/u$i.ts"; done
+  git add -A && git commit -qm importers
+  run bash "$G" fastpath G-001
+  [ "$(printf '%s' "$output" | jq -r .fast_path)" = "false" ]
+  printf '%s' "$output" | jq -r .reason | grep -q "risk on the named files is standard"
+  rm src/u1.ts src/u2.ts src/u3.ts; git add -A && git commit -qm drop
+  run bash "$G" fastpath G-001; [ "$(printf '%s' "$output" | jq -r .fast_path)" = "true" ]
+  rm src/widget.ts
+  run bash "$G" fastpath G-001; [ "$(printf '%s' "$output" | jq -r .reason)" = "src/widget.ts no longer exists" ]
+  jq -c '.fast_paths = ["../etc/passwd"]' "$GF" > "$GF.t" && mv "$GF.t" "$GF"
+  run bash "$G" fastpath G-001; [ "$(printf '%s' "$output" | jq -r .reason)" = "fast_paths holds an unsafe path" ]
+}

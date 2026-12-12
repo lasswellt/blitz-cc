@@ -102,14 +102,14 @@ Observe → Decide happened in Phases 0–1; this is Act + Report. Every step is
 
 With `BLITZ_AUTONOMOUS=1` the child skills skip their own task-boundary stops; the remaining safety overrides (always logged) are rollback of tracked plan files and deleting user files outside the task's `files`. Permission prompts are the platform's, not blitz's: an unattended loop needs auto mode or allow rules ([SECURITY.md](../../SECURITY.md) §Running unattended).
 
-The variable does not cover a platform Workflow per-run confirmation either, so force the portable dispatch path for every child skill this loop dispatches (an unattended loop must not stall on a platform Workflow per-run confirmation):
+The variable does not cover a platform Workflow per-run confirmation either, so force the portable dispatch path for every child skill this loop dispatches (an unattended loop must not stall on that prompt):
 
 ```bash
 export BLITZ_DISPATCH=agent   # loop-safe: child fan-out skills take the Agent() path (no Workflow confirm prompt)
 export BLITZ_AUTONOMOUS=1     # build/check run to completion without task-boundary stops; build arms its own gate
 ```
 
-Loop-only: interactive `/blitz:next` leaves `BLITZ_DISPATCH` at its default (`auto`). Consistent with [agents.md](/_shared/agents.md)'s dispatch gate: `auto` / `workflow` / `agent`.
+Loop-only: interactive `/blitz:next` leaves `BLITZ_DISPATCH` at its default (`auto`). See [agents.md](/_shared/agents.md)'s dispatch gate: `auto` / `workflow` / `agent`.
 
 ### 3.2 Arm the Stop gate for this tick
 
@@ -131,9 +131,9 @@ Map the row to one Skill invocation (Phase 1 table). Row 4 runs entirely here: f
 
 `learn` runs before the move. Never dispatch `ship` or `audit`, and `plan`/`research` only as a queued goal's step (below). **Do NOT dispatch `/blitz:next --loop` from here**: that recurses.
 
-**Row 5 goal steps** (`goal_step`): `research` → `Skill(blitz:research)`; `plan` → `Skill(blitz:plan <slug> --autonomous --from-research <doc> --goal <id> --review)`; `close` → mark the goal done. Record each with `goals.sh set`, and `goals.sh tick <id>` on every tick spent on the goal or its plan: [references/main.md](references/main.md) §Goal steps.
+**Row 5 goal steps** (`goal_step`): `research` → `Skill(blitz:research)`; `plan` → `Skill(blitz:plan <slug> --autonomous --from-research <doc> --goal <id> --review)`, without `--from-research` if `goal.fast_path`; `close` → goal done. `goals.sh set` records each; `goals.sh tick <id>` runs on every tick spent on the goal or its plan: [references/main.md](references/main.md) §Goal steps.
 
-Rows 0, 1, and 5 without a `goal_step` dispatch nothing. Row 1 notifies first (Phase 4 order), appends a `Ruling:` line to `progress.md` naming the task and reason, then prints its marker. Row 5 calls `ScheduleWakeup stop:true` only in self-paced mode (§3.7) and prints `LOOP_DONE`.
+Rows 0, 1, and 5 without a `goal_step` dispatch nothing. Row 1 notifies first (Phase 4 order), appends a `Ruling:` line naming the task and reason to `progress.md`, then prints its marker. Row 5 calls `ScheduleWakeup stop:true` only in self-paced mode (§3.7) and prints `LOOP_DONE`.
 
 ### 3.6 Commit + push the tick
 

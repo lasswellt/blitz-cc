@@ -224,11 +224,12 @@ Row 1 notifies through the first available channel, then prints `LOOP_ESCALATE`:
 
 ## Goals
 
-`docs/plans/goals.jsonl` queues work the loop may start a plan for, written only by `scripts/goals.sh` (`tasks-guard.sh` denies other writers). Queue one with `/blitz:next --goal "<text>"` or `bash ${CLAUDE_PLUGIN_ROOT}/scripts/goals.sh add "<text>" [--max-ticks N]`.
+`docs/plans/goals.jsonl` queues work the loop may start a plan for, written only by `scripts/goals.sh` (`tasks-guard.sh` denies other writers). Queue one with `/blitz:next --goal "<text>"` or `bash ${CLAUDE_PLUGIN_ROOT}/scripts/goals.sh add "<text>" [--max-ticks N] [intake flags]`.
 
 ```mermaid
 flowchart LR
   Q[goal pending] -->|row 5: research| R[researched]
+  Q -->|row 5 fast path: plan --autonomous --review| V
   R -->|row 5: plan --autonomous --review| V{plan-review critic}
   V -->|LGTM + holdout.json| A[active: rows 2-4 build ⇄ check]
   V -->|REJECT: fix + re-review, ≤2 rounds| V
@@ -239,6 +240,7 @@ flowchart LR
 | Status | `next-state.sh` | Tick |
 |---|---|---|
 | `pending` | row 5, `goal_step: research` | `research "<text>" --goal <id>`, which records the intake; then record `research_doc` |
+| `pending`, fast path | row 5, `goal_step: plan`, `goal.fast_path: true` | `plan <slug> --autonomous --goal <id> --review`, no research doc (§Fast path); then as for `researched` |
 | `researched` | row 5, `goal_step: plan` | `plan <slug> --autonomous --from-research <doc> --goal <id> --review`; the plan is written `paused` and flips `active` only on plan-review LGTM; a REJECT is fixed and re-reviewed up to 2 times before it escalates |
 | `active` | rows 2–4 on its plan; row 1 if the plan is `paused`; row 5 `close` once it is archived | build, check, learn as for any plan |
 | `done`, `escalated` | skipped | a human resets `escalated` with `goals.sh set <id> status=pending` (or `researched`) after ruling |
@@ -256,6 +258,20 @@ Budget: every tick spent on the goal or its plan runs `goals.sh tick`; at `max_t
 | `assumptions[]` | ≤20 lines, same limits | copied into `spec.md` §Assumptions |
 
 A field named in `intake` replaces the stored one; the others stay. A `done` goal refuses intake. A goal without these fields (queued but not researched yet, or written before they existed) reads as `risk` null and empty lists, and its plan derives Outcomes from the research doc alone. `plan` writes `goal: <id>` into `spec.md`, and the plan-review critic rejects a missed criterion or a lowered risk (`pr-09`).
+
+### Fast path
+
+Research is skipped only when discovery already answers the goal. `goals.sh fastpath <id>` is the one definition; `next-state.sh` calls it for a pending goal, and `goals.sh intake --fast` refuses the flag, writing nothing, unless it holds. All must hold:
+
+| Condition | Why |
+|---|---|
+| the goal is flagged: `goals.sh add "<text>" --fast --accept "<criterion>"…` or `intake <id> --fast` | a human or intake opts in; nothing infers it |
+| `status` is `pending` and `risk` is null or `fast` | a `standard` or `deep` risk always researches; `intake --risk standard\|deep` clears the flag |
+| at least one `acceptance[]` item | the plan's Outcomes come from the intake, with no research doc to derive them from |
+| the goal text names 1–3 files that exist (`fast_paths`, recorded at `--fast`) | the work is concrete enough to locate |
+| `tasks.sh risk --paths <fast_paths>` is `fast`: nothing risky, fan-in <3 | the same classifier as §Risk paths |
+
+`fastpath` re-checks every condition at each tick, so a named file that gained importers or vanished sends the goal back to research, and the row-5 reason says why (`fast path refused: …`). On the fast path, `plan` still runs its own discovery (Phase 0 classification, prior knowledge, its Phase 2 research when it classifies the goal architectural), writes `risk:` from `tasks.sh risk`, and the plan-review critic still gates it. The goal goes `pending → active` with `research_doc` null. Research: [2026-12-12_autonomous-sdlc-redesign.md](../../docs/research/2026-12-12_autonomous-sdlc-redesign.md) §3.
 
 ## Running the loop
 

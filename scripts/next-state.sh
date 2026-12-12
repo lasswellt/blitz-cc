@@ -14,7 +14,7 @@
 #     "inbox_pending": N, "sessions_waiting": N, "kill_switch": bool,
 #     "loop_breaker": {open, reason, no_progress, same_error},
 #     "check_rounds": N,           // row-3 ticks for active_plan since the last reset
-#     "goal": {id,text,status,slug,research_doc,ticks,max_ticks} | null,   // first open goal
+#     "goal": {id,text,status,slug,research_doc,ticks,max_ticks,fast_path,fast_reason} | null,  // first open goal
 #     "goal_step": "research" | "plan" | "close" | null,                    // row 5 only
 #     "risk": "fast" | "standard" | "deep" | null   // active_plan's spec.md `risk:` (tasks.sh risk)
 #   }
@@ -23,6 +23,9 @@
 # researched or active. Row 5 dispatches its next step instead of LOOP_DONE: pending →
 # research, researched → plan --autonomous --review, active whose plan is archived or done →
 # close. Row 1 when the goal spent max_ticks, or its plan is paused (plan-review REJECT).
+# Fast path: a pending goal for which `goals.sh fastpath` holds (flagged --fast, risk null or
+# fast, acceptance recorded, 1-3 named files that exist, `tasks.sh risk --paths` fast) gets
+# goal_step plan with no research doc; goal.fast_path is true. A deep risk never takes it.
 #
 # Row 1 also fires for a fresh CONDITIONAL check report with every task done (needs a human ruling),
 # for a fresh FAIL whose report filed nothing (`filed: []` in its frontmatter: no task can fix it),
@@ -119,6 +122,17 @@ if [ -f "$PLANS_DIR/goals.jsonl" ]; then
                 | {id, text: ((.text // "") | .[0:500]), status, slug, research_doc, ticks: (.ticks // 0), max_ticks: (.max_ticks // 60)}' \
          "$PLANS_DIR/goals.jsonl" 2>/dev/null | head -1)
   [ -n "$goal" ] || goal='null'
+  fast='{"fast_path":false,"reason":null}'
+  gid=$(printf '%s' "$goal" | jq -r 'select(.status == "pending") | .id // empty' 2>/dev/null || true)
+  if [ -n "$gid" ]; then
+    # goals.sh fastpath is read-only: the one definition of the fast path (loop.reference.md §Goals).
+    # Its reason quotes repo state (TB-1), so it is reduced to a safe charset.
+    fast=$(BLITZ_PLANS_DIR="$PLANS_DIR" bash "$SCRIPT_DIR/goals.sh" fastpath "$gid" 2>/dev/null \
+           | jq -c 'select(type == "object") | {fast_path: (.fast_path == true), reason: ((.reason // "") | tostring | gsub("[^A-Za-z0-9_.,:/ -]"; "") | .[0:200])}' 2>/dev/null) \
+      || fast=''
+    [ -n "$fast" ] || fast='{"fast_path":false,"reason":"goals.sh fastpath failed"}'
+  fi
+  goal=$(printf '%s' "$goal" | jq -c --argjson f "$fast" 'if . == null then null else . + {fast_path: $f.fast_path, fast_reason: $f.reason} end')
   gslug=$(printf '%s' "$goal" | jq -r '.slug // empty' 2>/dev/null || true)
   case "$gslug" in */*|.*) gslug="";; esac
   if [ -n "$gslug" ]; then
@@ -205,7 +219,8 @@ printf '%s' "$plans_rows" | jq -sc --argjson inbox "$inbox_pending" --argjson wa
           in_progress:$work.in_progress, check_stale:$work.check_stale, check_result:$work.check_result}
     elif $needs_check != null then . + {row:3, reason:"all tasks done in \($needs_check.slug); check report missing, stale, or not PASS", active_plan:$needs_check.slug, plan_priority:$needs_check.priority, next_task:null, in_progress:[], check_stale:true, check_result:$needs_check.check_result}
     elif $verified != null then . + {row:4, reason:"\($verified.slug) verified PASS; mark done, learn, archive; ship is slash-only", active_plan:$verified.slug, plan_priority:$verified.priority, next_task:null, in_progress:[], check_stale:false, check_result:"PASS"}
-    elif $goal != null and $goal.status == "pending" then . + {plan_priority:null, row:5, reason:"goal \($goal.id) pending: research it", active_plan:null, next_task:null, in_progress:[], check_stale:false, check_result:"none", goal_step:"research"}
+    elif $goal != null and $goal.status == "pending" and $goal.fast_path then . + {plan_priority:null, row:5, reason:"goal \($goal.id) pending, fast path (\($goal.fast_reason)): skip research, plan it with --review", active_plan:null, next_task:null, in_progress:[], check_stale:false, check_result:"none", goal_step:"plan"}
+    elif $goal != null and $goal.status == "pending" then . + {plan_priority:null, row:5, reason:"goal \($goal.id) pending: research it\(if ($goal.fast_reason // "not flagged --fast") == "not flagged --fast" then "" else " (fast path refused: \($goal.fast_reason))" end)", active_plan:null, next_task:null, in_progress:[], check_stale:false, check_result:"none", goal_step:"research"}
     elif $goal != null and $goal.status == "researched" then . + {plan_priority:null, row:5, reason:"goal \($goal.id) researched: plan it with --review", active_plan:null, next_task:null, in_progress:[], check_stale:false, check_result:"none", goal_step:"plan"}
     elif $goal != null and $goal.status == "active" and ($gplan | IN("gone","done")) then . + {plan_priority:null, row:5, reason:"goal \($goal.id) plan \($goal.slug) finished: close the goal", active_plan:null, next_task:null, in_progress:[], check_stale:false, check_result:"none", goal_step:"close"}
     elif $goal != null and $goal.status == "active" then . + {plan_priority:null, row:1, reason:"goal \($goal.id) plan \($goal.slug) is active with no open work and no check to run", active_plan:$goal.slug, next_task:null, in_progress:[], check_stale:false, check_result:"none"}
