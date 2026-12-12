@@ -8,6 +8,19 @@ Bump `.claude-plugin/plugin.json` (`version`, `description`) and `.claude-plugin
 
 ## [Unreleased]
 
+## [3.21.0] · 2026-12-12 · smaller context, content-keyed discovery, more language servers
+
+Third release from the autonomous-SDLC redesign research ([docs/research/2026-12-12_autonomous-sdlc-redesign.md](docs/research/2026-12-12_autonomous-sdlc-redesign.md) §8 items 8–9). Fewer skill descriptions ride along in every turn, the check registry can no longer be pulled into context whole, the stack profile is never stale, and the reuse gate's LSP search reaches more languages.
+
+### Added
+- **Registry Read guard.** `tasks-guard.sh` refuses a Read of `check-registry.json` (about 35K tokens) without a `limit`, or above `BLITZ_REGISTRY_READ_LINES` (300), and prints the `jq` recipe. Ranged reads pass, so editing the file still works.
+- **Language servers for Java, Ruby, C#, PHP and Swift** (`jdtls`, `ruby-lsp`, `csharp-ls`, `phpactor language-server`, `sourcekit-lsp`), each a `/config` option like the existing four. `doctor` D-317 checks only the detected stacks' binaries.
+
+### Changed
+- **Slash-only:** `doc-gen`, `dep-health`, `perf-profile` and `onboard` set `disable-model-invocation: true`; type them as before. `skill-slash-only.bats` keeps them so and refuses a `Skill(...)` grant that could not reach them.
+- **`detect-stack.sh` caches by content.** The design-adapter profile is keyed by a hash of every input it reads (manifests, configs, lockfiles, `src/` index plus modified and untracked content, the script) in `.cc-sessions/index/`, replacing the one-hour TTL that served a stale adapter after a `package.json` edit. `BLITZ_STACK_CACHE=0` bypasses it; the old cache file is removed.
+- `critic` and `audit` query the registry with `jq` and list the current reject and advisory detector ids.
+
 ## [3.20.0] · 2026-12-12 · risk paths, structured loop ticks, cross-language detectors
 
 Second release from the autonomous-SDLC redesign research ([docs/research/2026-12-12_autonomous-sdlc-redesign.md](docs/research/2026-12-12_autonomous-sdlc-redesign.md) §8 items 5–7). Small, low-risk plans stop paying for full-depth review, the headless loop reads a typed tick result instead of grepping output, and secrets, vulnerable dependencies, SAST findings and complexity are checked in every language.
