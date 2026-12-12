@@ -31,7 +31,7 @@ Blitz replaces self-report with structure. Four invariants hold while Claude wor
 |---|---|
 | A task is done only when its verify commands exited 0 | `scripts/tasks.sh` is the only writer of `status: done` |
 | The record of what passed cannot be hand-edited | `tasks-guard.sh` denies `Write`, `Edit` and shell writes to `tasks.json` |
-| Tests are never the only evidence | `tasks.sh add` refuses an empty or test-only `verify[]` |
+| Tests are never the only evidence | `tasks.sh add` refuses an empty or test-only `verify[]`; `holdout --lock` fails a builder's edit to a test the plan locked |
 | Nothing reaches PASS without an adversarial read | the `critic` agent: fresh context, no write tools, looking for one reason to reject |
 
 The rest is consequence. Dev agents get one task each and never see the ledger. A Stop hook blocks an armed build turn, up to four times, while the type-check or the selected tests fail. `touch .cc-sessions/STOP` denies every tool call until you remove it.

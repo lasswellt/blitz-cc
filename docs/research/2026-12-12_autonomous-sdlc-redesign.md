@@ -3,7 +3,7 @@ title: blitz as a language-agnostic autonomous SDLC platform, research and redes
 date: 2026-12-12
 basis: blitz 3.18.0 (main f6cbaa8), cc_min 2.1.296
 method: deep-research workflow (5 angles, 25 sources, 125 claims, 25 verified by 3-vote adversarial review, 23 confirmed, 2 refuted) + repo inventory. Claims marked (U) were extracted from a primary source but not adversarially verified.
-status: proposed
+status: partially implemented (3.19.0 shipped §8 items 1–4)
 ---
 
 # blitz as an autonomous SDLC platform
@@ -156,10 +156,10 @@ Each row is optional through `toolchain.sh` and ratcheted against a baseline the
 
 | # | Release | Item | Files |
 |---|---|---|---|
-| 1 | 3.19 | Reuse gate: `reuse` field in `tasks.sh add` for new paths, plus critic pr-07/pr-08 | `scripts/tasks.sh`, `agents/critic.md`, `skills/plan/*`, `skills/_shared/loop.md` |
-| 2 | 3.19 | jscpd `dup-01` with diff-aware ratchet; retire DUP1 | `check-registry.json`, `scripts/toolchain.sh`, `skills/check/references/main.md` |
-| 3 | 3.19 | Plan-review auto-remediation, at most 2 rounds | `skills/plan/*`, `next-state.sh` |
-| 4 | 3.19 | Test-file hash lock | `scripts/tasks.sh holdout`, `skills/check/*` |
+| 1 | 3.19 ✅ | Reuse gate: `reuse` field in `tasks.sh add` for new paths, plus critic pr-07/pr-08 | `scripts/tasks.sh`, `agents/critic.md`, `skills/plan/*`, `skills/_shared/loop.md` |
+| 2 | 3.19 ✅ | jscpd duplicate check with diff-aware ratchet (shipped as det-21, `scripts/dup-scan.sh`); retire DUP1 | `check-registry.json`, `scripts/dup-scan.sh`, `skills/check/references/main.md` |
+| 3 | 3.19 ✅ | Plan-review auto-remediation, at most 2 rounds (`tasks.sh reset-verify`; no `next-state.sh` change was needed) | `skills/plan/*`, `scripts/tasks.sh`, `agents/critic.md` |
+| 4 | 3.19 ✅ | Test-file hash lock (`tasks.sh holdout --lock`) | `scripts/tasks.sh holdout`, `skills/check/*` |
 | 5 | 3.20 | Risk paths + escalation ladder | `next-state.sh`, `skills/build/*`, `skills/check/*` |
 | 6 | 3.20 | `loop-run.sh --json-schema` tick result, exit-143 re-drive; `cc_min` 2.1.304 | `scripts/loop-run.sh`, `compat.json` |
 | 7 | 3.20 | `*` rows: gitleaks, osv-scanner, semgrep, lizard | registry, `toolchain.sh` |

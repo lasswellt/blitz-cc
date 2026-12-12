@@ -8,6 +8,21 @@ Bump `.claude-plugin/plugin.json` (`version`, `description`) and `.claude-plugin
 
 ## [Unreleased]
 
+## [3.19.0] · 2026-12-12 · reuse-first plans, duplication gate, plan-review remediation, test locks
+
+First release from the autonomous-SDLC redesign research ([docs/research/2026-12-12_autonomous-sdlc-redesign.md](docs/research/2026-12-12_autonomous-sdlc-redesign.md) §8 items 1–4). A plan now has to show what existing code it evaluated before creating anything, a check fails on duplication a change adds, plan review fixes its own rejections within a bound, and builders can no longer pass by editing the tests that judge them.
+
+### Added
+- **Reuse-first gate.** `tasks.sh add --reuse '{decision, candidates[], searched}'` is required for `plan`/`issue:N` tasks whose `--files` name a path not yet in the tree (`check`, `audit`, `learn` fix tasks are exempt). Decisions follow reuse → extend → generalize → consolidate → compose → create; `create` needs candidates or a recorded search. The plan-review critic gains `pr-07` (unjustified create, or a duplicate the critic finds) and `pr-08` (candidate dismissed without a reason, or look-alike consolidation). Procedure: `skills/plan/references/main.md` §Reuse assessment.
+- **det-21, new duplication on changed lines.** `scripts/dup-scan.sh` runs jscpd (MIT, from PATH or the project's `node_modules/.bin`, never downloaded) and counts clone pairs with a side on a line added since `BLITZ_BASE`; duplication in untouched code stays debt. `// blitz:dup-allowed: <reason>` opts a copy out. No jscpd → exit 3, recorded as skipped, never as a pass. Ratchet metric `dup_new_clones`, floor 0.
+- **`tasks.sh reset-verify`** replaces a task's `verify[]` only while it is open, never attempted and never verified, so plan repair cannot soften a check a builder already failed.
+- **Test-file lock.** `tasks.sh holdout <plan> --lock` hashes the existing test files the plan's checks and held-out checks name into `holdout.json` `.locks`; the first hash wins. `holdout --run` reports a lock changed or deleted while no task's `files[]` owns it, and `check` files it as P0 (FAIL).
+
+### Changed
+- **Plan review remediates before escalating.** On REJECT, `plan --review` fixes what each confirmed finding names and re-spawns a fresh critic with `PRIOR:`, up to 2 rounds (`review_round` in `spec.md`), then escalates. Critic findings carry a `fix` field.
+- **DUP1 retired.** The Vue/Firebase-only identical-window rule is replaced by det-21 for every stack.
+- `plan` SKILL.md moves the `spec.md` template and research-agent table to its references to stay under the body cap.
+
 ## [3.18.0] · 2026-12-11 · goal-to-check autonomy: queued goals, plan review, build/check convergence
 
 A goal queued with `/blitz:next --goal` now runs unattended from research to a passing check: research, a plan the plan-review critic must pass, then build and check rounds until PASS. Ship stays human. Research: [docs/research/2026-12-11_autonomy-best-practices.md](docs/research/2026-12-11_autonomy-best-practices.md).
