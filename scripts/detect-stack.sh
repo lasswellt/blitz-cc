@@ -2,17 +2,21 @@
 set -uo pipefail
 # Detect project tech stack for adaptive skill behavior
 # Output is injected into skill context via !`bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-stack.sh`
-# The design-adapter profile is cached for 1 hour in .cc-sessions/stack-profile.cache;
-# language stacks are recomputed on every call (see below).
+#
+# Language stacks and toolchain lanes are recomputed on every call (a handful of
+# file-existence tests; a cached list would miss a language added minutes ago).
+# The design-adapter profile below them is cached by content, not by clock:
+# .cc-sessions/index/stack-profile.<key>, where <key> hashes every input the profile
+# reads (the manifests, configs and lockfiles below, the presence of functions/, the
+# git index of src/ plus the content of its modified and untracked files, and this script). An edit to any of them misses the
+# cache on the next call; nothing else expires it. Outside git, a project with a src/
+# directory is never cached (its greps cannot be keyed cheaply).
+# BLITZ_STACK_CACHE=0 bypasses the cache.
 
-CACHE_FILE=".cc-sessions/stack-profile.cache"
-CACHE_TTL=3600  # 1 hour in seconds
+INDEX_DIR=".cc-sessions/index"
 
-# Language stacks come from the toolchain table and are computed fresh on every
-# call, never cached: detection is a handful of file-existence tests, and a
-# cached list would miss a language added minutes ago. Everything below this
-# line is the Node/Vue-specific design-adapter profile, which stays cached.
 SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SELF="$SELF_DIR/$(basename "${BASH_SOURCE[0]}")"
 TOOLCHAIN="${CLAUDE_PLUGIN_ROOT:-$(cd "$SELF_DIR/.." && pwd)}/scripts/toolchain.sh"
 emit_stacks() {
   local stacks=""
@@ -27,22 +31,50 @@ emit_stacks() {
 }
 emit_stacks
 
-# Check cache: use if exists and not expired
-if [ -f "$CACHE_FILE" ]; then
-  if [ "$(uname)" = "Darwin" ]; then
-    CACHE_MTIME=$(stat -f %m "$CACHE_FILE" 2>/dev/null || echo "0")
-  else
-    CACHE_MTIME=$(stat -c %Y "$CACHE_FILE" 2>/dev/null || echo "0")
-  fi
-  NOW=$(date +%s)
-  AGE=$(( NOW - CACHE_MTIME ))
-  if [ "$AGE" -lt "$CACHE_TTL" ]; then
-    cat "$CACHE_FILE"
-    exit 0
-  fi
+# Inputs of the profile below. Keep in step with the detection body.
+PROFILE_INPUTS="package.json nuxt.config.ts nuxt.config.js vite.config.ts vue.config.js
+quasar.config.js quasar.config.ts src/css/quasar.variables.scss firebase.json nx.json
+pnpm-workspace.yaml turbo.json Cargo.toml go.work pom.xml build.gradle build.gradle.kts
+pnpm-lock.yaml yarn.lock bun.lockb package-lock.json uv.lock poetry.lock Pipfile.lock
+requirements.txt Cargo.lock go.sum Gemfile.lock composer.lock pytest.ini pyproject.toml go.mod"
+
+hash_file() {  # content hash of one file: git's blob id, else cksum
+  git hash-object -- "$1" 2>/dev/null || cksum < "$1" 2>/dev/null | awk '{print $1 "-" $2}'
+}
+sha_stdin() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum | cut -c1-16
+  elif command -v shasum >/dev/null 2>&1; then shasum -a 256 | cut -c1-16
+  else cksum | awk '{print $1}'; fi
+}
+profile_key() {  # prints the cache key, or nothing when the profile cannot be keyed
+  local f in_git=0
+  git rev-parse --is-inside-work-tree >/dev/null 2>&1 && in_git=1
+  if [ -d src ] && [ "$in_git" = 0 ]; then return 0; fi
+  {
+    echo "self:$(hash_file "$SELF")"
+    for f in $PROFILE_INPUTS; do [ -f "$f" ] && echo "$f:$(hash_file "$f")"; done
+    [ -d functions ] && echo "dir:functions"
+    [ -d backend/functions ] && echo "dir:backend/functions"
+    if [ -d src ]; then
+      echo "src-index:$(git ls-files -s -- src 2>/dev/null | sha_stdin)"
+      # modified and untracked files by content: a status line alone stays the same
+      # across repeated edits to the same file
+      echo "src-worktree:$(git ls-files -z -m -o --exclude-standard -- src 2>/dev/null \
+        | xargs -0 git hash-object -- 2>/dev/null | sha_stdin)"
+    fi
+  } | sha_stdin
+}
+
+KEY=""
+[ "${BLITZ_STACK_CACHE:-1}" = "0" ] || KEY=$(profile_key)
+CACHE_FILE=""
+if [ -n "$KEY" ]; then
+  CACHE_FILE="$INDEX_DIR/stack-profile.$KEY"
+  if [ -f "$CACHE_FILE" ]; then cat "$CACHE_FILE"; exit 0; fi
 fi
 
 # Generate fresh detection
+PROFILE=$(
 {
 # Framework
 if [ -f "nuxt.config.ts" ] || [ -f "nuxt.config.js" ]; then
@@ -173,6 +205,18 @@ fi
 if [ -f "package.json" ]; then
   grep -q '"@openfga"' package.json 2>/dev/null && echo "- **Authorization**: OpenFGA"
 fi
-} | { mkdir -p "$(dirname "$CACHE_FILE")" 2>/dev/null || true; tee "$CACHE_FILE" 2>/dev/null || true; }
+}
+)
+[ -n "$PROFILE" ] && printf '%s\n' "$PROFILE"
+rm -f .cc-sessions/stack-profile.cache 2>/dev/null   # the pre-3.21 one-hour TTL cache
+if [ -n "$CACHE_FILE" ] && mkdir -p "$INDEX_DIR" 2>/dev/null; then
+  part="$INDEX_DIR/.stack-profile.$$"
+  if printf '%s\n' "$PROFILE" > "$part" 2>/dev/null && mv -f "$part" "$CACHE_FILE" 2>/dev/null; then
+    for old in "$INDEX_DIR"/stack-profile.*; do
+      [ "$old" = "$CACHE_FILE" ] || rm -f "$old" 2>/dev/null
+    done
+  fi
+  rm -f "$part" 2>/dev/null
+fi
 
 exit 0
