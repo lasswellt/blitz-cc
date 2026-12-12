@@ -383,6 +383,10 @@ Cost controls that apply to every spawn:
 - `skills:` preload is capped at 32 per subagent (≥2.1.295); blitz preloads none.
 - Usage: `hooks/scripts/subagent-usage.sh` (SubagentStop, async) reads each finished subagent's transcript and appends its exact input, cache-read, 5m/1h cache-write and output tokens and their cost to `.cc-sessions/agent-usage.jsonl`, attributed by the prompt's `PLAN:` line and first task id; `/blitz:sessions dashboard` sums them per task. Transcript output counts are streaming snapshots, so a row without a final line is a lower bound (`output_final: false`); the optional `blitz-guard` mod records the final counts from `turn.complete` and the dashboard prefers them. `/usage` and the status line cover the main conversation only.
 
+### 11.1 Why the specialised critics stay separate
+
+`research-critic` and `design-critic` are not `critic` modes, by measurement (research [2026-12-12_autonomous-sdlc-redesign.md](../../docs/research/2026-12-12_autonomous-sdlc-redesign.md) §8 item 10). Agent `tools:` are per file, so a merged critic would carry WebFetch and the Playwright MCP tools in every mode, `reject` included. That gives the reject critic, which reads untrusted diffs, network egress and browser control beyond its read-only tools line (`agents.md` §1.1). Evals measured before the decision, 3 runs each: `research-critic-uncited` 3/3 (CITATIONS_MISSING on an uncited `scope:` claim), `research-critic-sourced` 3/3 (PASS, every URL probed LIVE), `design-critic-defect` 3/3 (REWORK on a ghost CTA, static fallback). Rerun them, plus `critic-false-block`, before any later merge attempt; keep it only if no pass rate drops.
+
 ## 12. Visibility: background agents, workflows, teams
 
 Blitz fan-outs run where the operator can watch them in Claude Code's own views instead of in blitz-specific polling. Every multi-agent dispatch follows this:

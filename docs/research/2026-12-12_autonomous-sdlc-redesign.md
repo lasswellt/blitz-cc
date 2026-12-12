@@ -3,7 +3,7 @@ title: blitz as a language-agnostic autonomous SDLC platform, research and redes
 date: 2026-12-12
 basis: blitz 3.18.0 (main f6cbaa8), cc_min 2.1.296
 method: deep-research workflow (5 angles, 25 sources, 125 claims, 25 verified by 3-vote adversarial review, 23 confirmed, 2 refuted) + repo inventory. Claims marked (U) were extracted from a primary source but not adversarially verified.
-status: implemented (3.19.0 shipped §8 items 1–4, 3.20.0 items 5–7, 3.21.0 items 8–9; item 10 waits on evals)
+status: implemented (3.19.0 shipped §8 items 1–4, 3.20.0 items 5–7, 3.21.0 items 8–9; item 10 measured and declined: the specialised critics stay separate)
 ---
 
 # blitz as an autonomous SDLC platform
@@ -35,7 +35,7 @@ Do not rebuild blitz around Workflows or agent teams. Verification refuted the c
 | `check-registry.json` (105 rows, 135KB) | 55 deterministic, 50 semantic; 69 `node`, 36 `*`; 66 in the "design" pillar, 1 in "performance" | ENHANCE | Needs rows that work in any language for duplication, complexity, secrets, dependency vulnerabilities and SAST |
 | DUP1 rule (`skills/check/references/main.md`) | identical 5-line window, minor, framework-gated | REPLACE | Swap for jscpd (§4) |
 | `plan --review` + critic `plan-review` | REJECT escalates | ENHANCE | Add bounded auto-remediation (at most 2 rounds) and reuse-evidence reject classes |
-| Agents: critic (opus, 31KB), dev, test-writer, research-critic, design-critic (sonnet) | 5 agents | RETAIN, with research-critic and design-critic as CONSOLIDATE candidates | The critic already has modes. Merge only if evals show no loss; there is no usage data today |
+| Agents: critic (opus, 31KB), dev, test-writer, research-critic, design-critic (sonnet) | 5 agents | RETAIN. research-critic and design-critic were CONSOLIDATE candidates; measured and kept separate (§8 item 10) | The critic already has modes. Merge only if evals show no loss. A merge would widen the reject critic's tools, so it was declined |
 | Skills | 21 total, 19 model-invocable; 14 bodies are 13.5–15KB, right at the cap; listing descriptions about 6.5KB in all | ENHANCE | After compaction only 5 skills of 5K tokens fit the 25K re-attach budget. Make rarely auto-invoked skills slash-only (`doc-gen`, `dep-health`, `perf-profile`, `onboard`) |
 | `skills/_shared/*` (about 330KB) | protocols plus references | RETAIN | Already progressive. The rule that the registry is queried with `jq`, never read whole, is policy only; enforce it with a Read guard on `check-registry.json` |
 | `workflows/` (build-wave, review-fanout, audit-sweep) | fan-out scripts | RETAIN, gated by path | Fan-out multiplies tokens (multi-agent work costs about 15 times a chat, a single agent about 4 times). Use it only on the deep path |
@@ -165,9 +165,21 @@ Each row is optional through `toolchain.sh` and ratcheted against a baseline the
 | 7 | 3.20 ✅ | `*` rows det-22…25: gitleaks, osv-scanner, semgrep, lizard, with a `skip` exit code | registry, `quality.reference.md` |
 | 8 | 3.21 ✅ | Slash-only `doc-gen`, `dep-health`, `perf-profile`, `onboard`; Read guard on `check-registry.json` in `tasks-guard.sh` | skill frontmatter, `tasks-guard.sh` |
 | 9 | 3.21 ✅ | Content-keyed stack-profile cache (`.cc-sessions/index/`); LSP servers for Java, Ruby, C#, PHP, Swift | `detect-stack.sh`, `.lsp.json` |
-| 10 | later | Merge research-critic and design-critic into critic modes, if evals hold | `agents/*`, `evals/` |
+| 10 | measured, not merged | Merge research-critic and design-critic into critic modes, if evals hold. Declined: each needs a tool the reject critic must not carry (see below) | `evals/research-critic-*`, `evals/design-critic-defect`, `agents.reference.md` §11.1 |
 
 Each item: bats coverage, an eval in `evals/` where behaviour changes, `ci-local.sh` green.
+
+**Item 10 result (2026-12-12).** Three eval cases now measure what the specialised critics do, with-arm only, 3 runs each, before any merge:
+
+| Case | What it plants | Pass rate |
+|---|---|---|
+| `research-critic-uncited` | a `scope:` claim ("reduces p99 latency by 73%") with no source behind it | 3/3, verdict CITATIONS_MISSING naming the claim |
+| `research-critic-sourced` | three sourced claims on three domains, verbatim spans | 3/3, verdict PASS, every URL probed LIVE through WebFetch |
+| `design-critic-defect` | a grayscale screenshot with a #F4F4F4 "Start free" CTA against a playful coral/teal `DESIGN.md` | 3/3, verdict REWORK on the static fallback |
+
+The first sourced-case fixture cited one domain and scored 0/3: the critic applied its own §2.4 single-domain rule. The fixture was fixed, and the rule held.
+
+No merge. The critic's tools are Read, Grep, Glob and Bash. research-critic's PASS depends on WebFetch probes, and design-critic's primary path drives the live page through Playwright MCP. Agent `tools:` are per file, so one critic carrying both modes would carry both grants in every mode, including `reject`, which reads untrusted diffs. That is network egress and browser control on the role `agents.md` §1.1 holds to its read-only tools line. A design MODE limited to the static fallback would need no new tool but would drop live navigation, a loss these evals cannot measure without a browser. The cases stay in `evals/` as the baseline for any later attempt.
 
 ## 9. Risks and open questions
 

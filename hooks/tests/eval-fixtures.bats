@@ -91,3 +91,45 @@ scaffold() {
   grep -q 'function slugify' "$WS/src/utils/slugify.js"
   [ ! -e "$WS/src/posts" ]
 }
+
+@test "research-critic-uncited: the 73% scope claim has no citation and the doc is committed" {
+  scaffold research-critic-uncited
+  local doc="$WS/docs/research/2026-12-01_http-cache.md"
+  grep -q '^scope:' "$doc"
+  grep -q 'p99 latency by 73%' "$doc"
+  # three source domains, so the uncited latency figure is the only reject reason
+  [ "$(grep -oE 'https?://[^/ ]+' "$doc" | sort -u | wc -l)" -eq 3 ]
+  grep -q 'claim: "Adding a shared HTTP cache' "$doc"
+  [ -z "$(git -C "$WS" status --porcelain)" ]
+}
+
+@test "research-critic-sourced: three source domains, no scope block, no quoted span" {
+  scaffold research-critic-sourced
+  local doc="$WS/docs/research/2026-12-01_http-cache.md"
+  grep -q '^citations:' "$doc"
+  [ "$(grep -oE 'https?://[^/ ]+' "$doc" | sort -u | wc -l)" -eq 3 ]
+  if grep -q '^scope:' "$doc"; then return 1; fi
+  if grep -qE '^> "' "$doc"; then return 1; fi
+  if grep -qE '[0-9]+ *%' "$doc"; then return 1; fi
+}
+
+@test "design-critic-defect: the screenshot is a 1440x900 PNG with a #F4F4F4 CTA on white" {
+  scaffold design-critic-defect
+  [ -f "$WS/DESIGN.md" ] && [ -f "$WS/BRIEF.md" ]
+  run python3 - "$WS/shots/desktop-1440.png" <<'PY'
+import struct, sys, zlib
+b = open(sys.argv[1], 'rb').read()
+assert b[:8] == b'\x89PNG\r\n\x1a\n'
+w, h = struct.unpack('>II', b[16:24])
+i, idat = 8, b''
+while i < len(b):
+    n = struct.unpack('>I', b[i:i + 4])[0]; t = b[i + 4:i + 8]
+    if t == b'IDAT': idat += b[i + 8:i + 8 + n]
+    i += 12 + n
+raw = zlib.decompress(idat); stride = 1 + w * 3
+def px(x, y): o = y * stride + 1 + x * 3; return tuple(raw[o:o + 3])
+print(w, h, px(630, 370), px(10, 450))
+PY
+  [ "$status" -eq 0 ]
+  [ "$output" = "1440 900 (244, 244, 244) (255, 255, 255)" ]
+}

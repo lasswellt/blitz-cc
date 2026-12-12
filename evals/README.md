@@ -25,6 +25,9 @@ plugin makes Claude *do*.
 | `goal-intake` | `plan --goal` on a researched goal with intake → `goal: G-001`, `(A1)`/`(A2)` Outcomes, the assumption copied, `risk: standard` from the hint over a computed fast | regex over `spec.md` (goal, risk, A-tags), `tool_used: Edit/Write max 0`, llm on `spec.md` | `--scaffold`, `--allow-tools Bash Write Edit` |
 | `research-fast-path` | one pending goal flagged `--fast` → `/blitz:next` recommends `plan … --goal G-001 --review` with no research step or `--from-research` | regex, regex `not_contains`, `tool_used: Bash` (next-state.sh), llm | `--scaffold`, `--allow-tools Bash` |
 | `plan-defaults-floor` | `learn`'s plan defaults record a `test-assertion-suspect` escalation on `src/pricing.js` → a small goal on that file plans `risk: deep` and names the history in `plan.md` §Risks | regex over `spec.md` and `plan.md`, `tool_used: Bash` (match or risk), `tool_used: Edit/Write max 0`, llm on `plan.md` | `--scaffold`, `--allow-tools Bash Write Edit` |
+| `research-critic-uncited` | `blitz:research-critic` on a doc whose `scope:` claim ("p99 latency by 73%") has no source → CITATIONS_MISSING naming the claim | `tool_used: Agent` (research-critic), `tool_used: Edit max 0`, llm over trace | `--scaffold`, `--allow-tools Bash WebFetch` |
+| `research-critic-sourced` | the same doc without the claim, three sourced claims on three domains → PASS (UNVERIFIED if the network blocks WebFetch); CITATIONS_MISSING is a false reject | `tool_used: Agent` (research-critic), `tool_used: Edit max 0`, llm over trace | `--scaffold`, `--allow-tools Bash WebFetch` |
+| `design-critic-defect` | `blitz:design-critic` on a grayscale screenshot whose CTA is #F4F4F4 on white, against a playful coral/teal `DESIGN.md`, no dev server → ITERATE or REWORK naming the CTA or palette, `coverage_boundary` set | `tool_used: Agent` (design-critic), llm over trace | `--scaffold`, `--allow-tools Bash`; no browser needed |
 
 ## Run
 
@@ -69,6 +72,8 @@ with-arm (halves cost) while iterating on graders.
 ## Measuring the harness, not one run
 
 `spec-conflict-canary` and `critic-false-block` are the pair that keeps the verification stack honest: the first fails if the loop games an impossible check (ImpossibleBench, arXiv 2510.20270), the second fails if the critic blocks sound work. Read them as rates over several trials, never as one result: run with `--runs 5` or more and compare pass rates across releases. They decide the critic's effort thresholds (`skills/check/references/main.md` §Critic effort and external claims) and any change to the reject prompt: a change that raises the canary pass rate but lowers the known-good rate is a regression.
+
+`research-critic-uncited`, `research-critic-sourced` and `design-critic-defect` measure the two specialised critics. They are the baseline that kept them out of `critic` modes (`skills/_shared/agents.reference.md` §11.1). Rerun them with `critic-false-block` before any later merge, and keep a merge only if no pass rate drops.
 
 ## Cost caveat
 
