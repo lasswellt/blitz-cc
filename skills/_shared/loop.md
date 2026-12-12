@@ -8,7 +8,7 @@ Siblings: [sessions.md](/_shared/sessions.md), [agents.md](/_shared/agents.md), 
 
 ---
 
-> **Reference:** [loop.reference.md](loop.reference.md) carries the rest of this protocol: schema detail (`notes` tokens, `last_verify.runs[]`, a `progress.md` example), Scripts, the Stop gate, `next` rows and markers, running the loop, and the verification ladder. Load it on demand; this file is the contract every consumer obeys.
+> **Reference:** [loop.reference.md](loop.reference.md) holds schema detail, Scripts, plan defaults, the Stop gate, `next` rows and markers, running the loop and the verification ladder. Load it on demand; this file is the contract every consumer obeys.
 
 ## Artifacts
 
@@ -25,8 +25,9 @@ Siblings: [sessions.md](/_shared/sessions.md), [agents.md](/_shared/agents.md), 
 | `docs/plans/goals.jsonl` | **`scripts/goals.sh` only** (`next --goal`, `next --loop` goal steps) | `next-state.sh` | tracked |
 | `docs/plans/<slug>/holdout.json` | **`tasks.sh holdout` only** (`plan`: checks, test locks) | `check`; hidden from `dev`/`test-writer` | tracked |
 | `docs/sweeps/findings.jsonl` | **scripts/findings.sh only** (check, audit, todo, ui-audit, browse) | check, audit, next, plan, humans | tracked; one JSON row per finding, id = content fingerprint |
-| `docs/sweeps/ratchet.json` | check (`drift` section included) | check, next | tracked; schema blitz-ratchet/1.1 |
+| `docs/sweeps/ratchet.json` | check | check, next | tracked; schema blitz-ratchet/1.1 |
 | `docs/solutions/<slug>.md` | `learn` (idempotent); frontmatter `{tags, stack, files, symptoms}` | `plan` (cap 5), `startup-validate.sh` | tracked |
+| `docs/solutions/plan-defaults.json` | **scripts/plan-defaults.sh only** (`learn`) | `plan`, `tasks.sh risk` | tracked; blitz-plan-defaults/1.0 |
 | `.cc-sessions/sessions/<sid>/gate.json` | the arming skill (`build`, `check --fix`, `next --loop`) | `stop-gate.sh` | runtime |
 | `.cc-sessions/HANDOFF.json` | `pre-compact-snapshot.sh` (plan, task, gate path, never-edit list) | the session after compaction | runtime |
 | `.cc-sessions/inbox.jsonl` | hooks, `scripts/test-listener.sh`, skills via `blitz_inbox_append` | `next` triage, `sessions attention` | runtime |
@@ -60,7 +61,7 @@ Top level: `"$schema": "blitz-tasks/1.0"`, `plan` (slug), `updated` (ISO-8601), 
 | `verify[]` | executable checks; `timeout` in seconds; `tasks.sh verify` runs them in order and stops at the first failure. Post-merge `--changed`, `add-verify` and `set … depends_on=`: reference §Scripts. |
 | `passes` | written only by `tasks.sh verify`; mirrors `last_verify.ok` |
 | `last_verify.tail` | ≤200 chars of the failing command's output (evidence, not a summary) |
-| `last_verify.runs[]` | one entry per command that ran (`cmd`, `exit`, `duration_ms`, `tail` ≤2 KB, `recorded_at`); the critic adjudicates from it, not a re-run (reference §`last_verify.runs[]`) |
+| `last_verify.runs[]` | one entry per command that ran; the critic adjudicates from it, not a re-run (reference §`last_verify.runs[]`) |
 | `blocked_reason` | vocabulary below |
 | `origin` | provenance; `tasks.sh add` and `startup-validate.sh` reject a value outside the enum above |
 | `fingerprint` | optional, check-filed only (reference §Finding fingerprints) |
@@ -115,6 +116,6 @@ Hook- or script-enforced; prose alone is not a control.
 | Kill switch: while `.cc-sessions/STOP` exists every tool call is denied | `kill-switch.sh` (PreToolUse `*`) |
 | `tasks.json` and `docs/solutions/*.md` are scanned at startup (shape, ids, injection, quarantine) | `startup-validate.sh` |
 | `next --loop` never dispatches `ship` (`disable-model-invocation: true`) | platform |
-| `findings.jsonl`, `goals.jsonl`, `holdout.json` only through their scripts; `dev`/`test-writer` never read `holdout.json` | `tasks-guard.sh` |
+| `findings.jsonl`, `goals.jsonl`, `holdout.json`, `plan-defaults.json` only through their scripts; `dev`/`test-writer` never read `holdout.json` | `tasks-guard.sh` |
 
 ---

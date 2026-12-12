@@ -236,6 +236,20 @@ Run before every `tasks.sh add` that names a path not yet in the tree. The gate 
 
 ## Moved from SKILL.md (body size)
 
+### Interview
+
+Phase 1a, architectural plans. Unless `--autonomous`, run the interview with `AskUserQuestion`, **one question per message**, in this order, skipping any the goal already answers:
+
+1. **Purpose**: who needs this and what changes for them when it ships.
+2. **Constraints**: stack, compatibility, deadlines, files or APIs that must not change.
+3. **Success criteria**: 2–5 observable outcomes ("a user can…", "`GET /x` returns…"). These become `spec.md` §Outcomes and the Phase 2.5 rows.
+4. **Edge cases**: failure modes, empty states, auth boundaries, concurrency.
+5. **Tradeoffs**: present 2–3 approaches with one-line cost/benefit each; ask which to take.
+
+Then print a ≤15-line design summary (approach, outcomes, out of scope) and ask: "Write the spec and tasks from this?" **Hard gate:** do not write `spec.md` or call `tasks.sh add` until the answer is yes. A "no" or a change loops back to the affected question.
+
+With `--autonomous`: no questions. Pick the approach with the fewest new files that meets every stated outcome, write every inferred answer as one bullet in `spec.md` §Assumptions, and continue. `-p` workers and sessions with `BLITZ_AUTONOMOUS=1` always run this path, as does a queued goal's plan step.
+
 ### spec.md template
 
 ```markdown

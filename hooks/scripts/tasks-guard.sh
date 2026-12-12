@@ -8,6 +8,8 @@
 #   docs/plans/goals.jsonl         the goal queue, written only by scripts/goals.sh
 #   docs/plans/<slug>/holdout.json plan-review's held-out checks, written only by
 #                                  scripts/tasks.sh holdout; hidden from dev/test-writer
+#   docs/solutions/plan-defaults.json  learn's planning defaults, written only by
+#                                  scripts/plan-defaults.sh build
 #
 # Matchers: Write|Edit|NotebookEdit|Read (file_path) and Bash|PowerShell (command).
 # Read is checked only for holdout.json from a dev/test-writer subagent and for a whole-file
@@ -19,8 +21,9 @@
 #   - stdin carries a non-empty `agent_type` (subagent context) and the call writes
 #     .../docs/plans/<slug>/progress.md by either route; the main conversation
 #     (no agent_type on stdin) keeps editing progress.md
-#   - a Write/Edit, or a shell redirect/mv/cp/rm/tee/sed -i, targets docs/plans/goals.jsonl
-#     or docs/plans/<slug>/holdout.json (their scripts never need a redirect into the path)
+#   - a Write/Edit, or a shell redirect/mv/cp/rm/tee/sed -i, targets docs/plans/goals.jsonl,
+#     docs/plans/<slug>/holdout.json or docs/solutions/plan-defaults.json (their scripts never
+#     need a redirect into the path)
 #   - a blitz:dev or blitz:test-writer subagent reads holdout.json by Read or names it in a
 #     shell command: the builder must not see the checks that judge it. Best effort only:
 #     a recursive grep of docs/plans still reaches it; the write block is the hard guarantee.
@@ -46,6 +49,7 @@ FINDINGS_RX='(^|[/ "=])docs/sweeps/findings\.jsonl'
 PROGRESS_RX='(^|[/ "=])docs/plans/[^/]+/progress\.md'
 GOALS_RX='(^|[/ "=])docs/plans/goals\.jsonl'
 HOLDOUT_RX='(^|[/ "=])docs/plans/[^/]+/holdout\.json'
+DEFAULTS_RX='(^|[/ "=])docs/solutions/plan-defaults\.json'
 TOOL=$(printf '%s' "$INPUT" | jq -r '.tool_name // empty' 2>/dev/null || true)
 FILE_PATH=$(printf '%s' "$INPUT" | jq -r '.tool_input.file_path // .tool_input.notebook_path // empty' 2>/dev/null || true)
 COMMAND=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null || true)
@@ -177,14 +181,20 @@ if [ "$TOOL" = "Read" ]; then
   exit 0
 fi
 
-# goals.jsonl and holdout.json: no file-tool writes, no shell writes.
+# goals.jsonl, holdout.json and plan-defaults.json: no file-tool writes, no shell writes.
 if [ -n "$FILE_PATH" ] && printf '%s' "$FILE_PATH" | grep -qE "$GOALS_RX"; then
   block_file "docs/plans/goals.jsonl" "scripts/goals.sh" "direct $TOOL to $FILE_PATH"
 fi
 if [ -n "$FILE_PATH" ] && printf '%s' "$FILE_PATH" | grep -qE "$HOLDOUT_RX"; then
   block_file "holdout.json" "scripts/tasks.sh holdout" "direct $TOOL to $FILE_PATH"
 fi
+if [ -n "$FILE_PATH" ] && printf '%s' "$FILE_PATH" | grep -qE "$DEFAULTS_RX"; then
+  block_file "docs/solutions/plan-defaults.json" "scripts/plan-defaults.sh build" "direct $TOOL to $FILE_PATH"
+fi
 if [ -n "$COMMAND" ]; then
+  if printf '%s' "$COMMAND" | grep -qE "$DEFAULTS_RX" && shell_writes "$COMMAND" 'docs/solutions/plan-defaults\.json'; then
+    block_file "docs/solutions/plan-defaults.json" "scripts/plan-defaults.sh build" "shell write to plan-defaults.json: $(printf '%s' "$COMMAND" | cut -c1-120)"
+  fi
   if printf '%s' "$COMMAND" | grep -qE "$GOALS_RX" && shell_writes "$COMMAND" 'docs/plans/goals\.jsonl'; then
     block_file "docs/plans/goals.jsonl" "scripts/goals.sh" "shell write to goals.jsonl: $(printf '%s' "$COMMAND" | cut -c1-120)"
   fi

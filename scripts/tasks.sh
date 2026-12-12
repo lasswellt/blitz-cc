@@ -44,6 +44,9 @@
 #                                               risky[], max_fanin, fanin_file}} from the plan's files[]
 #                                               (or the paths changed since <base>, or the repo-relative
 #                                               paths given, as goals.sh fastpath does); loop.reference.md §Risk
+#                                               signals.history {floor, reasons} raises the risk to the
+#                                               floor plan-defaults.sh match gives those paths (escalations
+#                                               and promotions recorded there); null on a malformed file
 #   tasks.sh fanout <plan> [--parallel]         prints {fanout: waves|sequential, risk, risk_source:
 #                                               spec|computed, override, reason}: waves only on a deep
 #                                               plan or with --parallel (override true when the flag
@@ -592,14 +595,34 @@ cmd_risk() {
     n=$( { git -C "$root" grep -l --untracked -F -e "$stem" -- . ":!$p" ":!docs/plans" ":!.cc-sessions" 2>/dev/null || true; } | wc -l | tr -d ' ')
     if [ "$n" -gt "$max" ]; then max=$n; maxf=$p; fi
   done <<< "$files"
+  # History floor: escalations and risk promotions recorded on these paths in
+  # docs/solutions/plan-defaults.json (plan-defaults.sh; loop.reference.md §Plan defaults).
+  # A missing file is no floor; a malformed one is reported as history null.
+  local hist='{"floor":"fast","reasons":[]}' hp=()
+  while IFS= read -r p; do
+    [ -n "$p" ] || continue
+    printf '%s' "$p" | grep -Eq '^[A-Za-z0-9_.@+-][A-Za-z0-9._/@+-]*$' || continue
+    case "/$p/" in */../*) continue;; esac
+    hp+=("$p")
+  done <<< "$files"
+  if [ "${#hp[@]}" -gt 0 ]; then
+    hist=$( (cd "$root" && bash "$SCRIPT_DIR/plan-defaults.sh" match "${hp[@]}") 2>/dev/null \
+            | jq -c '{floor: .risk_floor, reasons}' 2>/dev/null) || hist=null
+    [ -n "$hist" ] || hist=null
+  fi
   local deep_fanin="${BLITZ_RISK_FANIN_DEEP:-10}" deep_files="${BLITZ_RISK_FILES_DEEP:-15}" deep_tasks="${BLITZ_RISK_TASKS_DEEP:-8}"
   jq -nc --argjson files "$nfiles" --argjson tasks "$tasks" --argjson max "$max" --arg maxf "$maxf" \
-    --arg risky "$risky" --argjson df "$deep_fanin" --argjson dfl "$deep_files" --argjson dt "$deep_tasks" '
+    --arg risky "$risky" --argjson df "$deep_fanin" --argjson dfl "$deep_files" --argjson dt "$deep_tasks" \
+    --argjson hist "$hist" '
+    def rank: {"fast": 0, "standard": 1, "deep": 2}[.] // 0;
     ($risky | split("\n") | map(select(length > 0))) as $r
-    | {risk: (if ($r | length) > 0 or $max >= $df or $files > $dfl or $tasks > $dt then "deep"
-              elif $tasks <= 2 and $files <= 3 and $max < 3 then "fast"
-              else "standard" end),
-       signals: {files: $files, tasks: $tasks, risky: $r, max_fanin: $max, fanin_file: (if $maxf == "" then null else $maxf end)}}'
+    | (if ($r | length) > 0 or $max >= $df or $files > $dfl or $tasks > $dt then "deep"
+       elif $tasks <= 2 and $files <= 3 and $max < 3 then "fast"
+       else "standard" end) as $base
+    | (($hist // {}).floor // "fast") as $floor
+    | {risk: (if ($floor | rank) > ($base | rank) then $floor else $base end),
+       signals: {files: $files, tasks: $tasks, risky: $r, max_fanin: $max, fanin_file: (if $maxf == "" then null else $maxf end),
+                 history: $hist}}'
 }
 
 # Multi-agent fan-out is a deep-path tool (loop.reference.md §Risk paths): build

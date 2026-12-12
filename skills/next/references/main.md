@@ -275,7 +275,7 @@ Research failure (no doc written): `goals.sh set <id> status=escalated reason="r
 # Row 4: plan verified PASS
 sed -i 's/^status: active$/status: done/' "docs/plans/${SLUG}/spec.md"
 printf '## %s next row 4 %s verified PASS; status done, learn, archive\n' "$(date -u +%FT%TZ)" "$SLUG" >> "docs/plans/${SLUG}/progress.md"
-# Skill({ skill: "blitz:learn", args: "<slug>" })   (mines progress.md rulings into docs/solutions/)
+# Skill({ skill: "blitz:learn", args: "<slug>" })   (mines progress.md rulings into docs/solutions/, rebuilds plan-defaults.json)
 mkdir -p docs/plans/archive && git mv "docs/plans/${SLUG}" "docs/plans/archive/$(date -u +%F)-${SLUG}"
 echo "Ready: /blitz:ship --plan ${SLUG}"
 ```

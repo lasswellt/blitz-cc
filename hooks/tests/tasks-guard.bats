@@ -205,6 +205,18 @@ critic_tool_input() {  # a Bash payload from a blitz:critic subagent
   assert_allows "tasks-guard.sh" "$(fake_tool_input "cat docs/plans/demo/holdout.json")"
 }
 
+@test "plan-defaults.json: blocks file-tool and shell writes; allows plan-defaults.sh and reads" {
+  assert_blocks "tasks-guard.sh" "$(fake_edit_input "$FAKE_REPO/docs/solutions/plan-defaults.json" Write)"
+  assert_blocks "tasks-guard.sh" "$(fake_edit_input "docs/solutions/plan-defaults.json" Edit)"
+  assert_blocks "tasks-guard.sh" "$(fake_tool_input "echo '{}' > docs/solutions/plan-defaults.json")"
+  assert_blocks "tasks-guard.sh" "$(fake_tool_input "sed -i 's/deep/fast/' docs/solutions/plan-defaults.json")"
+  assert_blocks "tasks-guard.sh" "$(fake_tool_input "bash scripts/plan-defaults.sh build; rm docs/solutions/plan-defaults.json")"
+  assert_allows "tasks-guard.sh" "$(fake_tool_input "bash scripts/plan-defaults.sh build")"
+  assert_allows "tasks-guard.sh" "$(fake_tool_input "jq . docs/solutions/plan-defaults.json")"
+  assert_allows "tasks-guard.sh" "$(fake_edit_input "docs/solutions/plan-defaults.json" Read)"
+  assert_allows "tasks-guard.sh" "$(fake_edit_input "docs/solutions/auth-pitfall.md" Write)"
+}
+
 @test "holdout.json: a dev or test-writer subagent may not read it; the critic and main thread may" {
   assert_blocks "tasks-guard.sh" "$(sub_edit_input "$FAKE_REPO/docs/plans/demo/holdout.json" Read)"
   assert_blocks "tasks-guard.sh" "$(sub_tool_input "cat docs/plans/demo/holdout.json")"

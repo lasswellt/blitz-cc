@@ -227,7 +227,7 @@ Run in order; on any failure jump to Phase R with the list of what completed.
    `## <ISO-8601> ship vX.Y.Z tag=vX.Y.Z release=<url>`.
 2. Move the plan: `mkdir -p docs/plans/archive && git mv docs/plans/<slug> docs/plans/archive/$(date -u +%Y-%m-%d)-<slug>`. If `next --loop` row 4 already archived it, skip the move and use the archived path.
 3. Commit `chore(plans): archive <slug> after vX.Y.Z` with the `Task: <slug>/release` trailer; push.
-4. Invoke `/blitz:learn <slug>` through the Skill tool. `learn` resolves the archived path itself, is idempotent, and prints one line when nothing non-obvious was learned. If it writes `docs/solutions/<slug>.md`, commit it as `docs(solutions): <slug>` and push. A `learn` failure is reported and does not undo the release.
+4. Invoke `/blitz:learn <slug>` through the Skill tool. `learn` resolves the archived path itself, is idempotent, and prints one line when nothing non-obvious was learned. If it writes `docs/solutions/<slug>.md` or changes `docs/solutions/plan-defaults.json`, commit them as `docs(solutions): <slug>` and push. A `learn` failure is reported and does not undo the release.
 
 ---
 

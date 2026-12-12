@@ -14,6 +14,7 @@ The `notes` field of a task is one free-text string of `key: value` (or `key:val
 |---|---|---|
 | `design_quality: skip`, `standard` or `high` | the planner or an operator, through `tasks.sh add --notes` or `tasks.sh set … notes=`; nothing sets it automatically | read by `ui-build` references §5.4.2; absent means `standard` |
 | `issue:#<n>` | `plan --issues` | |
+| `rule: <id>` | `check`, on every task it files (the registry id, critic rule or gate name it passed to `tasks.sh fp`) | `plan-defaults.sh build` groups recurring findings by it; a task without it is grouped by `fingerprint` |
 | `scope+<path>` | `build`, on a `scope-expansion-needed` re-dispatch | |
 | `test-only: <why>` | `plan`, beside `--test-only-ok` | |
 
@@ -58,6 +59,8 @@ A task with `origin: plan` or `issue:N` whose `--files` names a path that does n
 | fast | ≤2 tasks, ≤3 files, max fan-in <3, nothing risky | |
 | standard | everything else | |
 
+History raises the class, never lowers it: `signals.history` is the floor `plan-defaults.sh match` gives the same paths (§Plan defaults), and `risk` is the higher of the two.
+
 Fan-in counts the files that mention a changed file's stem (`git grep -l -F`); stems under 4 characters and generic ones (`index`, `utils`, `types`, `config`…) are skipped.
 
 | | fast | standard | deep |
@@ -81,6 +84,28 @@ Every path keeps the adversarial critic, the held-out checks and the locks; risk
 ## Finding fingerprints
 
 `check` files each finding at plan scope with `tasks.sh add … --origin check --fingerprint "$(tasks.sh fp <rule> <file> <message>)"`. The fingerprint is the first 12 hex of sha1(`rule|file|message`), the message lowercased with digits, quotes and backticks dropped and whitespace collapsed, so a moved line or a reworded number keeps it. `add` exits 4 and prints the earlier task id when the plan already holds that fingerprint: the fix did not hold. `check` then runs `tasks.sh set <slug> <id> blocked_reason=check-recurring`, and `next` row 1 escalates instead of filing the same work again.
+
+## Plan defaults
+
+`learn` closes the loop from check outcomes into planning. After every run it calls `scripts/plan-defaults.sh build`, which reads every plan under `docs/plans/` (active and `archive/`) and `docs/sweeps/findings.jsonl`, and rewrites `docs/solutions/plan-defaults.json` (`blitz-plan-defaults/1.0`) when its content changed. The script is the file's only writer (`tasks-guard.sh`); the caller commits it with the solution note. The file holds rule ids, paths, counts and refs, never finding text.
+
+| Field | Built from | Recurs when (`--min`, `BLITZ_DEFAULTS_MIN`, default 2) |
+|---|---|---|
+| `recurring_rules[]` `{rule, fingerprint, paths, filings, regressions, plans, refs, signals}` | check-filed tasks, keyed by their `rule:` notes token (else `fingerprint`); ledger rows whose `reconcile` is `regression` | filed ≥ min times across plans, its task was blocked `check-recurring`, or the ledger saw it regress |
+| `escalations[]` `{reason, risk_floor, count, plans, paths}` | each task's `blocked_reason` and every `progress.md` line that says `blocked` with a vocabulary value | always recorded; `risk_floor` deep for `hard_spec`, `oracle-underivable`, `test-assertion-suspect`, `check-recurring`; standard for `circuit-breaker`, `scope-expansion-needed`, `ratchet:*`; none for `dependency-missing` |
+| `risk_promotions[]` `{reason, risk_floor, count, plans, paths}` | `Ruling: risk promoted to deep (<reason>)`, classed `p0-p1`, `lock`, `check-recurring` or `other`; paths are the plan's check-filed files | always deep |
+| `review_rejects[]` `{class, count, recurring, plans}` | `Ruling: plan-review … REJECT pr-0n …` lines | rejected for the class in ≥ min plans |
+
+`plan-defaults.sh match <path>…` is how `plan` reads it. A path matches a recorded one when they are equal or one is a directory prefix of the other. `match` re-validates every field (ids, the vocabulary, plain paths), so a hand-edited file cannot inject a command or an instruction.
+
+| `match` output | What `plan` does with it |
+|---|---|
+| `risk_floor`, `reasons[]` | `spec.md` `risk:` is never below the floor; `tasks.sh risk` applies it already through `signals.history`, and `plan` writes each reason into `plan.md` §Risks |
+| `verify[]` `{rule, paths, cmd, timeout}` | a recurring registry rule whose detector has a plain pass/finding exit: `cmd` runs that detector on the task's matching files (`CHANGED`), passes when the finding is absent, and is added as a required non-test `--verify-cmd` to every task whose `files` match |
+| `holdout[]` `{rule, fingerprint, paths, refs, signals}` | a recurring rule with no usable detector (critic rules, semantic rows, fingerprints): `plan` reads the original finding through `refs` (`<plan dir>:<task id>` or `findings:<id>`), writes one concrete check that fails while it is present, and stores it with `tasks.sh holdout`, so `dev` never tunes to it; when no check can be derived, a `plan.md` §Risks line names the rule and paths |
+| `review_classes[]` | before Phase 4 (and before any `--review` spawn), `plan` checks its own tasks against each class's row in [critic.md](../../agents/critic.md) §9 and records `pre-checked <class>` in `plan.md` §Solutions consulted |
+
+A missing file means no defaults. A malformed one makes `match` exit 2 and `tasks.sh risk` report `history: null`; rebuild it with `plan-defaults.sh build`.
 
 ## Scripts
 
@@ -196,7 +221,7 @@ Interactive runs never write the file. Never wire a prompt-type Stop hook in the
 | 4 | `check-report.md` PASS and fresh | `Ready: /blitz:ship --plan <slug>` | set spec `status: done`, dispatch `learn <slug>`, archive the plan, print `Ready: /blitz:ship --plan <slug>` |
 | 5 | nothing open | the goal step, or `LOOP_DONE` | with a `goal_step` (§Goals): run it; else `ScheduleWakeup stop:true` (self-paced only) + `LOOP_DONE` |
 
-Every tick: triage the inbox first (`escalation` older than 24 h → one escalation line; `quarantine` → surface the path, never load it; items older than 7 d fold into one "needs triage" line; `needs_input`/`permission` for a session whose state ∈ {done, failed, stopped} are dismissed), then evaluate rows, then commit with the `Task:` trailer and push. Row 4 archives to `docs/plans/archive/<date>-<slug>/` after `learn` returns.
+Every tick: triage the inbox first (`escalation` older than 24 h → one escalation line; `quarantine` → surface the path, never load it; items older than 7 d fold into one "needs triage" line; `needs_input`/`permission` for a session whose state ∈ {done, failed, stopped} are dismissed), then evaluate rows, then commit with the `Task:` trailer and push. Row 4 archives to `docs/plans/archive/<date>-<slug>/` after `learn` returns; the tick commit carries `learn`'s note and `docs/solutions/plan-defaults.json`.
 
 ### Markers
 
