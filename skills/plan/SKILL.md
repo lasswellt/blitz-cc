@@ -155,6 +155,8 @@ Write these files with `Write` (they are not hook-guarded). `spec.md` follows th
 
 `plan.md` sections: **Architecture** (approach, the tradeoff chosen and the ones rejected), **File map** (path → change, one line each), **Coverage** (Phase 2.5 matrix; bounded plans write "n/a: bounded"), **Risks** (research gaps, SPIDR splits, migrations), **Solutions consulted** (each `docs/solutions/*.md` read, and the BACKLOG lines absorbed), **Research** (paths of the agent outputs or the `--from-research` doc).
 
+Then `bash "${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh" holdout <slug> --lock` (every plan) locks the test files the checks run; `check` fails an edit outside the owning task.
+
 `progress.md` first line: `## <ISO-8601> plan created` followed by one line `Ruling: class=<spike|bounded|architectural> tasks=<n>; <one-line rationale>`.
 
 `priority`: P0 for a fix to something broken in production, P1 default, P2 for polish; `status: active` unless the user said to park it, or `--review` (`paused` until Phase 4.2 passes).

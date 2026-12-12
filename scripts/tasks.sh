@@ -25,7 +25,12 @@
 #   tasks.sh holdout <plan> 'cmd[::timeout]' ...  append plan-review's held-out checks to
 #                                               docs/plans/<plan>/holdout.json (the only writer; dev and
 #                                               test-writer may not read it, tasks-guard.sh)
-#   tasks.sh holdout <plan> --run               run them all; prints {ok, failed, runs[]} JSON;
+#   tasks.sh holdout <plan> --lock              record sha256 of the existing test files the plan's
+#                                               verify[] and holdout commands name (holdout.json .locks;
+#                                               an entry, once written, is never re-hashed)
+#   tasks.sh holdout <plan> --run               run them all and re-hash the locks; prints {ok, failed,
+#                                               runs[]} JSON (a lock changed or deleted while no task's
+#                                               files[] covers it is a `lock <path>` run with exit 1);
 #                                               exit 1 when any fails, 0 when none exist
 #   tasks.sh fp     <rule> <file> <message>     prints the 12-hex finding fingerprint check passes to
 #                                               add --fingerprint: sha1 of rule|file|message, message
@@ -374,6 +379,14 @@ cmd_verify() {
 #
 # Paths come from `git diff --name-only <base>..HEAD` and are matched against
 # each task's files[] by exact path or by directory prefix.
+# A task owns a path when one of its files[] is that path, or a directory holding it
+# (`dir/` or `dir`), or a path inside it. Shared by verify --changed and holdout locks.
+JQ_OWNS='def owns($p): (.files // []) | any(. as $tf
+  | $p == $tf
+  or ($tf | endswith("/")) and ($p | startswith($tf))
+  or ($p | startswith($tf + "/"))
+  or ($tf | startswith($p + "/")));'
+
 cmd_verify_changed() {
   local plan="$1"; shift
   local f; f=$(plan_file "$plan"); require_file "$f"
@@ -381,16 +394,11 @@ cmd_verify_changed() {
 
   local paths_json; paths_json=$(printf '%s\n' "$@" | jq -R . | jq -sc .)
   local ids
-  ids=$(jq -r --argjson paths "$paths_json" '
+  ids=$(jq -r --argjson paths "$paths_json" "$JQ_OWNS"'
     .tasks[]
     | . as $t
     | select($t.status == "done")
-    | select(($t.files // []) | any(. as $tf
-        | $paths | any(. as $p
-            | $p == $tf
-            or ($tf | endswith("/")) and ($p | startswith($tf))
-            or ($p | startswith($tf + "/"))
-            or ($tf | startswith($p + "/")))))
+    | select(any($paths[]; . as $p | $t | owns($p)))
     | $t.id' "$f")
 
   if [ -z "$ids" ]; then
@@ -413,15 +421,76 @@ cmd_verify_changed() {
   return "$rc"
 }
 
+# Test-path shape for the lock: a tests/__tests__/spec directory, a *.test.* / *.spec.* /
+# *_test.* file, a bats suite, a Go _test file, or a pytest test_*.py.
+TEST_PATH_RX='(^|/)(tests?|__tests__|specs?)/|[._-](test|spec)\.[A-Za-z0-9]+$|\.bats$|_test\.go$|(^|/)test_[^/]*\.py$'
+
+sha256_of() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1
+  else shasum -a 256 "$1" | cut -d' ' -f1; fi
+}
+
+# Evaluator locking (research 2026-12-12 §5): the existing test files a plan's checks run
+# are hashed before any build, so a builder that edits the test it is judged by is caught
+# even when the edited test passes.
+holdout_lock() {
+  local plan="$1" tf="$2" hf="$3" root tok p q n=0
+  root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+  local cmds; cmds=$( { jq -r '.tasks[].verify[]?.cmd' "$tf" 2>/dev/null; [ -f "$hf" ] && jq -r '.checks[]?.cmd' "$hf"; } || true)
+  local list; list=$(mktemp)
+  printf '%s\n' "$cmds" | tr -s " \t\"'();|&<>=,:" '\n' | sed 's|^\./||' | awk 'NF && !seen[$0]++' | while IFS= read -r tok; do
+    case "$tok" in /*|*..*|-*|*'$'*|*'*'*) continue;; esac
+    if [ -f "$root/$tok" ]; then
+      if printf '%s\n' "$tok" | grep -qE "$TEST_PATH_RX"; then printf '%s\n' "$tok"; fi
+    elif [ -d "$root/$tok" ]; then
+      ( cd "$root" && find "${tok%/}" -type f ! -path '*/node_modules/*' ! -path '*/.git/*' 2>/dev/null | LC_ALL=C sort | head -200 ) \
+        | grep -E "$TEST_PATH_RX" || true
+    fi
+  done | awk '!seen[$0]++' > "$list"
+  local locks="{}"
+  while IFS= read -r p; do
+    [ -n "$p" ] || continue
+    q=$(sha256_of "$root/$p"); n=$((n + 1))
+    locks=$(printf '%s' "$locks" | jq -c --arg p "$p" --arg h "$q" '. + {($p): $h}')
+  done < "$list"
+  rm -f "$list"
+  local cur='{"$schema":"blitz-holdout/1.0","checks":[]}'
+  [ -f "$hf" ] && cur=$(cat "$hf")
+  # Existing entries win: re-locking after a tamper must not launder the new hash.
+  local json; json=$(printf '%s' "$cur" | jq --arg p "$plan" --arg ts "$(ISO)" --argjson l "$locks" \
+    '.plan = $p | .updated = $ts | .locks = ($l + (.locks // {}))')
+  printf '%s' "$json" | jq -e . >/dev/null || die "refusing to write invalid JSON to $hf"
+  local tmp; tmp=$(blitz_mktemp_in "$(dirname "$hf")" .holdout) || die "cannot create a temp file beside $hf"
+  printf '%s\n' "$json" > "$tmp" && mv "$tmp" "$hf"
+  echo "holdout --lock: $(printf '%s' "$json" | jq '.locks | length') locked test file(s) for $plan ($n seen this run)"
+}
+
 cmd_holdout() {
   local plan="$1"; shift
   local tf; tf=$(plan_file "$plan")
   local hf; hf="$(dirname "$tf")/holdout.json"
+  if [ "${1:-}" = "--lock" ]; then
+    require_file "$tf"
+    holdout_lock "$plan" "$tf" "$hf"
+    return 0
+  fi
   if [ "${1:-}" = "--run" ]; then
     [ -f "$hf" ] || { jq -nc '{ok:true, failed:null, runs:[]}'; return 0; }
     local root; root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
     local n i cmd tmo out rc runs="[]" ok=true failed="" tail_out
-    n=$(jq '.checks | length' "$hf")
+    local lp lh now owned
+    while IFS=$'\t' read -r lp lh; do
+      [ -n "$lp" ] || continue
+      if [ -f "$root/$lp" ]; then now=$(sha256_of "$root/$lp"); else now="missing"; fi
+      [ "$now" = "$lh" ] && continue
+      owned=false
+      [ -f "$tf" ] && owned=$(jq -r --arg p "$lp" "$JQ_OWNS"' any(.tasks[]; owns($p))' "$tf")
+      [ "$owned" = true ] && continue
+      runs=$(printf '%s' "$runs" | jq -c --arg cmd "lock $lp" --arg now "$now" --arg ts "$(ISO)" \
+        '. + [{cmd:$cmd, exit:1, tail:("test file changed outside its owning task (sha256 now " + $now + ")"), recorded_at:$ts}]')
+      ok=false; [ -n "$failed" ] || failed="lock $lp"
+    done < <(jq -r '(.locks // {}) | to_entries[] | "\(.key)\t\(.value)"' "$hf")
+    n=$(jq '(.checks // []) | length' "$hf")
     i=0
     while [ "$i" -lt "$n" ]; do
       cmd=$(jq -r ".checks[$i].cmd" "$hf"); tmo=$(jq -r ".checks[$i].timeout // 120" "$hf")

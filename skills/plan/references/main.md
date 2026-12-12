@@ -305,6 +305,7 @@ After drafting each task but **before** accepting it, run the bulk-task guard (c
 4. **LGTM** with a non-empty `holdout[]`:
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh" holdout <slug> '<cmd>::<timeout>' …   # one arg per holdout[] entry
+   bash "${CLAUDE_PLUGIN_ROOT}/scripts/tasks.sh" holdout <slug> --lock                  # adds test files the holdout commands name
    ```
    then `Edit` `docs/plans/<slug>/spec.md`: `status: paused` → `status: active`.
    `progress.md`: `Ruling: plan-review LGTM; <n> held-out checks`. Never print the held-out commands into `plan.md`, `spec.md` or the reply: `dev` reads those.

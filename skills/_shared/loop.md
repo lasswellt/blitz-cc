@@ -23,7 +23,7 @@ Siblings: [sessions.md](/_shared/sessions.md), [agents.md](/_shared/agents.md), 
 | `docs/plans/archive/<date>-<slug>/` | `ship` or `learn` (move on done) | `learn`, humans | tracked |
 | `docs/plans/BACKLOG.md` | `todo` | `plan` | tracked |
 | `docs/plans/goals.jsonl` | **`scripts/goals.sh` only** (`next --goal`, `next --loop` goal steps) | `next-state.sh` | tracked |
-| `docs/plans/<slug>/holdout.json` | **`tasks.sh holdout` only** (`plan --review`) | `check`; hidden from `dev`/`test-writer` | tracked |
+| `docs/plans/<slug>/holdout.json` | **`tasks.sh holdout` only** (`plan`: checks, test locks) | `check`; hidden from `dev`/`test-writer` | tracked |
 | `docs/sweeps/findings.jsonl` | **scripts/findings.sh only** (check, audit, todo, ui-audit, browse) | check, audit, next, plan, humans | tracked; one JSON row per finding, id = content fingerprint |
 | `docs/sweeps/ratchet.json` | check (`drift` section included) | check, next | tracked; schema blitz-ratchet/1.1 |
 | `docs/solutions/<slug>.md` | `learn` (idempotent); frontmatter `{tags, stack, files, symptoms}` | `plan` (cap 5), `startup-validate.sh` | tracked |

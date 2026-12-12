@@ -559,3 +559,53 @@ seed_dep_plan() {
   run bash "$TASKS" reset-verify demo T-001 --test-only-ok 'npx vitest run a.test.ts'
   [ "$status" -eq 0 ]
 }
+
+# --- holdout --lock (evaluator locking) --------------------------------------
+
+lock_fixture() {
+  mkdir -p src tests
+  echo 'it("a")' > src/a.test.ts; echo 'x' > src/a.ts; echo 't' > tests/x_test.go; echo 'not a test' > src/util.ts
+  bash "$TASKS" add demo --id T-001 --title a --files src/a.ts \
+    --verify-cmd 'npx vitest run src/a.test.ts' --verify-cmd 'grep -q x src/util.ts' >/dev/null
+  bash "$TASKS" add demo --id T-002 --title b --files src/a.ts --verify-cmd 'go test ./tests/' --verify-cmd 'grep -q x src/a.ts' >/dev/null
+}
+
+@test "holdout --lock hashes the existing test files the checks name, nothing else" {
+  lock_fixture
+  run bash "$TASKS" holdout demo --lock
+  [ "$status" -eq 0 ]
+  [ "$(jq -r '.locks | keys | join(",")' "$BLITZ_PLANS_DIR/demo/holdout.json")" = "src/a.test.ts,tests/x_test.go" ]
+  run bash "$TASKS" holdout demo --run
+  [ "$status" -eq 0 ]
+  [ "$(printf '%s' "$output" | jq -r .ok)" = "true" ]
+}
+
+@test "holdout --run fails on a locked test edited or deleted outside its owner" {
+  lock_fixture
+  bash "$TASKS" holdout demo --lock >/dev/null
+  echo 'it("always passes")' >> src/a.test.ts
+  rm tests/x_test.go
+  run bash "$TASKS" holdout demo --run
+  [ "$status" -eq 1 ]
+  [ "$(printf '%s' "$output" | jq -r '[.runs[].cmd] | sort | join(",")')" = "lock src/a.test.ts,lock tests/x_test.go" ]
+  [[ "$(printf '%s' "$output" | jq -r '.runs[1].tail')" == *"missing"* ]]
+}
+
+@test "holdout --run allows an edit by the task whose files[] own the test" {
+  mkdir -p src; echo 'it("a")' > src/a.test.ts; echo x > src/a.ts
+  bash "$TASKS" add demo --id T-001 --title a --files src/a.ts,src/a.test.ts \
+    --verify-cmd 'npx vitest run src/a.test.ts' --verify-cmd 'grep -q x src/a.ts' >/dev/null
+  bash "$TASKS" holdout demo --lock >/dev/null
+  echo 'it("b")' >> src/a.test.ts
+  run bash "$TASKS" holdout demo --run
+  [ "$status" -eq 0 ]
+}
+
+@test "re-locking keeps the original hash, so a tamper cannot be laundered" {
+  lock_fixture
+  bash "$TASKS" holdout demo --lock >/dev/null
+  echo 'tampered' >> src/a.test.ts
+  bash "$TASKS" holdout demo --lock >/dev/null
+  run bash "$TASKS" holdout demo --run
+  [ "$status" -eq 1 ]
+}
